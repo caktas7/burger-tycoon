@@ -9,12 +9,12 @@
 <body>
   <canvas id="game-canvas"></canvas>
 
-  <!-- Minimal Transparent Start Overlay (shows live colorful 3D kitchen behind it) -->
+  <!-- Minimal Transparent Start Overlay -->
   <div id="start-overlay">
     <button id="btn-play" class="play-btn">🍔 START COOKING</button>
   </div>
 
-  <!-- Clean Arcade HUD (No Economy Clutter) -->
+  <!-- Clean HUD: Top corners only; Order Dock right in front of the player at bottom -->
   <div id="hud" class="hidden">
     <div class="hud-top">
       <div class="done-pill">
@@ -25,22 +25,23 @@
         </div>
       </div>
 
-      <!-- Compact Natural Order Ticket -->
-      <div id="order-card">
-        <div id="order-title">1× Beef Burger</div>
-        <div id="order-note">No Mayonnaise</div>
-      </div>
-
       <div class="hud-actions">
         <button id="btn-clear" class="icon-btn" aria-label="Reset">↺</button>
         <button id="btn-mute" class="icon-btn" aria-label="Mute">🔊</button>
       </div>
     </div>
 
-    <!-- Customer Reaction Speech Bubble -->
-    <div id="customer-bubble" class="hidden"></div>
-
-    <div class="drag-hint">TAP INGREDIENT TO ADD • GRAB BURGER TO SLIDE</div>
+    <!-- Front-of-Player Order & Reaction Dock (Directly in player's eye-line!) -->
+    <div id="front-order-dock">
+      <div id="customer-bubble" class="hidden"></div>
+      <div id="order-card">
+        <span class="order-badge">ORDER</span>
+        <div class="order-info">
+          <div id="order-title">1× Beef Burger</div>
+          <div id="order-note">No Mayonnaise</div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Floating Catch Feedback -->
