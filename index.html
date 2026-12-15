@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Burger Tycoon 3D</title>
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-stats">
+        <div class="pill"><span class="lbl">BANK</span><strong id="stat-bank">$120</strong></div>
+        <div class="pill"><span class="lbl">SHIFT</span><strong id="stat-profit">$0</strong></div>
+        <div class="pill"><span class="lbl">RATE</span><strong id="stat-rating">3.0★</strong></div>
+      </div>
+      <div class="hud-actions">
+        <div class="pill compact"><strong id="stat-orders">0/0</strong></div>
+        <div class="pill compact"><strong id="stat-timer">75s</strong></div>
+        <button id="btn-mute" class="icon-btn" aria-label="Mute">🔊</button>
+      </div>
+    </div>
+
+    <!-- Hanging Thermal-Paper Order Ticket -->
+    <div id="ticket-bar">
+      <div class="ticket-header">
+        <span id="ticket-order-title">ORDER #1</span>
+        <span id="ticket-burger-progress">Burger 1 / 1</span>
+      </div>
+      <div id="ticket-layers"></div>
+    </div>
+
+    <div class="drag-hint">◄ SLIDE ANYWHERE ON LOWER SCREEN ►</div>
+  </div>
+
+  <!-- Floating Catch Feedback -->
+  <div id="floating-layer"></div>
+
+  <!-- Pre-Shift Pricing & Brand Modal -->
+  <div id="modal-preshift" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-badge" id="preshift-day">DAY 1 • STREET CART</div>
+      <h2>Shift Setup</h2>
+
+      <div id="brand-input-wrap" class="brand-box">
+        <label for="brand-name-input">Your Burger Brand Name</label>
+        <input id="brand-name-input" type="text" maxlength="18" value="SMASH CART" placeholder="Enter brand name..." />
+      </div>
+
+      <div class="summary-strip">
+        <div><span>Bank</span><strong id="preshift-bank">$120.00</strong></div>
+        <div><span>Shop Rating</span><strong id="preshift-rating">3.0★</strong></div>
+        <div><span>Daily Rent</span><strong>$25.00</strong></div>
+      </div>
+
+      <div class="section-label">Set Menu Price Tier (Perceived Value = Rating − Tier)</div>
+      <div id="price-tier-list" class="tier-list"></div>
+
+      <div id="preshift-forecast" class="forecast-box"></div>
+
+      <button id="btn-start-shift" class="primary-btn">OPEN KITCHEN</button>
+    </div>
+  </div>
+
+  <!-- End-of-Day P&L Statement Modal -->
+  <div id="modal-pnl" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-badge" id="pnl-day-title">DAY 1 • P&L STATEMENT</div>
+      <h2>End-of-Day Ledger</h2>
+
+      <div class="ledger">
+        <div class="ledger-row"><span>Gross Sales</span><strong id="pnl-sales" class="pos">+$0.00</strong></div>
+        <div class="ledger-row"><span>Ingredient COGS</span><strong id="pnl-cogs" class="neg">-$0.00</strong></div>
+        <div class="ledger-row"><span>Trashed COGS (Waste)</span><strong id="pnl-trashed" class="neg">-$0.00</strong></div>
+        <div class="ledger-row"><span>Fixed Daily Rent</span><strong id="pnl-rent" class="neg">-$25.00</strong></div>
+        <div class="ledger-row total"><span>Net Profit / Loss</span><strong id="pnl-net">$0.00</strong></div>
+      </div>
+
+      <div class="summary-strip">
+        <div><span>New Bank</span><strong id="pnl-bank-after">$0.00</strong></div>
+        <div><span>Shop Rating</span><strong id="pnl-rating-after">3.0★</strong></div>
+      </div>
+
+      <div class="section-label">Customer Reviews</div>
+      <ul id="pnl-reviews" class="review-list"></ul>
+
+      <div class="modal-btn-row">
+        <button id="btn-next-day" class="primary-btn">NEXT SHIFT</button>
+        <button id="btn-reset-save" class="secondary-btn">RESET</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
