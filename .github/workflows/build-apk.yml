@@ -13,6 +13,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Verify project root
+        run: |
+          ls -la
+          if [ ! -f "package.json" ]; then
+            echo "ERROR: package.json not found in repository root!"
+            exit 1
+          fi
+
       - name: Setup Node.js 20
         uses: actions/setup-node@v4
         with:
@@ -24,13 +32,15 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK (API 36)
+      - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android 16 (API 36) Platform & Build Tools
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Accept licenses & install Android 16 (API 36)
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Install npm dependencies & build web bundle
+      - name: Install dependencies & build web bundle
         run: |
           npm install
           npm run build
