@@ -6,34 +6,57 @@ const loadedModels = new Map();
 
 // Drop any real .glb files into public/models/<key>.glb to auto-replace procedural meshes
 const MODEL_SPECS = {
-  bottomBun:     { targetWidth: 0.78, targetHeight: 0.14 },
-  topBun:        { targetWidth: 0.80, targetHeight: 0.21 },
-  patty:         { targetWidth: 0.82, targetHeight: 0.14 },
-  chicken:       { targetWidth: 0.80, targetHeight: 0.14 },
-  sausage:       { targetWidth: 0.78, targetHeight: 0.13 },
-  bacon:         { targetWidth: 0.78, targetHeight: 0.05 },
-  cheese:        { targetWidth: 0.80, targetHeight: 0.05 },
-  friedEgg:      { targetWidth: 0.78, targetHeight: 0.08 },
-  mushroom:      { targetWidth: 0.72, targetHeight: 0.06 },
-  avocado:       { targetWidth: 0.74, targetHeight: 0.06 },
-  lettuce:       { targetWidth: 0.86, targetHeight: 0.08 },
-  arugula:       { targetWidth: 0.82, targetHeight: 0.06 },
-  pickles:       { targetWidth: 0.72, targetHeight: 0.05 },
-  tomato:        { targetWidth: 0.70, targetHeight: 0.06 },
-  onion:         { targetWidth: 0.68, targetHeight: 0.06 },
-  jalapeno:      { targetWidth: 0.70, targetHeight: 0.05 },
-  mayo:          { targetWidth: 0.62, targetHeight: 0.04 },
-  ketchup:       { targetWidth: 0.62, targetHeight: 0.04 },
-  mustard:       { targetWidth: 0.62, targetHeight: 0.04 },
-  ranch:         { targetWidth: 0.62, targetHeight: 0.04 },
-  bbq:           { targetWidth: 0.62, targetHeight: 0.04 },
-  burntPatty:    { targetWidth: 0.76, targetHeight: 0.12 },
-  burntBread:    { targetWidth: 0.78, targetHeight: 0.19 },
-  burntSausage:  { targetWidth: 0.74, targetHeight: 0.12 },
-  spoiledTomato: { targetWidth: 0.68, targetHeight: 0.06 },
-  rottenLettuce: { targetWidth: 0.76, targetHeight: 0.07 },
-  moldyCheese:   { targetWidth: 0.74, targetHeight: 0.05 },
-  trashCan:      { targetWidth: 0.66, targetHeight: 0.78 }
+  // Buns
+  bottomBun:     { targetWidth: 0.84, targetHeight: 0.15 },
+  topBun:        { targetWidth: 0.86, targetHeight: 0.22 },
+
+  // Proteins
+  patty:         { targetWidth: 0.88, targetHeight: 0.15 },
+  chicken:       { targetWidth: 0.86, targetHeight: 0.15 },
+  sausage:       { targetWidth: 0.84, targetHeight: 0.14 },
+
+  // Cheeses & Rich Extras
+  cheese:        { targetWidth: 0.86, targetHeight: 0.05 },
+  swissCheese:   { targetWidth: 0.86, targetHeight: 0.05 },
+  bacon:         { targetWidth: 0.84, targetHeight: 0.06 },
+  friedEgg:      { targetWidth: 0.84, targetHeight: 0.09 },
+  onionRings:    { targetWidth: 0.80, targetHeight: 0.08 },
+  hashBrown:     { targetWidth: 0.84, targetHeight: 0.11 },
+  mushroom:      { targetWidth: 0.78, targetHeight: 0.06 },
+  avocado:       { targetWidth: 0.80, targetHeight: 0.06 },
+
+  // Greens & Veggies
+  lettuce:       { targetWidth: 0.90, targetHeight: 0.08 },
+  arugula:       { targetWidth: 0.86, targetHeight: 0.06 },
+  spinach:       { targetWidth: 0.86, targetHeight: 0.06 },
+  pickles:       { targetWidth: 0.78, targetHeight: 0.05 },
+  tomato:        { targetWidth: 0.76, targetHeight: 0.06 },
+  onion:         { targetWidth: 0.74, targetHeight: 0.06 },
+  jalapeno:      { targetWidth: 0.76, targetHeight: 0.05 },
+  roastedPepper: { targetWidth: 0.78, targetHeight: 0.06 },
+
+  // 8 Sauces
+  mayo:          { targetWidth: 0.68, targetHeight: 0.045 },
+  ketchup:       { targetWidth: 0.68, targetHeight: 0.045 },
+  mustard:       { targetWidth: 0.68, targetHeight: 0.045 },
+  ranch:         { targetWidth: 0.68, targetHeight: 0.045 },
+  bbq:           { targetWidth: 0.68, targetHeight: 0.045 },
+  sriracha:      { targetWidth: 0.68, targetHeight: 0.045 },
+  garlicMayo:    { targetWidth: 0.68, targetHeight: 0.045 },
+  honeyMustard:  { targetWidth: 0.68, targetHeight: 0.045 },
+
+  // 8 Spoiled / Burnt Hazards
+  burntPatty:    { targetWidth: 0.82, targetHeight: 0.13 },
+  burntBread:    { targetWidth: 0.84, targetHeight: 0.20 },
+  burntSausage:  { targetWidth: 0.80, targetHeight: 0.13 },
+  spoiledTomato: { targetWidth: 0.74, targetHeight: 0.06 },
+  rottenLettuce: { targetWidth: 0.82, targetHeight: 0.07 },
+  moldyCheese:   { targetWidth: 0.80, targetHeight: 0.05 },
+  rottenOnion:   { targetWidth: 0.72, targetHeight: 0.06 },
+  spoiledSauce:  { targetWidth: 0.68, targetHeight: 0.05 },
+
+  // Kitchen Props
+  trashCan:      { targetWidth: 0.68, targetHeight: 0.82 }
 };
 
 function normalizeGltfScene(sceneRoot, spec) {
@@ -89,8 +112,18 @@ async function tryLoadSingleGlb(key, spec) {
   }
 }
 
-export async function preloadCustomModels() {
-  const jobs = Object.entries(MODEL_SPECS).map(([key, spec]) => tryLoadSingleGlb(key, spec));
+export async function preloadCustomModels(onProgress) {
+  const entries = Object.entries(MODEL_SPECS);
+  let completed = 0;
+
+  const jobs = entries.map(async ([key, spec]) => {
+    await tryLoadSingleGlb(key, spec);
+    completed += 1;
+    if (typeof onProgress === 'function') {
+      onProgress(completed / entries.length);
+    }
+  });
+
   await Promise.allSettled(jobs);
 }
 
