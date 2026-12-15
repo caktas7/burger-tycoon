@@ -69,7 +69,7 @@ html, body {
 }
 
 .pill {
-  background: rgba(18, 16, 14, 0.78);
+  background: rgba(18, 16, 14, 0.8);
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 5px 8px;
@@ -96,7 +96,7 @@ html, body {
 
 .icon-btn {
   pointer-events: auto;
-  background: rgba(18, 16, 14, 0.82);
+  background: rgba(18, 16, 14, 0.84);
   border: 1px solid var(--border);
   color: var(--text);
   border-radius: 10px;
@@ -106,68 +106,126 @@ html, body {
   cursor: pointer;
 }
 
-/* Hanging Thermal Paper Order Ticket */
-#ticket-bar {
-  align-self: center;
-  margin-top: 8px;
-  width: min(92vw, 330px);
-  background: #f8f4e8;
+/* Left-Side Visual Burger Shape Blueprint (Stacked Bottom-to-Top) */
+#side-blueprint {
+  align-self: flex-start;
+  margin-top: 14px;
+  width: 68px;
+  background: rgba(18, 15, 13, 0.82);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+}
+
+.bp-badge {
+  font-size: 11px;
+  font-weight: 900;
   color: #1c1917;
-  border-radius: 4px 4px 10px 10px;
-  border-top: 5px solid #44403c;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
-  padding: 8px 10px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--accent);
+  border-radius: 999px;
+  padding: 1px 8px;
 }
 
-.ticket-header {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  font-weight: 800;
-  border-bottom: 1px dashed #a8a29e;
-  padding-bottom: 4px;
-  margin-bottom: 6px;
+.bp-sub {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 2px 0 6px;
 }
 
-#ticket-layers {
+/* column-reverse puts layer 1 at the bottom and Top Bun at the top! */
+.bp-stack {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column-reverse;
+  align-items: center;
   gap: 5px;
+  width: 100%;
+}
+
+.bp-slot {
+  position: relative;
+  width: 54px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.bp-slot svg {
+  width: 44px;
+  height: 28px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+}
+
+.bp-slot.next {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: #fbbf24;
+  transform: scale(1.1);
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.75);
+  animation: pulseTarget 0.9s infinite alternate;
+}
+
+.bp-slot.next::after {
+  content: '◄';
+  position: absolute;
+  right: -13px;
+  font-size: 11px;
+  color: #fbbf24;
+  text-shadow: 0 1px 4px #000;
+}
+
+.bp-slot.done {
+  background: rgba(34, 197, 94, 0.22);
+  border-color: #22c55e;
+  opacity: 0.78;
+}
+
+.bp-slot.done::before {
+  content: '✓';
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #22c55e;
+  color: #052e16;
+  font-size: 10px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
   justify-content: center;
 }
 
-.layer-chip {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 4px 7px;
-  border-radius: 6px;
-  background: #e7e5e4;
-  color: #44403c;
-  border: 1.5px solid transparent;
-  transition: transform 0.15s ease;
+.bp-base-label {
+  margin-top: 6px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--muted);
 }
 
-.layer-chip.done {
-  background: #dcfce7;
-  color: #166534;
-  text-decoration: line-through;
-}
-
-.layer-chip.next {
-  background: #fef3c7;
-  color: #92400e;
-  border-color: #f59e0b;
-  transform: scale(1.06);
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.55);
+@keyframes pulseTarget {
+  from { box-shadow: 0 0 8px rgba(245, 158, 11, 0.45); }
+  to   { box-shadow: 0 0 18px rgba(251, 191, 36, 0.95); }
 }
 
 .drag-hint {
   margin-top: auto;
   text-align: center;
   font-size: 11px;
-  letter-spacing: 0.08em;
-  color: rgba(255, 255, 255, 0.58);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.65);
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }
 
@@ -182,12 +240,12 @@ html, body {
 
 .float-msg {
   position: absolute;
-  left: 50%;
-  top: 56%;
+  left: 54%;
+  top: 54%;
   transform: translate(-50%, 0);
   font-size: 18px;
   font-weight: 900;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
   white-space: nowrap;
   animation: floatUp 0.95s ease-out forwards;
 }
@@ -206,7 +264,7 @@ html, body {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(10, 8, 7, 0.8);
+  background: rgba(10, 8, 7, 0.82);
   backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
