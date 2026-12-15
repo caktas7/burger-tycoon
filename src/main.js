@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   INGREDIENTS,
+  EDIBLE_POOL,
   SPOILED_KEYS,
   generateCustomerOrder,
   evaluateCompletedBurger
@@ -10,15 +11,15 @@ import { soundEngine } from './audio.js';
 import { preloadCustomModels } from './modelLoader.js';
 import { createFoodMesh, buildKitchenEnvironment } from './models.js';
 
-// --- Wide Conveyor Layout Constants ---
+// --- Longer Conveyor & Bottom-Anchored Burger Constants ---
 const LANES = [-0.66, 0, 0.66];
-const HAND_Z = 2.15;
+const HAND_Z = 3.25;
 const BELT_Y = 0.14;
 const CATCH_RADIUS = 0.48;
 const HAND_CLAMP_X = 0.74;
 
 let isPlaying = false;
-let spawnTimer = 0.6;
+let spawnTimer = 0.55;
 let handX = 0;
 let targetHandX = 0;
 
@@ -44,68 +45,78 @@ const orderNoteEl = document.getElementById('order-note');
 const customerBubble = document.getElementById('customer-bubble');
 const floatingLayer = document.getElementById('floating-layer');
 
-// --- Bright High-Quality PBR Renderer ---
+// --- Balanced Warm Bistro PBR Renderer (No Washed-Out Glare) ---
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 0.96;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xfff8eb);
+scene.background = new THREE.Color(0xebd29a);
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.90;
+scene.environmentIntensity = 0.48;
 
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 35);
+const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 40);
 
 /**
- * Exact frustum math: keeps the WIDE 2.06 conveyor belt, Left Completed Tray (x = -1.54),
- * and Right Red Trash Can (x = +1.52) 100% visible on EVERY phone aspect ratio (9:16 to 9:21).
+ * Analytical portrait camera math:
+ * - Places the burger plate (HAND_Z = 3.25) near the bottom of the phone screen (NDC y = -0.60),
+ *   sitting cleanly right above the bottom-center Order Card with zero wasted empty space.
+ * - Keeps the WIDE 2.06 belt, Left Completed Tray, and Right Red Trash Can 100% on-screen.
  */
 function updateCameraForAspect() {
   const aspect = window.innerWidth / window.innerHeight;
   camera.aspect = aspect;
-  camera.fov = 50;
+  camera.fov = 54;
 
-  const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
-  const desiredFrontHalfWidth = 2.08;
-  const clampedAspect = Math.min(aspect, 0.78);
-  const neededDist = desiredFrontHalfWidth / (tanHalfFov * clampedAspect);
+  const tanHalfV = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+  const frontNdcY = 0.60; // 20% above bottom edge (just above the front Order Card)
+  const alphaBelow = Math.atan(frontNdcY * tanHalfV);
+  const pitchFront = THREE.MathUtils.degToRad(40);
+  const camPitch = pitchFront - alphaBelow;
 
-  const elevRad = THREE.MathUtils.degToRad(38);
-  camera.position.set(
+  const desiredHalfWidth = 2.02;
+  const effectiveAspect = Math.min(aspect, 0.72);
+  const zCam = desiredHalfWidth / (tanHalfV * effectiveAspect);
+  const distFront = zCam / Math.cos(alphaBelow);
+
+  const camY = 0.20 + distFront * Math.sin(pitchFront);
+  const camZ = HAND_Z + distFront * Math.cos(pitchFront);
+
+  camera.position.set(0, camY, camZ);
+  camera.lookAt(
     0,
-    0.25 + neededDist * Math.sin(elevRad),
-    HAND_Z + neededDist * Math.cos(elevRad)
+    camY - 12 * Math.sin(camPitch),
+    camZ - 12 * Math.cos(camPitch)
   );
-  camera.lookAt(0, 0.92, -0.45);
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 }
 updateCameraForAspect();
 
-// --- Sunlit Colorful Kitchen Lighting ---
-scene.add(new THREE.HemisphereLight(0xfffdf5, 0x8b6b4f, 1.25));
+// --- Cozy Warm Yellowish Bistro Lighting ---
+scene.add(new THREE.HemisphereLight(0xffe9b8, 0x6b4b32, 0.72));
 
-const sunLight = new THREE.DirectionalLight(0xfff7e6, 1.45);
-sunLight.position.set(-2.5, 7.2, 3.8); // Warm daylight coming from the left kitchen window
+const sunLight = new THREE.DirectionalLight(0xffe7b8, 1.15);
+sunLight.position.set(-2.6, 7.5, 4.2);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(1024, 1024);
 sunLight.shadow.camera.near = 1;
-sunLight.shadow.camera.far = 18;
-sunLight.shadow.camera.left = -4.2;
-sunLight.shadow.camera.right = 4.2;
-sunLight.shadow.camera.top = 5.5;
-sunLight.shadow.camera.bottom = -5.5;
+sunLight.shadow.camera.far = 22;
+sunLight.shadow.camera.left = -4.5;
+sunLight.shadow.camera.right = 4.5;
+sunLight.shadow.camera.top = 6.5;
+sunLight.shadow.camera.bottom = -6.5;
 scene.add(sunLight);
 
-const warmPendantGlow = new THREE.PointLight(0xffd791, 1.6, 10);
-warmPendantGlow.position.set(0, 3.8, -1.6);
-scene.add(warmPendantGlow);
+const warmPendantLight = new THREE.PointLight(0xffbe5c, 1.35, 11);
+warmPendantLight.position.set(0, 3.8, -1.2);
+scene.add(warmPendantLight);
 
 // --- Kitchen & Chef Hand ---
 let kitchen = null;
@@ -114,20 +125,18 @@ const chefHandGroup = new THREE.Group();
 chefHandGroup.position.set(0, 0.16, HAND_Z);
 scene.add(chefHandGroup);
 
-// Crisp White Ceramic Serving Plate
 const handBase = new THREE.Mesh(
   new THREE.CylinderGeometry(0.46, 0.39, 0.08, 30),
-  new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.12, clearcoat: 0.85 })
+  new THREE.MeshPhysicalMaterial({ color: 0xfefce8, roughness: 0.14, clearcoat: 0.8 })
 );
 handBase.castShadow = true;
 chefHandGroup.add(handBase);
 
-// Grab-burger-only hitbox
 const burgerGrabHitbox = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.66, 0.66, 1.4, 14),
+  new THREE.CylinderGeometry(0.68, 0.68, 1.45, 14),
   new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
 );
-burgerGrabHitbox.position.y = 0.58;
+burgerGrabHitbox.position.y = 0.60;
 chefHandGroup.add(burgerGrabHitbox);
 
 let activeStackGroup = new THREE.Group();
@@ -151,12 +160,12 @@ function resetHandWithBottomBun() {
 }
 
 function getNextLeftTraySlot() {
-  // Neat 2-column × 5-row line of finished burgers visible on the left serving pass
-  const slotIdx = completedTrayBurgers.length % 10;
+  // Neat 2-column × 6-row rack on the visible left serving pass
+  const slotIdx = completedTrayBurgers.length % 12;
   const col = slotIdx % 2;
   const row = Math.floor(slotIdx / 2);
   const x = -1.36 - col * 0.36;
-  const z = HAND_Z + 0.38 - row * 0.45;
+  const z = HAND_Z + 0.35 - row * 0.45;
   return new THREE.Vector3(x, 0.08, z);
 }
 
@@ -204,7 +213,7 @@ function updateOrderUI() {
   doneCounterVal.textContent = String(completedBurgersTotal);
 }
 
-// --- Conveyor Spawner ---
+// --- Lively Conveyor Spawner (More Ingredients + 6 Distinct Spoiled Varieties) ---
 const hitSphereGeo = new THREE.SphereGeometry(0.56, 8, 8);
 const hitSphereMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
 
@@ -216,26 +225,20 @@ function spawnNextConveyorItem() {
   const roll = Math.random();
   let type;
 
-  if (!hasMainProtein && roll < 0.34) {
+  if (!hasMainProtein && roll < 0.30) {
     type = currentOrder.proteinKey;
-  } else if (hasMainProtein && fillingCount >= 2 && roll < 0.28) {
+  } else if (hasMainProtein && fillingCount >= 2 && roll < 0.25) {
     type = 'topBun';
-  } else if (currentOrder.wantKey && !currentBurgerLayers.includes(currentOrder.wantKey) && roll < 0.48) {
+  } else if (currentOrder.wantKey && !currentBurgerLayers.includes(currentOrder.wantKey) && roll < 0.44) {
     type = currentOrder.wantKey;
   } else if (roll < 0.62) {
     type = SPOILED_KEYS[Math.floor(Math.random() * SPOILED_KEYS.length)];
   } else {
-    const fullPool = [
-      'patty', 'chicken', 'sausage',
-      'cheese', 'lettuce', 'arugula', 'pickles', 'tomato', 'onion',
-      'mayo', 'ketchup', 'ranch', 'bbq',
-      'topBun'
-    ];
-    type = fullPool[Math.floor(Math.random() * fullPool.length)];
+    type = EDIBLE_POOL[Math.floor(Math.random() * EDIBLE_POOL.length)];
   }
 
   const mesh = createFoodMesh(type);
-  mesh.position.set(LANES[laneIdx], 1.25, -3.02);
+  mesh.position.set(LANES[laneIdx], 1.28, -3.15);
 
   const hitMesh = new THREE.Mesh(hitSphereGeo, hitSphereMat);
   hitMesh.position.y = 0.08;
@@ -248,7 +251,7 @@ function spawnNextConveyorItem() {
     mesh,
     hitMesh,
     laneIdx,
-    speed: 2.05,
+    speed: 2.30,
     vy: 0
   };
   hitMesh.userData.itemRef = itemObj;
@@ -304,7 +307,6 @@ function handleCatch(item) {
 function completeCurrentBurger() {
   const result = evaluateCompletedBurger(currentOrder, currentBurgerLayers);
 
-  // Slide finished burger onto the visible left serving tray where it STAYS
   flingStackTo(getNextLeftTraySlot(), false);
   completedBurgersTotal += 1;
 
@@ -336,10 +338,11 @@ function resetKitchenSession() {
   completedBurgersTotal = 0;
   handX = 0;
   targetHandX = 0;
-  spawnTimer = 0.5;
+  spawnTimer = 0.45;
   customerBubble.classList.add('hidden');
   resetHandWithBottomBun();
 }
+
 
 // --- Controls: Grab Burger Directly to Slide OR Tap Ingredient to Add ---
 const raycaster = new THREE.Raycaster();
@@ -363,7 +366,6 @@ window.addEventListener('pointerdown', (e) => {
 
   setRayFromClient(e.clientX, e.clientY);
 
-  // 1. Touching the burger itself starts sliding it smoothly
   const burgerHits = raycaster.intersectObject(burgerGrabHitbox, false);
   if (burgerHits.length > 0) {
     isDraggingBurger = true;
@@ -375,7 +377,6 @@ window.addEventListener('pointerdown', (e) => {
     return;
   }
 
-  // 2. Touching any ingredient on the conveyor flies it directly to the burger
   const itemTargets = activeFallingItems.map((it) => it.hitMesh);
   const itemHits = raycaster.intersectObjects(itemTargets, false);
   if (itemHits.length > 0) {
@@ -401,7 +402,6 @@ const keys = {};
 window.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; });
 window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 
-// Buttons
 document.getElementById('btn-play').onclick = () => {
   soundEngine.init();
   startOverlay.classList.add('hidden');
@@ -430,14 +430,14 @@ function animate() {
   const elapsed = clock.elapsedTime;
 
   if (kitchen) {
-    const beltStep = dt * (isPlaying ? 0.62 : 0.16);
+    const beltStep = dt * (isPlaying ? 0.68 : 0.16);
     kitchen.beltTexture.offset.y -= beltStep;
     kitchen.beltBump.offset.y -= beltStep;
 
     kitchen.steamParticles.forEach((puff) => {
       puff.position.y += puff.userData.speed * dt;
       if (puff.position.y > 1.6) puff.position.y = 0.34;
-      puff.material.opacity = Math.max(0, 0.30 * (1 - (puff.position.y - 0.34) / 1.26));
+      puff.material.opacity = Math.max(0, 0.28 * (1 - (puff.position.y - 0.34) / 1.26));
     });
 
     if (trashLidBounce > 0) {
@@ -481,7 +481,7 @@ function animate() {
       if (anim.isTrash) {
         scene.remove(anim.mesh);
       } else {
-        if (completedTrayBurgers.length >= 10) {
+        if (completedTrayBurgers.length >= 12) {
           const oldest = completedTrayBurgers.shift();
           scene.remove(oldest);
         }
@@ -498,17 +498,18 @@ function animate() {
     handX += (targetHandX - handX) * Math.min(1, dt * 22);
     chefHandGroup.position.x = handX;
 
+    // Faster lively stream of ingredients on the longer belt
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnNextConveyorItem();
-      spawnTimer = 1.05;
+      spawnTimer = 0.78;
     }
 
     for (let i = activeFallingItems.length - 1; i >= 0; i--) {
       const item = activeFallingItems[i];
       const pos = item.mesh.position;
 
-      if (pos.y > BELT_Y && pos.z < 2.45) {
+      if (pos.y > BELT_Y && pos.z < HAND_Z + 0.35) {
         item.vy -= 14 * dt;
         pos.y = Math.max(BELT_Y, pos.y + item.vy * dt);
       }
@@ -528,7 +529,7 @@ function animate() {
         });
       }
 
-      if (pos.z >= HAND_Z - 0.34 && pos.z <= HAND_Z + 0.22) {
+      if (pos.z >= HAND_Z - 0.34 && pos.z <= HAND_Z + 0.24) {
         if (Math.abs(pos.x - handX) <= CATCH_RADIUS) {
           scene.remove(item.mesh);
           activeFallingItems.splice(i, 1);
@@ -537,7 +538,7 @@ function animate() {
         }
       }
 
-      if (pos.z > 2.55) {
+      if (pos.z > HAND_Z + 0.45) {
         pos.y -= 6 * dt;
         if (pos.y < -1.2) {
           scene.remove(item.mesh);
