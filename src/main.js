@@ -14,18 +14,20 @@ import {
   generateReviews
 } from './economy.js';
 import { soundEngine } from './audio.js';
+import { preloadCustomModels } from './modelLoader.js';
 import { createFoodMesh, buildKitchenEnvironment } from './models.js';
 import { createBrandSignTexture } from './textures.js';
 
 // --- Persistent Game State ---
 let gameState = loadState();
 
-// --- Shift Runtime Constants ---
+// --- Portrait-Safe Layout Constants ---
 const SHIFT_DURATION = 75;
-const LANES = [-0.68, 0, 0.68];
-const HAND_Z = 2.28;
+const LANES = [-0.50, 0, 0.50];
+const HAND_Z = 2.15;
 const BELT_Y = 0.14;
-const CATCH_RADIUS = 0.46;
+const CATCH_RADIUS = 0.42;
+const HAND_CLAMP_X = 0.62;
 
 let isPlaying = false;
 let shiftTimer = SHIFT_DURATION;
@@ -48,7 +50,7 @@ let completedTrayBurgers = [];
 let trashLidBounce = 0;
 let bubbleTimeout = null;
 
-// --- DOM References ---
+// --- DOM Elements ---
 const canvas = document.getElementById('game-canvas');
 const hudEl = document.getElementById('hud');
 const statBank = document.getElementById('stat-bank');
@@ -83,76 +85,89 @@ const pnlBankAfter = document.getElementById('pnl-bank-after');
 const pnlRatingAfter = document.getElementById('pnl-rating-after');
 const pnlReviews = document.getElementById('pnl-reviews');
 
-// --- Renderer + Warm Kitchen PBR Reflections ---
+// --- Bright Studio PBR Renderer ---
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.24;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x1a1410);
-scene.fog = new THREE.Fog(0x1a1410, 9.5, 18);
+scene.background = new THREE.Color(0xfff7ed);
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.72;
+scene.environmentIntensity = 0.85;
 
-// Closer cinematic camera so ingredients & kitchen details look crisp and appetizing
-const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 30);
-camera.position.set(0, 4.15, 5.75);
-camera.lookAt(0, 0.35, -0.55);
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 30);
 
-// --- Warm Restaurant Kitchen Lighting ---
-scene.add(new THREE.HemisphereLight(0xfff1dc, 0x3b2c22, 0.9));
+function updateCameraForAspect() {
+  const aspect = window.innerWidth / window.innerHeight;
+  camera.aspect = aspect;
+  if (aspect < 0.78) {
+    // Portrait phone framing: keeps Left Tray, Conveyor, Right Trash Can & Full Kitchen inside view
+    camera.fov = Math.min(68, Math.max(54, 32 / aspect));
+    camera.position.set(0, 4.35, 6.25);
+    camera.lookAt(0, 0.55, -0.75);
+  } else {
+    camera.fov = 48;
+    camera.position.set(0, 4.05, 5.65);
+    camera.lookAt(0, 0.45, -0.65);
+  }
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+updateCameraForAspect();
 
-const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.55);
-keyLight.position.set(2.2, 6.2, 3.4);
+// --- Bright Sunlit Commercial Kitchen Lighting ---
+scene.add(new THREE.HemisphereLight(0xfffbeb, 0x7c5c44, 1.15));
+
+const keyLight = new THREE.DirectionalLight(0xfff8eb, 1.45);
+keyLight.position.set(2.4, 6.8, 3.8);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(1024, 1024);
 keyLight.shadow.camera.near = 1;
 keyLight.shadow.camera.far = 16;
-keyLight.shadow.camera.left = -4;
-keyLight.shadow.camera.right = 4;
+keyLight.shadow.camera.left = -3.8;
+keyLight.shadow.camera.right = 3.8;
 keyLight.shadow.camera.top = 5;
 keyLight.shadow.camera.bottom = -5;
 scene.add(keyLight);
 
-const warmGrillLight = new THREE.PointLight(0xffb454, 2.2, 8);
-warmGrillLight.position.set(-1.6, 2.2, -1.6);
-scene.add(warmGrillLight);
+const warmLeftLamp = new THREE.PointLight(0xffd28a, 1.8, 8);
+warmLeftLamp.position.set(-1.35, 3.1, -1.65);
+scene.add(warmLeftLamp);
 
-const hoodLed = new THREE.PointLight(0xffd28a, 2.4, 9);
-hoodLed.position.set(0, 2.35, -2.9);
-scene.add(hoodLed);
+const warmRightLamp = new THREE.PointLight(0xffd28a, 1.8, 8);
+warmRightLamp.position.set(1.35, 3.1, -1.65);
+scene.add(warmRightLamp);
 
-// --- Build Kitchen Environment ---
-const kitchen = buildKitchenEnvironment(scene, LANES, HAND_Z, gameState.brandName);
+// --- Kitchen & Chef Hand References (initialized after .glb preload) ---
+let kitchen = null;
 
-// --- Chef Serving Plate, Grab Hitbox & Active Burger Stack ---
 const chefHandGroup = new THREE.Group();
 chefHandGroup.position.set(0, 0.16, HAND_Z);
 scene.add(chefHandGroup);
 
 const handBase = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.45, 0.38, 0.08, 28),
-  new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.14, metalness: 0.08 })
+  new THREE.CylinderGeometry(0.42, 0.36, 0.08, 28),
+  new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.14, metalness: 0.06 })
 );
 handBase.castShadow = true;
 chefHandGroup.add(handBase);
 
 const gloveMesh = new THREE.Mesh(
-  new THREE.BoxGeometry(0.46, 0.12, 0.56),
-  new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.52 })
+  new THREE.BoxGeometry(0.42, 0.11, 0.50),
+  new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 })
 );
-gloveMesh.position.set(0, -0.07, 0.25);
+gloveMesh.position.set(0, -0.07, 0.22);
 chefHandGroup.add(gloveMesh);
 
-// Invisible touch hitbox on the hamburger itself (only dragging this slides the burger!)
+// Grab-burger-only hitbox
 const burgerGrabHitbox = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.68, 0.68, 1.35, 14),
+  new THREE.CylinderGeometry(0.62, 0.62, 1.35, 14),
   new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
 );
 burgerGrabHitbox.position.y = 0.55;
@@ -183,12 +198,12 @@ function resetHandWithBottomBun() {
 }
 
 function getNextLeftTraySlot() {
-  // Neatly arrange completed burgers in a 2-column × 6-row rack on the left serving pass
-  const slotIdx = completedTrayBurgers.length % 12;
+  // Neat 2-column rack on the visible left serving pass
+  const slotIdx = completedTrayBurgers.length % 10;
   const col = slotIdx % 2;
   const row = Math.floor(slotIdx / 2);
-  const x = -1.52 - col * 0.44;
-  const z = HAND_Z + 0.55 - row * 0.44;
+  const x = -1.10 - col * 0.34;
+  const z = HAND_Z + 0.38 - row * 0.42;
   return new THREE.Vector3(x, 0.09, z);
 }
 
@@ -212,7 +227,7 @@ function flingStackTo(targetPos, isTrash) {
   if (isTrash) trashLidBounce = 1.0;
 }
 
-// --- Feedback UI Helpers ---
+// --- Feedback UI ---
 function spawnFloatText(text, style = 'good') {
   const el = document.createElement('div');
   el.className = `float-msg ${style}`;
@@ -252,8 +267,8 @@ function updateHud() {
   doneCounterVal.textContent = String(completedBurgersTotal);
 }
 
-// --- Smart Spawner (Proteins, Greens, Sauces, Top Buns & Spoiled Food) ---
-const hitSphereGeo = new THREE.SphereGeometry(0.58, 8, 8);
+// --- Spawner ---
+const hitSphereGeo = new THREE.SphereGeometry(0.50, 8, 8);
 const hitSphereMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
 
 function spawnNextConveyorItem() {
@@ -273,8 +288,7 @@ function spawnNextConveyorItem() {
     type = 'topBun';
   } else if (order.wantKey && !currentBurgerLayers.includes(order.wantKey) && roll < 0.50) {
     type = order.wantKey;
-  } else if (roll < 0.65) {
-    // Spoiled / overcooked food hazard
+  } else if (roll < 0.64) {
     type = SPOILED_KEYS[Math.floor(Math.random() * SPOILED_KEYS.length)];
   } else {
     const fullPool = [
@@ -287,7 +301,7 @@ function spawnNextConveyorItem() {
   }
 
   const mesh = createFoodMesh(type);
-  mesh.position.set(LANES[laneIdx], 1.12, -3.28);
+  mesh.position.set(LANES[laneIdx], 1.12, -3.10);
 
   const hitMesh = new THREE.Mesh(hitSphereGeo, hitSphereMat);
   hitMesh.position.y = 0.08;
@@ -300,14 +314,13 @@ function spawnNextConveyorItem() {
     mesh,
     hitMesh,
     laneIdx,
-    speed: 2.15 + Math.min(0.95, gameState.day * 0.1),
+    speed: 2.05 + Math.min(0.95, gameState.day * 0.1),
     vy: 0
   };
   hitMesh.userData.itemRef = itemObj;
   activeFallingItems.push(itemObj);
 }
 
-// --- Tap-to-Burger Flight ---
 function pullItemDirectlyToBurger(item) {
   const idx = activeFallingItems.indexOf(item);
   if (idx !== -1) activeFallingItems.splice(idx, 1);
@@ -321,11 +334,9 @@ function pullItemDirectlyToBurger(item) {
   });
 }
 
-// --- Handle Ingredient Landing on Burger ---
 function handleCatch(item) {
   const ing = INGREDIENTS[item.type];
 
-  // Spoiled / Burnt Food -> Ruins entire burger & flings to Trash Bin
   if (ing.category === 'spoiled') {
     soundEngine.playTrash();
     shiftStats.ingredientCogs -= currentBurgerCost;
@@ -335,12 +346,11 @@ function handleCatch(item) {
 
     spawnFloatText(`${ing.name.toUpperCase()}! TRASHED -$${currentBurgerCost.toFixed(2)}`, 'bad');
     showCustomerBubble(`Yuck! ${ing.name} ruined the burger!`, 'bad');
-    flingStackTo(new THREE.Vector3(1.66, 0.55, HAND_Z), true);
+    flingStackTo(new THREE.Vector3(1.26, 0.58, HAND_Z), true);
     resetHandWithBottomBun();
     return;
   }
 
-  // Add real ingredient COGS
   currentBurgerCost += ing.cost;
   shiftStats.ingredientCogs += ing.cost;
   currentBurgerLayers.push(item.type);
@@ -350,13 +360,11 @@ function handleCatch(item) {
   activeStackGroup.add(placed);
   activeStackHeight += placed.userData.layerHeight;
 
-  // Catching Top Bun completes the burger
   if (item.type === 'topBun') {
     completeCurrentBurger();
     return;
   }
 
-  // Immediate subtle warning if player adds the exact item the customer said NO to
   const order = activeOrderList[currentOrderIndex];
   if (order && order.avoidKey === item.type) {
     soundEngine.playError();
@@ -374,12 +382,10 @@ function completeCurrentBurger() {
   const order = activeOrderList[currentOrderIndex];
   const result = evaluateCompletedBurger(order, currentBurgerLayers, currentBurgerCost, gameState.priceLevel);
 
-  // Move finished burger onto the left serving tray where it STAYS visible!
   const leftSlot = getNextLeftTraySlot();
   flingStackTo(leftSlot, false);
   completedBurgersTotal += 1;
 
-  // Financial & Satisfaction updates
   shiftStats.grossSales += order.pricePerBurger;
   shiftStats.liveRating = Math.max(1.0, Math.min(5.0, shiftStats.liveRating + result.ratingDelta));
 
@@ -388,13 +394,9 @@ function completeCurrentBurger() {
   if (result.issueTag === 'tooEmpty') shiftStats.tooEmptyCount += 1;
   if (result.profit < 0) shiftStats.lossBurgers += 1;
 
-  if (result.mood === 'bad') {
-    soundEngine.playError();
-  } else if (result.generous) {
-    soundEngine.playGenerous();
-  } else {
-    soundEngine.playDing();
-  }
+  if (result.mood === 'bad') soundEngine.playError();
+  else if (result.generous) soundEngine.playGenerous();
+  else soundEngine.playDing();
 
   showCustomerBubble(result.customerQuote, result.mood);
 
@@ -418,7 +420,7 @@ function completeCurrentBurger() {
   resetHandWithBottomBun();
 }
 
-// --- Shift Modals & Lifecycle ---
+// --- Modals & Shift Flow ---
 function openPreShiftModal() {
   isPlaying = false;
   hudEl.classList.add('hidden');
@@ -466,12 +468,13 @@ function startShift() {
   soundEngine.init();
   if (gameState.day === 1) {
     gameState.brandName = (brandNameInput.value.trim() || 'SMASH CART').toUpperCase();
-    kitchen.brandSignMat.map = createBrandSignTexture(gameState.brandName);
-    kitchen.brandSignMat.needsUpdate = true;
+    if (kitchen) {
+      kitchen.brandSignMat.map = createBrandSignTexture(gameState.brandName);
+      kitchen.brandSignMat.needsUpdate = true;
+    }
   }
   saveState(gameState);
 
-  // Clear previous shift meshes
   activeFallingItems.forEach((it) => scene.remove(it.mesh));
   activeFallingItems = [];
   magnetAnimations.forEach((m) => scene.remove(m.item.mesh));
@@ -514,7 +517,7 @@ function startShift() {
 }
 
 function endShift() {
-  if (!isPlaying && modalPnl && !modalPnl.classList.contains('hidden')) return;
+  if (!isPlaying && !modalPnl.classList.contains('hidden')) return;
   isPlaying = false;
   hudEl.classList.add('hidden');
 
@@ -555,7 +558,7 @@ function endShift() {
   modalPnl.classList.remove('hidden');
 }
 
-// --- Controls: Grab Burger Directly to Slide OR Tap Ingredient to Add ---
+// --- Grab Burger Directly to Slide OR Tap Ingredient to Add ---
 const raycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2();
 const counterDragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.16);
@@ -577,7 +580,6 @@ window.addEventListener('pointerdown', (e) => {
 
   setRayFromClient(e.clientX, e.clientY);
 
-  // 1. Check if player touched their hamburger/plate directly -> engage smooth sliding
   const burgerHits = raycaster.intersectObject(burgerGrabHitbox, false);
   if (burgerHits.length > 0) {
     isDraggingBurger = true;
@@ -589,7 +591,6 @@ window.addEventListener('pointerdown', (e) => {
     return;
   }
 
-  // 2. Otherwise check if player touched a falling ingredient -> fly it directly onto burger
   const itemTargets = activeFallingItems.map((it) => it.hitMesh);
   const itemHits = raycaster.intersectObjects(itemTargets, false);
   if (itemHits.length > 0) {
@@ -598,14 +599,13 @@ window.addEventListener('pointerdown', (e) => {
       pullItemDirectlyToBurger(hitItem);
     }
   }
-  // 3. Touching empty background does NOT slide the hamburger
 });
 
 window.addEventListener('pointermove', (e) => {
   if (!isPlaying || !isDraggingBurger) return;
   setRayFromClient(e.clientX, e.clientY);
   if (raycaster.ray.intersectPlane(counterDragPlane, dragIntersectPoint)) {
-    targetHandX = Math.max(-0.84, Math.min(0.84, dragIntersectPoint.x + dragGrabOffsetX));
+    targetHandX = Math.max(-HAND_CLAMP_X, Math.min(HAND_CLAMP_X, dragIntersectPoint.x + dragGrabOffsetX));
   }
 });
 
@@ -616,7 +616,6 @@ const keys = {};
 window.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; });
 window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 
-// UI Buttons
 document.getElementById('btn-start-shift').onclick = startShift;
 document.getElementById('btn-next-day').onclick = () => {
   if (gameState.bank < 0) {
@@ -634,37 +633,32 @@ document.getElementById('btn-mute').onclick = (e) => {
   e.target.textContent = muted ? '🔇' : '🔊';
 };
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
+window.addEventListener('resize', updateCameraForAspect);
 
-// --- Main 60 FPS Render Loop ---
+// --- 60 FPS Render Loop ---
 const clock = new THREE.Clock();
 
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
 
-  const beltStep = dt * (isPlaying ? 0.62 : 0.14);
-  kitchen.beltTexture.offset.y -= beltStep;
-  kitchen.beltBump.offset.y -= beltStep;
+  if (kitchen) {
+    const beltStep = dt * (isPlaying ? 0.62 : 0.14);
+    kitchen.beltTexture.offset.y -= beltStep;
+    kitchen.beltBump.offset.y -= beltStep;
 
-  // Grill steam animation
-  kitchen.steamParticles.forEach((puff) => {
-    puff.position.y += puff.userData.speed * dt;
-    if (puff.position.y > 1.65) puff.position.y = 0.32;
-    puff.material.opacity = Math.max(0, 0.22 * (1 - (puff.position.y - 0.32) / 1.33));
-  });
+    kitchen.steamParticles.forEach((puff) => {
+      puff.position.y += puff.userData.speed * dt;
+      if (puff.position.y > 1.55) puff.position.y = 0.32;
+      puff.material.opacity = Math.max(0, 0.28 * (1 - (puff.position.y - 0.32) / 1.23));
+    });
 
-  // Trash lid bounce
-  if (trashLidBounce > 0) {
-    trashLidBounce = Math.max(0, trashLidBounce - dt * 2.2);
-    kitchen.trashLidPivot.rotation.x = -Math.sin(trashLidBounce * Math.PI) * 1.15;
+    if (trashLidBounce > 0) {
+      trashLidBounce = Math.max(0, trashLidBounce - dt * 2.2);
+      kitchen.trashLidPivot.rotation.x = -Math.sin(trashLidBounce * Math.PI) * 1.15;
+    }
   }
 
-  // Tapped ingredient flight animations
   for (let i = magnetAnimations.length - 1; i >= 0; i--) {
     const mag = magnetAnimations[i];
     mag.t += dt / mag.duration;
@@ -673,7 +667,7 @@ function animate() {
 
     const dest = new THREE.Vector3(handX, 0.16 + activeStackHeight, HAND_Z);
     mag.item.mesh.position.lerpVectors(mag.start, dest, ease);
-    mag.item.mesh.position.y += Math.sin(p * Math.PI) * 0.55;
+    mag.item.mesh.position.y += Math.sin(p * Math.PI) * 0.52;
     mag.item.mesh.rotation.y += dt * 9;
 
     if (p >= 1) {
@@ -683,18 +677,16 @@ function animate() {
     }
   }
 
-  // Completed Tray & Trash animations
   for (let i = flyingAnimations.length - 1; i >= 0; i--) {
     const anim = flyingAnimations[i];
     anim.t += dt / anim.duration;
     const p = Math.min(1, anim.t);
     anim.mesh.position.lerpVectors(anim.start, anim.end, p);
-    anim.mesh.position.y += Math.sin(p * Math.PI) * (anim.isTrash ? 1.2 : 0.5);
+    anim.mesh.position.y += Math.sin(p * Math.PI) * (anim.isTrash ? 1.2 : 0.48);
     if (anim.isTrash) {
       anim.mesh.rotation.z += dt * 7;
     } else {
-      // Scale neatly to fit on the left serving rack and STAY visible
-      const s = 1 - 0.32 * p;
+      const s = 1 - 0.42 * p;
       anim.mesh.scale.set(s, s, s);
     }
 
@@ -702,8 +694,7 @@ function animate() {
       if (anim.isTrash) {
         scene.remove(anim.mesh);
       } else {
-        // Keep up to 12 visible burgers on the left rack; replace oldest slot if >12
-        if (completedTrayBurgers.length >= 12) {
+        if (completedTrayBurgers.length >= 10) {
           const oldest = completedTrayBurgers.shift();
           scene.remove(oldest);
         }
@@ -714,8 +705,8 @@ function animate() {
   }
 
   if (isPlaying) {
-    if (keys['arrowleft'] || keys['a']) targetHandX = Math.max(-0.84, targetHandX - dt * 2.5);
-    if (keys['arrowright'] || keys['d']) targetHandX = Math.min(0.84, targetHandX + dt * 2.5);
+    if (keys['arrowleft'] || keys['a']) targetHandX = Math.max(-HAND_CLAMP_X, targetHandX - dt * 2.2);
+    if (keys['arrowright'] || keys['d']) targetHandX = Math.min(HAND_CLAMP_X, targetHandX + dt * 2.2);
 
     handX += (targetHandX - handX) * Math.min(1, dt * 22);
     chefHandGroup.position.x = handX;
@@ -730,21 +721,20 @@ function animate() {
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnNextConveyorItem();
-      spawnTimer = Math.max(0.68, 1.22 - gameState.day * 0.04);
+      spawnTimer = Math.max(0.68, 1.20 - gameState.day * 0.04);
     }
 
     for (let i = activeFallingItems.length - 1; i >= 0; i--) {
       const item = activeFallingItems[i];
       const pos = item.mesh.position;
 
-      if (pos.y > BELT_Y && pos.z < 2.55) {
+      if (pos.y > BELT_Y && pos.z < 2.45) {
         item.vy -= 14 * dt;
         pos.y = Math.max(BELT_Y, pos.y + item.vy * dt);
       }
 
       pos.z += item.speed * dt;
 
-      // Animate smoke/stink puffs on spoiled items
       if (item.mesh.userData.spoiledPuffs) {
         item.mesh.userData.spoiledPuffs.forEach((puff, idx) => {
           puff.position.y += dt * (0.35 + idx * 0.06);
@@ -752,7 +742,6 @@ function animate() {
         });
       }
 
-      // Catch only if item reaches the burger's actual position
       if (pos.z >= HAND_Z - 0.34 && pos.z <= HAND_Z + 0.22) {
         if (Math.abs(pos.x - handX) <= CATCH_RADIUS) {
           scene.remove(item.mesh);
@@ -762,8 +751,7 @@ function animate() {
         }
       }
 
-      // Otherwise it drops harmlessly off the end of the conveyor
-      if (pos.z > 2.65) {
+      if (pos.z > 2.55) {
         pos.y -= 6 * dt;
         if (pos.y < -1.2) {
           scene.remove(item.mesh);
@@ -776,5 +764,9 @@ function animate() {
   renderer.render(scene, camera);
 }
 
-openPreShiftModal();
-animate();
+// Boot: preload any uploaded .glb models in public/models/ before building kitchen
+preloadCustomModels().then(() => {
+  kitchen = buildKitchenEnvironment(scene, LANES, HAND_Z, gameState.brandName);
+  openPreShiftModal();
+  animate();
+});
