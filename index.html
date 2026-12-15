@@ -9,70 +9,92 @@
 <body>
   <canvas id="game-canvas"></canvas>
 
-  <!-- In-Game HUD -->
+  <!-- 1. Animated Loading / Splash Screen -->
+  <div id="splash-screen">
+    <div class="splash-inner">
+      <div class="splash-emblem">🍔</div>
+      <div class="splash-kicker">WELCOME TO</div>
+      <h1 class="splash-title">BURGER KITCHEN</h1>
+      <div class="splash-bar-track">
+        <div id="splash-bar-fill" class="splash-bar-fill"></div>
+      </div>
+      <div id="splash-status" class="splash-status">Heating up the grill...</div>
+    </div>
+  </div>
+
+  <!-- 2. Clean Proper Mobile Home Screen (Live 3D Kitchen Visible Behind) -->
+  <div id="home-screen" class="hidden">
+    <div class="home-top-bar">
+      <div id="home-progress-pill" class="home-pill">🏆 LVL 1 / 100</div>
+      <button id="btn-home-settings" class="corner-btn" aria-label="Settings">⚙️</button>
+    </div>
+
+    <div class="home-logo-wrap">
+      <div id="home-chapter-tag" class="home-chapter-tag">CHAPTER 1 • OPENING SHIFT</div>
+      <h1 class="home-title">BURGER<br /><span>KITCHEN</span></h1>
+    </div>
+
+    <div class="home-bottom-actions">
+      <button id="btn-home-play" class="hero-play-btn">▶ PLAY LEVEL 1</button>
+      <button id="btn-home-levels" class="home-levels-btn">☰ LEVELS (1 – 100)</button>
+    </div>
+  </div>
+
+  <!-- 3. In-Game HUD (ORDER Bar Positioned at Top of Screen) -->
   <div id="hud" class="hidden">
-    <div class="hud-top">
-      <div class="hud-left">
+    <div class="hud-top-stack">
+      <div class="hud-bar">
         <div class="hud-pill level-pill">
           <span id="hud-level">LVL 1</span>
           <span id="hud-heart">❤️</span>
         </div>
-        <div class="hud-pill done-pill">
-          <span>🍔</span>
-          <strong id="hud-done">0/3</strong>
+
+        <div class="hud-actions">
+          <button id="btn-mute" class="icon-btn" aria-label="Mute">🔊</button>
+          <button id="btn-pause" class="icon-btn" aria-label="Pause">⏸</button>
         </div>
       </div>
 
-      <div class="hud-actions">
-        <button id="btn-mute" class="icon-btn" aria-label="Mute">🔊</button>
-        <button id="btn-pause" class="icon-btn" aria-label="Pause">⏸</button>
-      </div>
-    </div>
-
-    <!-- Front-of-Player Bottom Order Dock (Live Check-Off) -->
-    <div id="front-order-dock">
-      <div id="customer-bubble" class="hidden"></div>
-
+      <!-- Top-Screen Compact ORDER Card (Live Check-Off) -->
       <div id="order-card">
         <div class="order-row-top">
-          <div class="burger-dots">
-            <span id="dot-0" class="b-dot active"></span>
-            <span id="dot-1" class="b-dot"></span>
-            <span id="dot-2" class="b-dot"></span>
-          </div>
+          <span class="order-word-badge">ORDER</span>
           <div id="order-title">Beef Burger</div>
-          <div id="order-timer" class="timer-pill">3:00</div>
+          <div id="order-timer" class="timer-pill">1:00</div>
         </div>
         <div id="order-tags" class="order-row-tags"></div>
       </div>
 
-      <div id="control-hint" class="control-hint">TAP ANY ROLLING INGREDIENT TO ADD TO BURGER</div>
+      <!-- Customer Reaction Speech Bubble -->
+      <div id="customer-bubble" class="hidden"></div>
     </div>
+
+    <!-- Subtle Bottom Control Hint (Leaves Burger Area Completely Clear) -->
+    <div id="control-hint" class="control-hint">TAP ANY ROLLING INGREDIENT TO ADD</div>
   </div>
 
   <!-- Floating Ingredient & Goal Feedback -->
   <div id="floating-layer"></div>
 
-  <!-- Main Menu & 30-Level Select Modal -->
-  <div id="modal-menu" class="modal-overlay">
-    <div class="modal-card">
+  <!-- 4. Separate 1–100 Level Select Modal (10 Chapters × 10 Levels) -->
+  <div id="modal-levels" class="modal-overlay hidden">
+    <div class="modal-card levels-card">
       <div class="modal-header-row">
         <div>
-          <div class="modal-badge">30-LEVEL ARCADE KITCHEN</div>
-          <h1>BURGER KITCHEN</h1>
-          <p id="menu-progress-text" class="menu-subtitle">Unlocked: Level 1 / 30 • Cleared: 0/30</p>
+          <div class="modal-badge">100 LEVELS • 10 CHAPTERS</div>
+          <h2>Select Level</h2>
+          <p id="levels-summary" class="menu-subtitle">Unlocked: 1 / 100 • Cleared: 0</p>
         </div>
-        <button id="btn-menu-settings" class="icon-btn" aria-label="Settings">⚙️</button>
+        <button id="btn-close-levels" class="icon-btn" aria-label="Close">✕</button>
       </div>
 
-      <button id="btn-continue-level" class="primary-btn">🍔 PLAY LEVEL 1</button>
-
-      <div class="section-label">Select Level (1 – 30)</div>
+      <div id="chapter-tabs" class="chapter-tabs"></div>
+      <div id="chapter-name-label" class="chapter-name-label">Chapter 1: Opening Shift</div>
       <div id="level-grid" class="level-grid"></div>
     </div>
   </div>
 
-  <!-- Pause Modal -->
+  <!-- 5. Pause Modal -->
   <div id="modal-pause" class="modal-overlay hidden">
     <div class="modal-card">
       <div id="pause-level-badge" class="modal-badge">LEVEL 1 • OPENING SHIFT</div>
@@ -82,12 +104,12 @@
         <button id="btn-resume" class="primary-btn">▶ RESUME</button>
         <button id="btn-pause-restart" class="secondary-btn">↻ RESTART LEVEL</button>
         <button id="btn-pause-settings" class="secondary-btn">⚙️ SETTINGS</button>
-        <button id="btn-pause-menu" class="secondary-btn">☰ LEVEL SELECT</button>
+        <button id="btn-pause-home" class="secondary-btn">🏠 MAIN MENU</button>
       </div>
     </div>
   </div>
 
-  <!-- Settings Modal (Music, SFX, Control Mode, Remove Ads) -->
+  <!-- 6. Settings Modal (Music, SFX, Control Mode, Remove Ads) -->
   <div id="modal-settings" class="modal-overlay hidden">
     <div class="modal-card">
       <div class="modal-header-row">
@@ -122,7 +144,7 @@
           <button id="btn-ctrl-slide" class="ctrl-btn">↔️ Slide Burger</button>
         </div>
         <p id="control-desc" class="setting-help">
-          Tap any rolling ingredient on the 4 lanes to fly it straight onto your burger.
+          Tap any rolling ingredient on the 4 lanes to launch it onto your burger.
         </p>
       </div>
 
@@ -138,7 +160,7 @@
     </div>
   </div>
 
-  <!-- Level Cleared / Failed Result Modal -->
+  <!-- 7. Level Cleared / Failed Result Modal -->
   <div id="modal-result" class="modal-overlay hidden">
     <div class="modal-card result-card">
       <div id="result-badge" class="modal-badge">LEVEL 1</div>
@@ -147,14 +169,14 @@
       <p id="result-reason" class="result-reason"></p>
 
       <div class="result-stats">
-        <div><span>Burgers</span><strong id="res-burgers">3/3</strong></div>
-        <div><span>Time Left</span><strong id="res-time">2:15</strong></div>
-        <div><span>Belt Speed</span><strong id="res-speed">+0%</strong></div>
+        <div><span>Time Left</span><strong id="res-time">0:42</strong></div>
+        <div><span>Belt Speed</span><strong id="res-speed">1.00×</strong></div>
+        <div><span>Best Left</span><strong id="res-best">0:42</strong></div>
       </div>
 
       <div class="btn-stack">
         <button id="btn-result-primary" class="primary-btn">NEXT LEVEL ▶</button>
-        <button id="btn-result-secondary" class="secondary-btn">LEVEL SELECT</button>
+        <button id="btn-result-secondary" class="secondary-btn">MAIN MENU</button>
       </div>
     </div>
   </div>
