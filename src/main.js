@@ -545,4 +545,247 @@ function endShift() {
 
   const reviews = generateReviews(shiftStats, oldRating, gameState.rating, gameState.priceLevel);
   if (gameState.bank < 0) {
-    reviews.unshift('BANKRUPTCY WARNING: Bank balance is negative! Lower pri
+    reviews.unshift('BANKRUPTCY WARNING: Bank balance is negative! Lower price tier or cut waste.');
+  }
+  pnlReviews.innerHTML = reviews.map((r) => `<li>${r}</li>`).join('');
+
+  modalPnl.classList.remove('hidden');
+}
+
+// --- Ultra-Smooth Sliding + Tap Any Ingredient to Fly to Burger ---
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
+
+let pointerActive = false;
+let downX = 0;
+let downY = 0;
+let downTime = 0;
+let downHandStartX = 0;
+let tappedCandidate = null;
+
+function raycastFallingIngredient(clientX, clientY) {
+  pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
+  pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointerNDC, camera);
+
+  const hitTargets = activeFallingItems.map((it) => it.hitMesh);
+  const hits = raycaster.intersectObjects(hitTargets, false);
+  if (hits.length > 0) {
+    return hits[0].object.userData.itemRef || null;
+  }
+  return null;
+}
+
+window.addEventListener('pointerdown', (e) => {
+  if (!isPlaying) return;
+  if (e.target.closest('button')) return;
+  soundEngine.init();
+
+  pointerActive = true;
+  downX = e.clientX;
+  downY = e.clientY;
+  downTime = performance.now();
+  downHandStartX = targetHandX;
+
+  // Check if finger touched a falling edible ingredient
+  const hitItem = raycastFallingIngredient(e.clientX, e.clientY);
+  tappedCandidate = hitItem && hitItem.type !== 'spatula' ? hitItem : null;
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!isPlaying || !pointerActive) return;
+  const dx = e.clientX - downX;
+  const dy = e.clientY - downY;
+
+  // Cancel tap if user is sliding their finger
+  if (Math.hypot(dx, dy) > 14) {
+    tappedCandidate = null;
+  }
+
+  // Smooth 1:1 responsive counter mapping
+  const trackWidth = Math.max(240, window.innerWidth * 0.72);
+  const normalizedDelta = (dx / trackWidth) * 1.72;
+  targetHandX = Math.max(-0.86, Math.min(0.86, downHandStartX + normalizedDelta));
+});
+
+window.addEventListener('pointerup', (e) => {
+  if (!isPlaying) {
+    pointerActive = false;
+    return;
+  }
+
+  const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+  const elapsed = performance.now() - downTime;
+
+  // Quick tap on an ingredient launches it straight onto the burger
+  if (pointerActive && dist <= 16 && elapsed < 320) {
+    const hitItem = tappedCandidate || raycastFallingIngredient(e.clientX, e.clientY);
+    if (hitItem && hitItem.type !== 'spatula' && activeFallingItems.includes(hitItem)) {
+      pullItemDirectlyToBurger(hitItem);
+    }
+  }
+
+  pointerActive = false;
+  tappedCandidate = null;
+});
+
+window.addEventListener('pointercancel', () => {
+  pointerActive = false;
+  tappedCandidate = null;
+});
+
+const keys = {};
+window.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; });
+window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+// Buttons
+document.getElementById('btn-start-shift').onclick = startShift;
+document.getElementById('btn-next-day').onclick = () => {
+  if (gameState.bank < 0) {
+    gameState.bank = 60.0;
+    saveState(gameState);
+  }
+  openPreShiftModal();
+};
+document.getElementById('btn-reset-save').onclick = () => {
+  gameState = resetState();
+  openPreShiftModal();
+};
+document.getElementById('btn-mute').onclick = (e) => {
+  const muted = soundEngine.toggleMute();
+  e.target.textContent = muted ? '🔇' : '🔊';
+};
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// --- Main 60 FPS Loop ---
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  // Scroll conveyor belt albedo + bump textures together
+  const beltStep = dt * (isPlaying ? 0.65 : 0.15);
+  kitchen.beltTexture.offset.y -= beltStep;
+  kitchen.beltBump.offset.y -= beltStep;
+
+  // Animate sizzling grill steam puffs
+  kitchen.steamParticles.forEach((puff) => {
+    puff.position.y += puff.userData.speed * dt;
+    if (puff.position.y > 1.65) {
+      puff.position.y = 0.32;
+    }
+    puff.material.opacity = Math.max(0, 0.24 * (1 - (puff.position.y - 0.32) / 1.33));
+  });
+
+  // Decay chute red hazard lights
+  kitchen.chuteWarningMats.forEach((m) => {
+    if (m.emissiveIntensity > 0) m.emissiveIntensity = Math.max(0, m.emissiveIntensity - dt * 3.5);
+  });
+
+  // Animate Trash Bin hinged lid
+  if (trashLidBounce > 0) {
+    trashLidBounce = Math.max(0, trashLidBounce - dt * 2.2);
+    kitchen.trashLidPivot.rotation.x = -Math.sin(trashLidBounce * Math.PI) * 1.15;
+  }
+
+  // Animate Tapped Ingredients Flying Directly to Chef's Burger
+  for (let i = magnetAnimations.length - 1; i >= 0; i--) {
+    const mag = magnetAnimations[i];
+    mag.t += dt / mag.duration;
+    const p = Math.min(1, mag.t);
+    const ease = 1 - Math.pow(1 - p, 2);
+
+    const dest = new THREE.Vector3(handX, 0.16 + activeStackHeight, HAND_Z);
+    mag.item.mesh.position.lerpVectors(mag.start, dest, ease);
+    mag.item.mesh.position.y += Math.sin(p * Math.PI) * 0.55;
+    mag.item.mesh.rotation.y += dt * 10;
+
+    if (p >= 1) {
+      scene.remove(mag.item.mesh);
+      magnetAnimations.splice(i, 1);
+      handleCatch(mag.item);
+    }
+  }
+
+  // Animate flying stacks (Completed Tray & Trash Fling)
+  for (let i = flyingAnimations.length - 1; i >= 0; i--) {
+    const anim = flyingAnimations[i];
+    anim.t += dt / anim.duration;
+    const p = Math.min(1, anim.t);
+    anim.mesh.position.lerpVectors(anim.start, anim.end, p);
+    anim.mesh.position.y += Math.sin(p * Math.PI) * (anim.isTrash ? 1.2 : 0.45);
+    if (anim.isTrash) anim.mesh.rotation.z += dt * 7;
+
+    if (p >= 1) {
+      if (anim.isTrash) {
+        scene.remove(anim.mesh);
+      } else {
+        trayStackMeshes.push(anim.mesh);
+      }
+      flyingAnimations.splice(i, 1);
+    }
+  }
+
+  if (isPlaying) {
+    if (keys['arrowleft'] || keys['a']) targetHandX = Math.max(-0.86, targetHandX - dt * 2.6);
+    if (keys['arrowright'] || keys['d']) targetHandX = Math.min(0.86, targetHandX + dt * 2.6);
+
+    // Critically damped ultra-snappy hand follow
+    handX += (targetHandX - handX) * Math.min(1, dt * 24);
+    chefHandGroup.position.x = handX;
+
+    shiftTimer -= dt;
+    if (shiftTimer <= 0) {
+      endShift();
+    } else {
+      statTimer.textContent = `${Math.ceil(shiftTimer)}s`;
+    }
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnNextConveyorItem();
+      spawnTimer = Math.max(0.72, 1.35 - gameState.day * 0.04);
+    }
+
+    for (let i = activeFallingItems.length - 1; i >= 0; i--) {
+      const item = activeFallingItems[i];
+      const pos = item.mesh.position;
+
+      if (pos.y > BELT_Y && pos.z < 2.55) {
+        item.vy -= 14 * dt;
+        pos.y = Math.max(BELT_Y, pos.y + item.vy * dt);
+      }
+
+      pos.z += item.speed * dt;
+      if (item.type === 'spatula') item.mesh.rotation.y += dt * 4;
+
+      if (pos.z >= HAND_Z - 0.34 && pos.z <= HAND_Z + 0.24) {
+        if (Math.abs(pos.x - handX) <= CATCH_RADIUS) {
+          scene.remove(item.mesh);
+          activeFallingItems.splice(i, 1);
+          handleCatch(item);
+          continue;
+        }
+      }
+
+      if (pos.z > 2.65) {
+        pos.y -= 6 * dt;
+        if (pos.y < -1.2) {
+          scene.remove(item.mesh);
+          activeFallingItems.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+
+openPreShiftModal();
+animate();
