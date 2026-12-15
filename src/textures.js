@@ -8,12 +8,12 @@ function makeCanvas(w, h) {
 }
 
 export function createKitchenTextures() {
-  // 1. Vibrant Colorful Kitchen Tile Backsplash (Warm Cream + Teal, Coral & Sunny Yellow Mosaic)
+  // 1. Warm Butter-Yellow Bistro Kitchen Tiles + Terracotta/Teal/Mustard Mosaic Accent Strip
   const [tileC, tileCtx] = makeCanvas(512, 512);
   const [tileBumpC, tileBumpCtx] = makeCanvas(512, 512);
-  tileCtx.fillStyle = '#e7dfd3';
+  tileCtx.fillStyle = '#c4a678';
   tileCtx.fillRect(0, 0, 512, 512);
-  tileBumpCtx.fillStyle = '#282828';
+  tileBumpCtx.fillStyle = '#252525';
   tileBumpCtx.fillRect(0, 0, 512, 512);
 
   const cols = 6;
@@ -21,7 +21,7 @@ export function createKitchenTextures() {
   const tw = 512 / cols;
   const th = 512 / rows;
 
-  const mosaicPalette = ['#2dd4bf', '#facc15', '#fb7185', '#38bdf8', '#4ade80', '#fb923c'];
+  const mosaicPalette = ['#0f766e', '#d97706', '#c2410c', '#eab308', '#15803d', '#b91c1c'];
 
   for (let r = 0; r < rows; r++) {
     const offset = (r % 2) * (tw * 0.5);
@@ -33,26 +33,25 @@ export function createKitchenTextures() {
       const h = th - 6;
 
       if (isMosaicRow) {
-        const col = mosaicPalette[Math.abs(c * 3 + r * 2) % mosaicPalette.length];
-        tileCtx.fillStyle = col;
+        tileCtx.fillStyle = mosaicPalette[Math.abs(c * 3 + r * 2) % mosaicPalette.length];
         tileCtx.fillRect(x, y, w, h);
-        // Glossy top bevel on colorful tile
-        tileCtx.fillStyle = 'rgba(255,255,255,0.28)';
-        tileCtx.fillRect(x, y, w, h * 0.35);
+        tileCtx.fillStyle = 'rgba(255, 244, 214, 0.22)';
+        tileCtx.fillRect(x, y, w, h * 0.34);
       } else {
+        // Warm cozy butter-yellow & honey kitchen tile tones (never blinding white)
         const grad = tileCtx.createLinearGradient(x, y, x, y + h);
-        grad.addColorStop(0, '#fffef9');
-        grad.addColorStop(0.65, '#fef6e6');
-        grad.addColorStop(1, '#f3e5cb');
+        grad.addColorStop(0, '#f8e3a8');
+        grad.addColorStop(0.55, '#efd18a');
+        grad.addColorStop(1, '#dfc074');
         tileCtx.fillStyle = grad;
         tileCtx.fillRect(x, y, w, h);
       }
 
-      tileCtx.strokeStyle = 'rgba(255,255,255,0.55)';
+      tileCtx.strokeStyle = 'rgba(255, 248, 220, 0.35)';
       tileCtx.lineWidth = 2;
       tileCtx.strokeRect(x + 1, y + 1, w - 2, h - 2);
 
-      tileBumpCtx.fillStyle = '#f2f2f2';
+      tileBumpCtx.fillStyle = '#ececec';
       tileBumpCtx.fillRect(x, y, w, h);
     }
   }
@@ -66,74 +65,75 @@ export function createKitchenTextures() {
   tileBump.wrapS = tileBump.wrapT = THREE.RepeatWrapping;
   tileBump.repeat.set(3.2, 2.0);
 
-  // 2. Brushed Stainless Steel Bump
+  // 2. Brushed Steel Bump
   const [steelC, steelCtx] = makeCanvas(256, 256);
-  steelCtx.fillStyle = '#9aa2ac';
+  steelCtx.fillStyle = '#8d96a0';
   steelCtx.fillRect(0, 0, 256, 256);
   for (let y = 0; y < 256; y++) {
-    const v = 135 + Math.floor(Math.random() * 24);
-    steelCtx.fillStyle = `rgb(${v},${v},${v + 4})`;
+    const v = 128 + Math.floor(Math.random() * 24);
+    steelCtx.fillStyle = `rgb(${v},${v},${v + 3})`;
     steelCtx.fillRect(0, y, 256, 1);
   }
   const steelBump = new THREE.CanvasTexture(steelC);
   steelBump.wrapS = steelBump.wrapT = THREE.RepeatWrapping;
 
-  // 3. Clean Modern Conveyor Belt with Bright Lane Guides
+  // 3. Commercial Dark-Charcoal Conveyor Belt (High Contrast so Colorful Food Pops!)
   const [beltC, beltCtx] = makeCanvas(512, 512);
   const [beltBumpC, beltBumpCtx] = makeCanvas(512, 512);
-  beltCtx.fillStyle = '#303842';
+  beltCtx.fillStyle = '#23272e';
   beltCtx.fillRect(0, 0, 512, 512);
   beltBumpCtx.fillStyle = '#505050';
   beltBumpCtx.fillRect(0, 0, 512, 512);
 
   for (let y = 0; y < 512; y += 32) {
-    beltCtx.fillStyle = '#1f252c';
+    beltCtx.fillStyle = '#15181d';
     beltCtx.fillRect(0, y, 512, 5);
-    beltCtx.fillStyle = '#4a5564';
+    beltCtx.fillStyle = '#363c46';
     beltCtx.fillRect(0, y + 5, 512, 2);
 
-    beltBumpCtx.fillStyle = '#181818';
+    beltBumpCtx.fillStyle = '#161616';
     beltBumpCtx.fillRect(0, y, 512, 5);
-    beltBumpCtx.fillStyle = '#b4b4b4';
+    beltBumpCtx.fillStyle = '#b0b0b0';
     beltBumpCtx.fillRect(16, y + 12, 480, 8);
   }
-  beltCtx.fillStyle = 'rgba(251, 191, 36, 0.42)';
+  // Subtle warm amber lane tracks
+  beltCtx.fillStyle = 'rgba(245, 158, 11, 0.32)';
   beltCtx.fillRect(170, 0, 5, 512);
   beltCtx.fillRect(340, 0, 5, 512);
 
   const beltMap = new THREE.CanvasTexture(beltC);
   beltMap.wrapS = beltMap.wrapT = THREE.RepeatWrapping;
-  beltMap.repeat.set(1, 3.2);
+  beltMap.repeat.set(1, 4.2);
   beltMap.colorSpace = THREE.SRGBColorSpace;
 
   const beltBump = new THREE.CanvasTexture(beltBumpC);
   beltBump.wrapS = beltBump.wrapT = THREE.RepeatWrapping;
-  beltBump.repeat.set(1, 3.2);
+  beltBump.repeat.set(1, 4.2);
 
-  // 4. Warm Honey Butcher-Block Oak Countertop
+  // 4. Rich Warm Walnut-Honey Butcher-Block Counter
   const [woodC, woodCtx] = makeCanvas(512, 512);
-  woodCtx.fillStyle = '#c48144';
+  woodCtx.fillStyle = '#9c5f2c';
   woodCtx.fillRect(0, 0, 512, 512);
   for (let x = 0; x < 512; x += 32) {
     const tone = (x / 32) % 3;
-    woodCtx.fillStyle = tone === 0 ? '#b57237' : tone === 1 ? '#d18e4f' : '#be7b3e';
+    woodCtx.fillStyle = tone === 0 ? '#8c5222' : tone === 1 ? '#ab6c35' : '#965a28';
     woodCtx.fillRect(x, 0, 31, 512);
-    for (let i = 0; i < 55; i++) {
-      woodCtx.fillStyle = 'rgba(72, 34, 10, 0.11)';
-      woodCtx.fillRect(x + Math.random() * 28, Math.random() * 512, 2, 24 + Math.random() * 48);
+    for (let i = 0; i < 60; i++) {
+      woodCtx.fillStyle = 'rgba(48, 22, 6, 0.14)';
+      woodCtx.fillRect(x + Math.random() * 28, Math.random() * 512, 2, 26 + Math.random() * 50);
     }
   }
   const woodMap = new THREE.CanvasTexture(woodC);
   woodMap.wrapS = woodMap.wrapT = THREE.RepeatWrapping;
-  woodMap.repeat.set(3, 3);
+  woodMap.repeat.set(3, 3.5);
   woodMap.colorSpace = THREE.SRGBColorSpace;
 
-  // 5. Red & White Checkered Diner Awning / Valance Texture
+  // 5. Warm Bistro Checkered Curtain Texture
   const [chkC, chkCtx] = makeCanvas(256, 128);
   const sq = 32;
   for (let y = 0; y < 128; y += sq) {
     for (let x = 0; x < 256; x += sq) {
-      chkCtx.fillStyle = ((x / sq + y / sq) % 2 === 0) ? '#ef4444' : '#fffbeb';
+      chkCtx.fillStyle = ((x / sq + y / sq) % 2 === 0) ? '#b91c1c' : '#fef3c7';
       chkCtx.fillRect(x, y, sq, sq);
     }
   }
@@ -147,39 +147,32 @@ export function createKitchenTextures() {
 export function createWindowTexture() {
   const [c, ctx] = makeCanvas(512, 384);
   const sky = ctx.createLinearGradient(0, 0, 0, 384);
-  sky.addColorStop(0, '#38bdf8');
-  sky.addColorStop(0.65, '#bae6fd');
-  sky.addColorStop(1, '#fef9c3');
+  sky.addColorStop(0, '#0284c7');
+  sky.addColorStop(0.55, '#7dd3fc');
+  sky.addColorStop(1, '#fde68a');
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, 512, 384);
 
-  // Warm sun glow
-  ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
+  ctx.fillStyle = 'rgba(253, 224, 71, 0.9)';
   ctx.beginPath();
-  ctx.arc(410, 92, 54, 0, Math.PI * 2);
+  ctx.arc(400, 95, 48, 0, Math.PI * 2);
   ctx.fill();
 
-  // Soft white clouds
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-  [
-    [120, 120, 44], [160, 110, 52], [205, 122, 40],
-    [300, 175, 36], [340, 165, 46], [380, 178, 34]
-  ].forEach(([cx, cy, r]) => {
+  ctx.fillStyle = 'rgba(255, 250, 235, 0.9)';
+  [[120, 125, 40], [160, 115, 48], [202, 128, 36]].forEach(([cx, cy, r]) => {
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fill();
   });
 
-  // Distant green treetops along bottom of window
-  ctx.fillStyle = '#22c55e';
+  ctx.fillStyle = '#15803d';
   for (let x = 20; x <= 500; x += 65) {
     ctx.beginPath();
     ctx.arc(x, 368, 52, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Crisp white wooden window crossbars
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#fef3c7';
   ctx.fillRect(248, 0, 16, 384);
   ctx.fillRect(0, 184, 512, 16);
 
@@ -188,36 +181,65 @@ export function createWindowTexture() {
   return tex;
 }
 
+export function createOvenFrontTexture() {
+  const [c, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(0, 0, 256, 256);
+  // Warm glowing oven glass window
+  const glow = ctx.createRadialGradient(128, 150, 18, 128, 150, 100);
+  glow.addColorStop(0, '#fb923c');
+  glow.addColorStop(0.65, '#9a3412');
+  glow.addColorStop(1, '#29150b');
+  ctx.fillStyle = glow;
+  ctx.fillRect(28, 86, 200, 134);
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(28, 86, 200, 134);
+
+  // Oven control dial strip
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(10, 12, 236, 54);
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(46 + i * 54, 39, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(44 + i * 54, 27, 4, 12);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function createClockTexture() {
   const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = '#fffbeb';
+  ctx.fillStyle = '#fef3c7';
   ctx.beginPath();
   ctx.arc(128, 128, 120, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#ef4444';
-  ctx.lineWidth = 14;
+  ctx.strokeStyle = '#b91c1c';
+  ctx.lineWidth = 16;
   ctx.stroke();
 
-  ctx.fillStyle = '#1c1917';
+  ctx.fillStyle = '#292524';
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
     ctx.beginPath();
-    ctx.arc(128 + Math.cos(a) * 92, 128 + Math.sin(a) * 92, i % 3 === 0 ? 7 : 4, 0, Math.PI * 2);
+    ctx.arc(128 + Math.cos(a) * 90, 128 + Math.sin(a) * 90, i % 3 === 0 ? 7 : 4, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Clock hands (12:15)
   ctx.strokeStyle = '#1c1917';
   ctx.lineWidth = 9;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(128, 128);
-  ctx.lineTo(128, 64);
+  ctx.lineTo(128, 66);
   ctx.stroke();
-
   ctx.lineWidth = 6;
   ctx.beginPath();
   ctx.moveTo(128, 128);
-  ctx.lineTo(188, 128);
+  ctx.lineTo(186, 128);
   ctx.stroke();
 
   const tex = new THREE.CanvasTexture(c);
@@ -227,17 +249,15 @@ export function createClockTexture() {
 
 export function createTrashLabelTexture() {
   const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = '#ef4444';
-  ctx.fillRect(0, 0, 256, 256);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(24, 72, 208, 112);
-  ctx.strokeStyle = '#991b1b';
-  ctx.lineWidth = 7;
-  ctx.strokeRect(24, 72, 208, 112);
-
   ctx.fillStyle = '#dc2626';
-  ctx.font = '900 46px system-ui, sans-serif';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#fefce8';
+  ctx.fillRect(24, 74, 208, 108);
+  ctx.strokeStyle = '#7f1d1d';
+  ctx.lineWidth = 7;
+  ctx.strokeRect(24, 74, 208, 108);
+  ctx.fillStyle = '#b91c1c';
+  ctx.font = '900 44px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('TRASH', 128, 128);
@@ -250,20 +270,20 @@ export function createTrashLabelTexture() {
 export function createBrandSignTexture(name) {
   const [c, ctx] = makeCanvas(512, 128);
   const grad = ctx.createLinearGradient(0, 0, 512, 128);
-  grad.addColorStop(0, '#ef4444');
-  grad.addColorStop(0.5, '#f97316');
-  grad.addColorStop(1, '#dc2626');
+  grad.addColorStop(0, '#991b1b');
+  grad.addColorStop(0.5, '#c2410c');
+  grad.addColorStop(1, '#991b1b');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 128);
 
-  ctx.strokeStyle = '#fef08a';
+  ctx.strokeStyle = '#facc15';
   ctx.lineWidth = 10;
   ctx.strokeRect(8, 8, 496, 112);
 
-  ctx.shadowColor = '#7c2d12';
+  ctx.shadowColor = '#451a03';
   ctx.shadowBlur = 10;
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 48px system-ui, sans-serif';
+  ctx.fillStyle = '#fef9c3';
+  ctx.font = '900 46px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText((name || 'BURGER KITCHEN').toUpperCase().slice(0, 18), 256, 66);
@@ -274,21 +294,21 @@ export function createBrandSignTexture(name) {
 }
 
 export function createFoodTextures() {
-  // 1. Golden Brioche Bun
+  // 1. Rich Golden-Toasted Brioche Bun
   const [bunC, bunCtx] = makeCanvas(512, 512);
   const [bunBumpC, bunBumpCtx] = makeCanvas(512, 512);
   const bunGrad = bunCtx.createLinearGradient(0, 0, 0, 512);
-  bunGrad.addColorStop(0, '#c25e12');
-  bunGrad.addColorStop(0.45, '#ea9231');
-  bunGrad.addColorStop(0.82, '#f6c873');
-  bunGrad.addColorStop(1, '#fce7be');
+  bunGrad.addColorStop(0, '#a84c0c');
+  bunGrad.addColorStop(0.42, '#d9771c');
+  bunGrad.addColorStop(0.80, '#eab354');
+  bunGrad.addColorStop(1, '#f7d99c');
   bunCtx.fillStyle = bunGrad;
   bunCtx.fillRect(0, 0, 512, 512);
   bunBumpCtx.fillStyle = '#808080';
   bunBumpCtx.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 2000; i++) {
     const x = Math.random() * 512, y = Math.random() * 512;
-    bunCtx.fillStyle = Math.random() > 0.5 ? 'rgba(120,52,10,0.11)' : 'rgba(255,248,215,0.14)';
+    bunCtx.fillStyle = Math.random() > 0.5 ? 'rgba(95,38,6,0.13)' : 'rgba(255,238,195,0.12)';
     bunCtx.fillRect(x, y, 3, 3);
     bunBumpCtx.fillStyle = Math.random() > 0.5 ? '#666666' : '#a0a0a0';
     bunBumpCtx.fillRect(x, y, 3, 3);
@@ -297,16 +317,16 @@ export function createFoodTextures() {
   bunMap.colorSpace = THREE.SRGBColorSpace;
   const bunBump = new THREE.CanvasTexture(bunBumpC);
 
-  // 2. Juicy Flame-Grilled Beef Patty
+  // 2. Seared Beef Patty
   const [pattyC, pattyCtx] = makeCanvas(512, 512);
   const [pattyBumpC, pattyBumpCtx] = makeCanvas(512, 512);
-  pattyCtx.fillStyle = '#5c2815';
+  pattyCtx.fillStyle = '#4e1f0e';
   pattyCtx.fillRect(0, 0, 512, 512);
   pattyBumpCtx.fillStyle = '#707070';
   pattyBumpCtx.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 3200; i++) {
     const x = Math.random() * 512, y = Math.random() * 512, r = 2 + Math.random() * 5;
-    pattyCtx.fillStyle = Math.random() > 0.45 ? '#3e190c' : '#803d24';
+    pattyCtx.fillStyle = Math.random() > 0.45 ? '#311106' : '#73311a';
     pattyCtx.beginPath();
     pattyCtx.arc(x, y, r, 0, Math.PI * 2);
     pattyCtx.fill();
@@ -315,8 +335,8 @@ export function createFoodTextures() {
     pattyBumpCtx.arc(x, y, r, 0, Math.PI * 2);
     pattyBumpCtx.fill();
   }
-  pattyCtx.strokeStyle = 'rgba(20, 7, 2, 0.78)';
-  pattyCtx.lineWidth = 20;
+  pattyCtx.strokeStyle = 'rgba(16, 5, 2, 0.82)';
+  pattyCtx.lineWidth = 22;
   for (let d = -512; d < 1024; d += 86) {
     pattyCtx.beginPath();
     pattyCtx.moveTo(d, 0);
@@ -327,21 +347,21 @@ export function createFoodTextures() {
   pattyMap.colorSpace = THREE.SRGBColorSpace;
   const pattyBump = new THREE.CanvasTexture(pattyBumpC);
 
-  // 3. Crispy Golden Fried Chicken Fillet
+  // 3. Crispy Golden Breaded Chicken
   const [chkC, chkCtx] = makeCanvas(512, 512);
   const [chkBumpC, chkBumpCtx] = makeCanvas(512, 512);
-  chkCtx.fillStyle = '#dd8c26';
+  chkCtx.fillStyle = '#cf7b1a';
   chkCtx.fillRect(0, 0, 512, 512);
   chkBumpCtx.fillStyle = '#757575';
   chkBumpCtx.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 3600; i++) {
     const x = Math.random() * 512, y = Math.random() * 512, r = 2 + Math.random() * 6;
     const pick = Math.random();
-    chkCtx.fillStyle = pick < 0.3 ? '#b45c10' : pick < 0.72 ? '#f0a83c' : '#fde08d';
+    chkCtx.fillStyle = pick < 0.32 ? '#9c4c0b' : pick < 0.72 ? '#e5982c' : '#fbd372';
     chkCtx.beginPath();
     chkCtx.arc(x, y, r, 0, Math.PI * 2);
     chkCtx.fill();
-    chkBumpCtx.fillStyle = pick < 0.5 ? '#262626' : '#f4f4f4';
+    chkBumpCtx.fillStyle = pick < 0.5 ? '#222222' : '#f4f4f4';
     chkBumpCtx.beginPath();
     chkBumpCtx.arc(x, y, r, 0, Math.PI * 2);
     chkBumpCtx.fill();
@@ -352,13 +372,13 @@ export function createFoodTextures() {
 
   // 4. Grilled Sausage / Sucuk
   const [sauC, sauCtx] = makeCanvas(256, 256);
-  sauCtx.fillStyle = '#a8331c';
+  sauCtx.fillStyle = '#992b16';
   sauCtx.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 900; i++) {
-    sauCtx.fillStyle = Math.random() > 0.5 ? '#c4462a' : '#7a2010';
+    sauCtx.fillStyle = Math.random() > 0.5 ? '#b83c22' : '#6e1b0c';
     sauCtx.fillRect(Math.random() * 256, Math.random() * 256, 4, 4);
   }
-  sauCtx.strokeStyle = 'rgba(28, 8, 4, 0.72)';
+  sauCtx.strokeStyle = 'rgba(24, 6, 3, 0.76)';
   sauCtx.lineWidth = 10;
   for (let y = 24; y < 256; y += 52) {
     sauCtx.beginPath();
@@ -369,11 +389,23 @@ export function createFoodTextures() {
   const sausageMap = new THREE.CanvasTexture(sauC);
   sausageMap.colorSpace = THREE.SRGBColorSpace;
 
-  // 5. Juicy Ruby Tomato
+  // 5. Crispy Marbled Bacon Strip
+  const [bacC, bacCtx] = makeCanvas(256, 128);
+  bacCtx.fillStyle = '#7f1d1d';
+  bacCtx.fillRect(0, 0, 256, 128);
+  bacCtx.fillStyle = '#f5d0b5';
+  bacCtx.fillRect(0, 24, 256, 18);
+  bacCtx.fillRect(0, 74, 256, 20);
+  bacCtx.fillStyle = '#991b1b';
+  bacCtx.fillRect(0, 42, 256, 32);
+  const baconMap = new THREE.CanvasTexture(bacC);
+  baconMap.colorSpace = THREE.SRGBColorSpace;
+
+  // 6. Ruby Juicy Tomato
   const [tomC, tomCtx] = makeCanvas(512, 512);
-  tomCtx.fillStyle = '#dc2626';
+  tomCtx.fillStyle = '#b91c1c';
   tomCtx.fillRect(0, 0, 512, 512);
-  tomCtx.fillStyle = '#f43f5e';
+  tomCtx.fillStyle = '#dc2626';
   tomCtx.beginPath();
   tomCtx.arc(256, 256, 232, 0, Math.PI * 2);
   tomCtx.fill();
@@ -381,7 +413,7 @@ export function createFoodTextures() {
     const a = (s / 6) * Math.PI * 2;
     const cx = 256 + Math.cos(a) * 116;
     const cy = 256 + Math.sin(a) * 116;
-    tomCtx.fillStyle = '#b91c1c';
+    tomCtx.fillStyle = '#991b1b';
     tomCtx.beginPath();
     tomCtx.arc(cx, cy, 54, 0, Math.PI * 2);
     tomCtx.fill();
@@ -393,45 +425,45 @@ export function createFoodTextures() {
       tomCtx.fill();
     }
   }
-  tomCtx.fillStyle = '#fda4af';
+  tomCtx.fillStyle = '#fca5a5';
   tomCtx.beginPath();
-  tomCtx.arc(256, 256, 44, 0, Math.PI * 2);
+  tomCtx.arc(256, 256, 42, 0, Math.PI * 2);
   tomCtx.fill();
   const tomatoMap = new THREE.CanvasTexture(tomC);
   tomatoMap.colorSpace = THREE.SRGBColorSpace;
 
-  // 6. Dill Pickle Slice
+  // 7. Dill Pickle
   const [picC, picCtx] = makeCanvas(256, 256);
-  picCtx.fillStyle = '#15803d';
+  picCtx.fillStyle = '#14532d';
   picCtx.fillRect(0, 0, 256, 256);
-  picCtx.fillStyle = '#65a30d';
+  picCtx.fillStyle = '#4d7c0f';
   picCtx.beginPath();
   picCtx.arc(128, 128, 114, 0, Math.PI * 2);
   picCtx.fill();
-  picCtx.fillStyle = '#d9f99d';
+  picCtx.fillStyle = '#bef264';
   picCtx.beginPath();
   picCtx.arc(128, 128, 72, 0, Math.PI * 2);
   picCtx.fill();
   const pickleMap = new THREE.CanvasTexture(picC);
   pickleMap.colorSpace = THREE.SRGBColorSpace;
 
-  // 7. Fresh Crisp Lettuce
+  // 8. Crisp Lettuce
   const [letC, letCtx] = makeCanvas(256, 256);
   const lg = letCtx.createRadialGradient(128, 128, 12, 128, 128, 128);
-  lg.addColorStop(0, '#ecfccb');
-  lg.addColorStop(0.5, '#4ade80');
-  lg.addColorStop(1, '#16a34a');
+  lg.addColorStop(0, '#d9f99d');
+  lg.addColorStop(0.5, '#22c55e');
+  lg.addColorStop(1, '#15803d');
   letCtx.fillStyle = lg;
   letCtx.fillRect(0, 0, 256, 256);
   const lettuceMap = new THREE.CanvasTexture(letC);
   lettuceMap.colorSpace = THREE.SRGBColorSpace;
 
-  // 8. Ranch Sauce
+  // 9. Ranch Sauce
   const [ranC, ranCtx] = makeCanvas(256, 256);
-  ranCtx.fillStyle = '#ffffff';
+  ranCtx.fillStyle = '#f8fafc';
   ranCtx.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 160; i++) {
-    ranCtx.fillStyle = Math.random() > 0.3 ? '#16a34a' : '#475569';
+    ranCtx.fillStyle = Math.random() > 0.3 ? '#15803d' : '#475569';
     ranCtx.beginPath();
     ranCtx.arc(Math.random() * 256, Math.random() * 256, 2.2 + Math.random() * 2.5, 0, Math.PI * 2);
     ranCtx.fill();
@@ -439,7 +471,20 @@ export function createFoodTextures() {
   const ranchMap = new THREE.CanvasTexture(ranC);
   ranchMap.colorSpace = THREE.SRGBColorSpace;
 
-  // 9. Spoiled Tomato
+  // 10. Moldy Blue-Green Cheese
+  const [molC, molCtx] = makeCanvas(256, 256);
+  molCtx.fillStyle = '#c5c77e';
+  molCtx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 55; i++) {
+    molCtx.fillStyle = Math.random() > 0.4 ? '#0f766e' : '#365314';
+    molCtx.beginPath();
+    molCtx.arc(Math.random() * 256, Math.random() * 256, 8 + Math.random() * 22, 0, Math.PI * 2);
+    molCtx.fill();
+  }
+  const moldyCheeseMap = new THREE.CanvasTexture(molC);
+  moldyCheeseMap.colorSpace = THREE.SRGBColorSpace;
+
+  // 11. Spoiled Tomato
   const [spTomC, spTomCtx] = makeCanvas(256, 256);
   spTomCtx.fillStyle = '#5c3a21';
   spTomCtx.fillRect(0, 0, 256, 256);
@@ -452,13 +497,21 @@ export function createFoodTextures() {
   const spoiledTomatoMap = new THREE.CanvasTexture(spTomC);
   spoiledTomatoMap.colorSpace = THREE.SRGBColorSpace;
 
-  // 10. Burnt Overcooked Meat
+  // 12. Charcoal Burnt Crust (with subtle glowing orange ember cracks)
   const [burnC, burnCtx] = makeCanvas(256, 256);
   burnCtx.fillStyle = '#111111';
   burnCtx.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 700; i++) {
-    burnCtx.fillStyle = Math.random() > 0.7 ? '#2b2623' : '#050505';
+    burnCtx.fillStyle = Math.random() > 0.72 ? '#292524' : '#050505';
     burnCtx.fillRect(Math.random() * 256, Math.random() * 256, 5, 5);
+  }
+  burnCtx.strokeStyle = '#ea580c';
+  burnCtx.lineWidth = 3;
+  for (let k = 0; k < 5; k++) {
+    burnCtx.beginPath();
+    burnCtx.moveTo(Math.random() * 256, Math.random() * 256);
+    burnCtx.lineTo(Math.random() * 256, Math.random() * 256);
+    burnCtx.stroke();
   }
   const burntMap = new THREE.CanvasTexture(burnC);
   burntMap.colorSpace = THREE.SRGBColorSpace;
@@ -467,12 +520,8 @@ export function createFoodTextures() {
     bunMap, bunBump,
     pattyMap, pattyBump,
     chickenMap, chickenBump,
-    sausageMap,
-    tomatoMap,
-    pickleMap,
-    lettuceMap,
-    ranchMap,
-    spoiledTomatoMap,
-    burntMap
+    sausageMap, baconMap,
+    tomatoMap, pickleMap, lettuceMap, ranchMap,
+    moldyCheeseMap, spoiledTomatoMap, burntMap
   };
 }
