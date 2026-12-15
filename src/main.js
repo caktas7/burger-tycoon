@@ -11,12 +11,12 @@ import { soundEngine } from './audio.js';
 import { preloadCustomModels } from './modelLoader.js';
 import { createFoodMesh, buildKitchenEnvironment } from './models.js';
 
-// --- Longer Conveyor & Bottom-Anchored Burger Constants ---
-const LANES = [-0.66, 0, 0.66];
+// --- 1.5x Wider & Longer Conveyor Layout Constants ---
+const LANES = [-1.02, 0, 1.02];
 const HAND_Z = 3.25;
 const BELT_Y = 0.14;
-const CATCH_RADIUS = 0.48;
-const HAND_CLAMP_X = 0.74;
+const CATCH_RADIUS = 0.56;
+const HAND_CLAMP_X = 1.14;
 
 let isPlaying = false;
 let spawnTimer = 0.55;
@@ -45,7 +45,7 @@ const orderNoteEl = document.getElementById('order-note');
 const customerBubble = document.getElementById('customer-bubble');
 const floatingLayer = document.getElementById('floating-layer');
 
-// --- Balanced Warm Bistro PBR Renderer (No Washed-Out Glare) ---
+// --- Balanced Warm Bistro PBR Renderer ---
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -64,10 +64,9 @@ scene.environmentIntensity = 0.48;
 const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 40);
 
 /**
- * Analytical portrait camera math:
- * - Places the burger plate (HAND_Z = 3.25) near the bottom of the phone screen (NDC y = -0.60),
- *   sitting cleanly right above the bottom-center Order Card with zero wasted empty space.
- * - Keeps the WIDE 2.06 belt, Left Completed Tray, and Right Red Trash Can 100% on-screen.
+ * Analytical portrait camera framing:
+ * Keeps the 1.5x wider 3.10 conveyor belt, Left Completed Tray, and Right Red Trash Can
+ * cleanly on-screen while anchoring the burger near the bottom Order Card.
  */
 function updateCameraForAspect() {
   const aspect = window.innerWidth / window.innerHeight;
@@ -75,12 +74,12 @@ function updateCameraForAspect() {
   camera.fov = 54;
 
   const tanHalfV = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
-  const frontNdcY = 0.60; // 20% above bottom edge (just above the front Order Card)
+  const frontNdcY = 0.64;
   const alphaBelow = Math.atan(frontNdcY * tanHalfV);
   const pitchFront = THREE.MathUtils.degToRad(40);
   const camPitch = pitchFront - alphaBelow;
 
-  const desiredHalfWidth = 2.02;
+  const desiredHalfWidth = 2.32;
   const effectiveAspect = Math.min(aspect, 0.72);
   const zCam = desiredHalfWidth / (tanHalfV * effectiveAspect);
   const distFront = zCam / Math.cos(alphaBelow);
@@ -160,11 +159,11 @@ function resetHandWithBottomBun() {
 }
 
 function getNextLeftTraySlot() {
-  // Neat 2-column × 6-row rack on the visible left serving pass
+  // Neat 2-column × 6-row rack on the left serving pass
   const slotIdx = completedTrayBurgers.length % 12;
   const col = slotIdx % 2;
   const row = Math.floor(slotIdx / 2);
-  const x = -1.36 - col * 0.36;
+  const x = -1.84 - col * 0.32;
   const z = HAND_Z + 0.35 - row * 0.45;
   return new THREE.Vector3(x, 0.08, z);
 }
@@ -213,7 +212,7 @@ function updateOrderUI() {
   doneCounterVal.textContent = String(completedBurgersTotal);
 }
 
-// --- Lively Conveyor Spawner (More Ingredients + 6 Distinct Spoiled Varieties) ---
+// --- Lively Conveyor Spawner ---
 const hitSphereGeo = new THREE.SphereGeometry(0.56, 8, 8);
 const hitSphereMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
 
@@ -278,7 +277,7 @@ function handleCatch(item) {
     soundEngine.playTrash();
     spawnFloatText(`${ing.name.toUpperCase()}! TRASHED!`, 'bad');
     showCustomerBubble(`Yuck! ${ing.name} ruined that burger!`, 'bad');
-    flingStackTo(new THREE.Vector3(1.52, 0.62, HAND_Z), true);
+    flingStackTo(new THREE.Vector3(1.98, 0.62, HAND_Z), true);
     resetHandWithBottomBun();
     return;
   }
@@ -342,7 +341,6 @@ function resetKitchenSession() {
   customerBubble.classList.add('hidden');
   resetHandWithBottomBun();
 }
-
 
 // --- Controls: Grab Burger Directly to Slide OR Tap Ingredient to Add ---
 const raycaster = new THREE.Raycaster();
@@ -498,7 +496,6 @@ function animate() {
     handX += (targetHandX - handX) * Math.min(1, dt * 22);
     chefHandGroup.position.x = handX;
 
-    // Faster lively stream of ingredients on the longer belt
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnNextConveyorItem();
