@@ -8,7 +8,7 @@ function makeCanvas(w, h) {
 }
 
 export function createKitchenTextures() {
-  // 1. Warm Butter-Yellow Bistro Kitchen Tiles + Terracotta/Teal/Mustard Mosaic Accent Strip
+  // 1. Cozy Warm-Yellow Bistro Tiles + Colorful Mosaic Accent Strip
   const [tileC, tileCtx] = makeCanvas(512, 512);
   const [tileBumpC, tileBumpCtx] = makeCanvas(512, 512);
   tileCtx.fillStyle = '#c4a678';
@@ -38,7 +38,6 @@ export function createKitchenTextures() {
         tileCtx.fillStyle = 'rgba(255, 244, 214, 0.22)';
         tileCtx.fillRect(x, y, w, h * 0.34);
       } else {
-        // Warm cozy butter-yellow & honey kitchen tile tones (never blinding white)
         const grad = tileCtx.createLinearGradient(x, y, x, y + h);
         grad.addColorStop(0, '#f8e3a8');
         grad.addColorStop(0.55, '#efd18a');
@@ -58,14 +57,14 @@ export function createKitchenTextures() {
 
   const tileMap = new THREE.CanvasTexture(tileC);
   tileMap.wrapS = tileMap.wrapT = THREE.RepeatWrapping;
-  tileMap.repeat.set(3.2, 2.0);
+  tileMap.repeat.set(4.0, 2.2);
   tileMap.colorSpace = THREE.SRGBColorSpace;
 
   const tileBump = new THREE.CanvasTexture(tileBumpC);
   tileBump.wrapS = tileBump.wrapT = THREE.RepeatWrapping;
-  tileBump.repeat.set(3.2, 2.0);
+  tileBump.repeat.set(4.0, 2.2);
 
-  // 2. Brushed Steel Bump
+  // 2. Brushed Stainless Steel Bump
   const [steelC, steelCtx] = makeCanvas(256, 256);
   steelCtx.fillStyle = '#8d96a0';
   steelCtx.fillRect(0, 0, 256, 256);
@@ -77,40 +76,65 @@ export function createKitchenTextures() {
   const steelBump = new THREE.CanvasTexture(steelC);
   steelBump.wrapS = steelBump.wrapT = THREE.RepeatWrapping;
 
-  // 3. Commercial Dark-Charcoal Conveyor Belt (High Contrast so Colorful Food Pops!)
+  // 3. 4-Lane Commercial Conveyor Belt (Tiled for 2x Longer Belt Length)
   const [beltC, beltCtx] = makeCanvas(512, 512);
   const [beltBumpC, beltBumpCtx] = makeCanvas(512, 512);
-  beltCtx.fillStyle = '#23272e';
+  beltCtx.fillStyle = '#22262e';
   beltCtx.fillRect(0, 0, 512, 512);
   beltBumpCtx.fillStyle = '#505050';
   beltBumpCtx.fillRect(0, 0, 512, 512);
 
+  // Subtle alternating lane tint so all 4 lanes read cleanly at high speed
+  for (let lane = 0; lane < 4; lane++) {
+    if (lane % 2 === 1) {
+      beltCtx.fillStyle = 'rgba(255, 255, 255, 0.025)';
+      beltCtx.fillRect(lane * 128, 0, 128, 512);
+    }
+  }
+
+  // Rolling rubber slats + grip ridges
   for (let y = 0; y < 512; y += 32) {
-    beltCtx.fillStyle = '#15181d';
+    beltCtx.fillStyle = '#14171c';
     beltCtx.fillRect(0, y, 512, 5);
-    beltCtx.fillStyle = '#363c46';
+    beltCtx.fillStyle = '#363d48';
     beltCtx.fillRect(0, y + 5, 512, 2);
 
-    beltBumpCtx.fillStyle = '#161616';
+    beltBumpCtx.fillStyle = '#141414';
     beltBumpCtx.fillRect(0, y, 512, 5);
-    beltBumpCtx.fillStyle = '#b0b0b0';
-    beltBumpCtx.fillRect(16, y + 12, 480, 8);
+    beltBumpCtx.fillStyle = '#b4b4b4';
+    beltBumpCtx.fillRect(10, y + 12, 492, 8);
   }
-  // Subtle warm amber lane tracks
-  beltCtx.fillStyle = 'rgba(245, 158, 11, 0.32)';
-  beltCtx.fillRect(170, 0, 5, 512);
-  beltCtx.fillRect(340, 0, 5, 512);
+
+  // 3 Warm Amber Dividers separating the 4 Lanes (x = 128, 256, 384)
+  beltCtx.fillStyle = 'rgba(245, 158, 11, 0.42)';
+  [126, 254, 382].forEach((xPos) => {
+    beltCtx.fillRect(xPos, 0, 4, 512);
+  });
+
+  // Forward directional chevrons down the center of each lane
+  beltCtx.strokeStyle = 'rgba(255, 243, 199, 0.09)';
+  beltCtx.lineWidth = 4;
+  for (let lane = 0; lane < 4; lane++) {
+    const cx = lane * 128 + 64;
+    for (let y = 32; y < 512; y += 128) {
+      beltCtx.beginPath();
+      beltCtx.moveTo(cx - 18, y);
+      beltCtx.lineTo(cx, y + 16);
+      beltCtx.lineTo(cx + 18, y);
+      beltCtx.stroke();
+    }
+  }
 
   const beltMap = new THREE.CanvasTexture(beltC);
   beltMap.wrapS = beltMap.wrapT = THREE.RepeatWrapping;
-  beltMap.repeat.set(1, 4.2);
+  beltMap.repeat.set(1, 7.6);
   beltMap.colorSpace = THREE.SRGBColorSpace;
 
   const beltBump = new THREE.CanvasTexture(beltBumpC);
   beltBump.wrapS = beltBump.wrapT = THREE.RepeatWrapping;
-  beltBump.repeat.set(1, 4.2);
+  beltBump.repeat.set(1, 7.6);
 
-  // 4. Rich Warm Walnut-Honey Butcher-Block Counter
+  // 4. Warm Walnut-Honey Butcher-Block Countertop (Tiled for 2x Longer Counter)
   const [woodC, woodCtx] = makeCanvas(512, 512);
   woodCtx.fillStyle = '#9c5f2c';
   woodCtx.fillRect(0, 0, 512, 512);
@@ -125,10 +149,10 @@ export function createKitchenTextures() {
   }
   const woodMap = new THREE.CanvasTexture(woodC);
   woodMap.wrapS = woodMap.wrapT = THREE.RepeatWrapping;
-  woodMap.repeat.set(3, 3.5);
+  woodMap.repeat.set(3.5, 5.5);
   woodMap.colorSpace = THREE.SRGBColorSpace;
 
-  // 5. Warm Bistro Checkered Curtain Texture
+  // 5. Bistro Checkered Curtain Texture
   const [chkC, chkCtx] = makeCanvas(256, 128);
   const sq = 32;
   for (let y = 0; y < 128; y += sq) {
@@ -142,6 +166,65 @@ export function createKitchenTextures() {
   checkerMap.colorSpace = THREE.SRGBColorSpace;
 
   return { tileMap, tileBump, steelBump, beltMap, beltBump, woodMap, checkerMap };
+}
+
+export function createPrepBoardTexture() {
+  const [c, ctx] = makeCanvas(512, 320);
+  // Warm maple prep cutting board with juice groove
+  ctx.fillStyle = '#d49a5a';
+  ctx.fillRect(0, 0, 512, 320);
+
+  for (let y = 0; y < 320; y += 20) {
+    ctx.fillStyle = y % 40 === 0 ? 'rgba(130, 74, 24, 0.12)' : 'rgba(255, 232, 190, 0.10)';
+    ctx.fillRect(0, y, 512, 18);
+  }
+
+  // Carved perimeter juice groove
+  ctx.strokeStyle = '#8b5120';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(22, 22, 468, 276);
+
+  // Subtle center target ring for the stationary burger plate
+  ctx.strokeStyle = 'rgba(139, 81, 32, 0.35)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(256, 160, 88, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createFryerFrontTexture() {
+  const [c, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Top digital temperature strip
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(16, 18, 224, 62);
+
+  // Dual red LED temp readouts
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(28, 30, 86, 36);
+  ctx.fillRect(142, 30, 86, 36);
+  ctx.fillStyle = '#f97316';
+  ctx.font = '900 22px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('185°C', 71, 49);
+  ctx.fillText('190°C', 185, 49);
+
+  // Lower stainless cabinet vents
+  ctx.fillStyle = '#475569';
+  for (let y = 112; y <= 216; y += 22) {
+    ctx.fillRect(36, y, 184, 10);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 export function createWindowTexture() {
@@ -185,7 +268,7 @@ export function createOvenFrontTexture() {
   const [c, ctx] = makeCanvas(256, 256);
   ctx.fillStyle = '#1e293b';
   ctx.fillRect(0, 0, 256, 256);
-  // Warm glowing oven glass window
+
   const glow = ctx.createRadialGradient(128, 150, 18, 128, 150, 100);
   glow.addColorStop(0, '#fb923c');
   glow.addColorStop(0.65, '#9a3412');
@@ -196,7 +279,6 @@ export function createOvenFrontTexture() {
   ctx.lineWidth = 8;
   ctx.strokeRect(28, 86, 200, 134);
 
-  // Oven control dial strip
   ctx.fillStyle = '#334155';
   ctx.fillRect(10, 12, 236, 54);
   for (let i = 0; i < 4; i++) {
@@ -497,7 +579,7 @@ export function createFoodTextures() {
   const spoiledTomatoMap = new THREE.CanvasTexture(spTomC);
   spoiledTomatoMap.colorSpace = THREE.SRGBColorSpace;
 
-  // 12. Charcoal Burnt Crust (with subtle glowing orange ember cracks)
+  // 12. Charcoal Burnt Crust (with subtle orange ember cracks)
   const [burnC, burnCtx] = makeCanvas(256, 256);
   burnCtx.fillStyle = '#111111';
   burnCtx.fillRect(0, 0, 256, 256);
