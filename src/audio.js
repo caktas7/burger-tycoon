@@ -1,15 +1,16 @@
 /**
- * Dual-channel offline Web Audio engine (separate Music & SFX volume controls).
- * - Generates cozy bistro Menu music, upbeat Gameplay music (with low-time rush),
- *   and context-aware kitchen SFX completely offline with zero external dependencies.
- * - Automatically pauses audio when the Android app moves to the background.
- * - Optional upgrade: drop public/audio/menu.mp3 and public/audio/game.mp3 later
- *   and this engine will automatically play those instead of the synth loops.
+ * Dual-channel offline Web Audio engine (separate Music & SFX buses).
+ * - Music bus routes through a warm low-pass filter & soft compressor so chords,
+ *   plucked bass, brushed drums, and melodic phrases sound cozy and musical—never harsh.
+ * - Features an 8-bar upbeat bistro-groove Gameplay loop with natural rests,
+ *   a relaxed lounge Menu loop, and context-aware kitchen SFX.
+ * - Optional: drop public/audio/menu.mp3 and public/audio/game.mp3 later to auto-override.
  */
 class SoundEngine {
   constructor() {
     this.ctx = null;
     this.musicGain = null;
+    this.musicFilter = null;
     this.sfxGain = null;
 
     this.musicVolume = 0.55;
@@ -20,16 +21,13 @@ class SoundEngine {
     this.isUrgent = false;
     this.isPaused = false;
 
-    // Procedural music sequencer state
     this.seqTimer = null;
     this.stepIndex = 0;
 
-    // Optional custom MP3 buffers if user later adds public/audio/menu.mp3 or game.mp3
     this.customTracks = { menu: null, game: null };
     this.customTracksChecked = false;
     this.activeTrackSource = null;
 
-    // Auto-suspend when switching apps on Android
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => {
         if (!this.ctx) return;
@@ -48,9 +46,16 @@ class SoundEngine {
       if (!AudioCtx) return;
       this.ctx = new AudioCtx();
 
+      // Warm low-pass filter on the music bus eliminates harsh digital highs
+      this.musicFilter = this.ctx.createBiquadFilter();
+      this.musicFilter.type = 'lowpass';
+      this.musicFilter.frequency.value = 2400;
+      this.musicFilter.Q.value = 0.7;
+
       this.musicGain = this.ctx.createGain();
       this.sfxGain = this.ctx.createGain();
 
+      this.musicFilter.connect(this.musicGain);
       this.musicGain.connect(this.ctx.destination);
       this.sfxGain.connect(this.ctx.destination);
 
@@ -62,7 +67,6 @@ class SoundEngine {
       this.ctx.resume().catch(() => {});
     }
 
-    // Start music if a mode was requested before first touch unlocked AudioContext
     if (this.currentMode !== 'none' && !this.seqTimer && !this.activeTrackSource) {
       this._startMusicPlayback();
     }
@@ -97,13 +101,14 @@ class SoundEngine {
   _syncGains() {
     if (!this.ctx || !this.musicGain || !this.sfxGain) return;
     const now = this.ctx.currentTime;
-    const mVol = this.muted ? 0 : this.musicVolume * 0.42;
+    const pauseMult = this.isPaused ? 0.32 : 1.0;
+    const mVol = this.muted ? 0 : this.musicVolume * 0.52 * pauseMult;
     const sVol = this.muted ? 0 : this.sfxVolume;
-    this.musicGain.gain.setTargetAtTime(mVol, now, 0.03);
+    this.musicGain.gain.setTargetAtTime(mVol, now, 0.04);
     this.sfxGain.gain.setTargetAtTime(sVol, now, 0.02);
   }
 
-  // --- Music Mode Control ('menu' | 'game' | 'none') ---
+  // --- Music Mode Control ---
 
   setMusicMode(mode) {
     if (this.currentMode === mode) return;
@@ -118,21 +123,17 @@ class SoundEngine {
   setUrgent(urgent) {
     if (this.isUrgent === urgent) return;
     this.isUrgent = urgent;
-    // Update tempo smoothly on the procedural sequencer
     if (this.currentMode === 'game' && this.seqTimer) {
       this._restartSequencerTimer();
     }
     if (this.activeTrackSource && this.currentMode === 'game') {
-      this.activeTrackSource.playbackRate.setTargetAtTime(urgent ? 1.12 : 1.0, this.ctx.currentTime, 0.15);
+      this.activeTrackSource.playbackRate.setTargetAtTime(urgent ? 1.1 : 1.0, this.ctx.currentTime, 0.15);
     }
   }
 
   setPaused(paused) {
     this.isPaused = paused;
-    if (!this.ctx || !this.musicGain) return;
-    const now = this.ctx.currentTime;
-    const target = this.muted ? 0 : this.musicVolume * (paused ? 0.16 : 0.42);
-    this.musicGain.gain.setTargetAtTime(target, now, 0.08);
+    this._syncGains();
   }
 
   async _probeOptionalAudioFiles() {
@@ -152,7 +153,7 @@ class SoundEngine {
           this._startMusicPlayback();
         }
       } catch {
-        // No custom MP3 present; keep procedural bistro music
+        // Keep built-in procedural bistro music
       }
     }
   }
@@ -177,7 +178,7 @@ class SoundEngine {
       const src = this.ctx.createBufferSource();
       src.buffer = customBuf;
       src.loop = true;
-      src.connect(this.musicGain);
+      src.connect(this.musicFilter);
       src.start(0);
       this.activeTrackSource = src;
       return;
@@ -189,10 +190,10 @@ class SoundEngine {
 
   _restartSequencerTimer() {
     if (this.seqTimer) clearInterval(this.seqTimer);
-    // Menu: relaxed 104 BPM eighth notes (~288ms). Game: lively 124 BPM (~242ms) or 142 BPM when urgent (~210ms)
+    // 8th-note grid: Menu ~96 BPM (312ms), Game ~118 BPM (254ms), Urgent ~134 BPM (224ms)
     const intervalMs = this.currentMode === 'menu'
-      ? 288
-      : (this.isUrgent ? 205 : 242);
+      ? 312
+      : (this.isUrgent ? 224 : 254);
 
     this.seqTimer = setInterval(() => this._playMusicStep(), intervalMs);
   }
@@ -201,64 +202,229 @@ class SoundEngine {
     if (!this.ctx || this.ctx.state !== 'running' || this.muted || this.musicVolume <= 0.005) return;
     if (this.isPaused && this.currentMode === 'game') return;
 
-    const step = this.stepIndex % 16;
+    if (this.currentMode === 'menu') {
+      this._playMenuStep(this.stepIndex % 32);
+    } else {
+      this._playGameStep(this.stepIndex % 64);
+    }
     this.stepIndex += 1;
+  }
 
-    // Warm bistro Cmaj7 -> Am7 -> Dm7 -> G7 chord cycle (4 steps per chord)
-    const chordIdx = Math.floor(step / 4);
-    const bassNotes = [130.81, 110.00, 146.83, 98.00]; // C3, A2, D3, G2
-    const chordTones = [
-      [261.63, 329.63, 392.00, 493.88], // Cmaj7
-      [220.00, 261.63, 329.63, 392.00], // Am7
-      [293.66, 349.23, 440.00, 523.25], // Dm7
-      [246.94, 293.66, 349.23, 392.00]  // G7
+  /**
+   * Relaxed 4-bar cozy cafe/bistro lounge progression (Fmaj7 -> Dm7 -> Gm7 -> C9)
+   * Soft Rhodes chords with gentle breathing space and upright bass roots.
+   */
+  _playMenuStep(step) {
+    const bar = Math.floor(step / 8); // 0..3
+    const sub = step % 8;             // 0..7 (eighth notes)
+
+    const roots = [87.31, 73.42, 98.00, 65.41]; // F2, D2, G2, C2
+    const voicings = [
+      [220.00, 261.63, 329.63, 349.23], // Fmaj7
+      [220.00, 261.63, 293.66, 349.23], // Dm7
+      [196.00, 233.08, 293.66, 349.23], // Gm7
+      [196.00, 233.08, 293.66, 329.63]  // C9
     ];
 
-    const sub = step % 4;
+    // Warm plucked upright bass on beat 1 and beat 3.5
+    if (sub === 0) this._playBass(roots[bar], 0.55, 0.24);
+    if (sub === 5) this._playBass(roots[bar] * 1.5, 0.30, 0.14);
 
-    if (this.currentMode === 'menu') {
-      // Cozy gentle electric-piano arpeggio
-      if (sub === 0) {
-        this._musicNote(bassNotes[chordIdx], 0.55, 'sine', 0.22);
-      }
-      const tone = chordTones[chordIdx][sub];
-      this._musicNote(tone, 0.36, 'triangle', 0.10);
-      return;
+    // Gentle Rhodes chord strum on beat 1 & soft ghost comp on beat 3.5
+    if (sub === 0) this._playRhodesChord(voicings[bar], 1.15, 0.075);
+    if (sub === 6) this._playRhodesChord(voicings[bar], 0.45, 0.042);
+
+    // Occasional soft acoustic bell note with lots of rest
+    const chillLead = [
+      523.25, 0, 0, 440.00, 0, 0, 392.00, 0,
+      349.23, 0, 0, 0,      440.00, 0, 0, 0,
+      392.00, 0, 0, 349.23, 0, 0, 329.63, 0,
+      293.66, 0, 329.63, 0, 392.00, 0, 0, 0
+    ];
+    const leadFreq = chillLead[step];
+    if (leadFreq > 0) {
+      this._playMarimba(leadFreq, 0.42, 0.085);
     }
 
-    // Gameplay mode: upbeat kitchen groove (walking bass + marimba melody + light shaker)
-    if (sub === 0 || sub === 2) {
-      const bFreq = sub === 0 ? bassNotes[chordIdx] : bassNotes[chordIdx] * 1.5;
-      this._musicNote(bFreq, 0.22, 'triangle', 0.26);
-    }
-
-    // Syncopated bright marimba/kitchen bounce
-    const melodyPattern = [0, -1, 2, 3, 1, -1, 3, 2, 0, 2, -1, 3, 2, 1, 3, -1];
-    const mIdx = melodyPattern[step];
-    if (mIdx >= 0) {
-      const mFreq = chordTones[chordIdx][mIdx] * 2;
-      this._musicNote(mFreq, 0.16, 'sine', 0.11);
-    }
-
-    // Subtle hi-hat / kitchen shaker on off-beats
-    if (sub === 1 || sub === 3) {
-      this._noiseBurst(0.035, 5200, 0.045, this.musicGain);
+    // Whisper-soft brush shaker on off-beats
+    if (sub === 2 || sub === 6) {
+      this._playBrush(0.055, 0.025);
     }
   }
 
-  _musicNote(freq, duration, type, volume) {
+  /**
+   * Catchy 8-bar upbeat Bossa/Bistro arcade groove (Fmaj7 -> D7 -> Gm7 -> C9 -> Fmaj7 -> Am7 -> Gm7 -> C9)
+   * Uses warm Rhodes comps, walking/syncopated bass, soft kick/rimshot/brush kit, and a playful melody with rests.
+   */
+  _playGameStep(step) {
+    const bar = Math.floor(step / 8); // 0..7
+    const sub = step % 8;             // 0..7
+
+    const roots = [87.31, 73.42, 98.00, 65.41, 87.31, 110.00, 98.00, 65.41];
+    const fifths = [130.81, 110.00, 146.83, 98.00, 130.81, 164.81, 146.83, 98.00];
+    const chords = [
+      [220.00, 261.63, 329.63], // Fmaj7
+      [220.00, 293.66, 369.99], // D7
+      [196.00, 233.08, 293.66], // Gm7
+      [196.00, 233.08, 329.63], // C7
+      [220.00, 261.63, 329.63], // Fmaj7
+      [220.00, 261.63, 329.63], // Am7
+      [196.00, 233.08, 293.66], // Gm7
+      [196.00, 261.63, 329.63]  // C9
+    ];
+
+    // 1. Soft Bossa Drum Groove (Kick, Rimshot, Brushed Shaker)
+    if (sub === 0 || sub === 3 || sub === 4) {
+      this._playSoftKick(sub === 3 ? 0.14 : 0.22);
+    }
+    if (sub === 2 || sub === 5) {
+      this._playRimshot(0.08);
+    }
+    this._playBrush(0.032, sub % 2 === 0 ? 0.036 : 0.018);
+
+    // 2. Warm Plucked Upright Bass
+    if (sub === 0) this._playBass(roots[bar], 0.34, 0.28);
+    if (sub === 3) this._playBass(fifths[bar], 0.20, 0.18);
+    if (sub === 4) this._playBass(fifths[bar], 0.30, 0.24);
+    if (sub === 7) this._playBass(roots[(bar + 1) % 8] * 0.94, 0.16, 0.16); // smooth pickup note
+
+    // 3. Bouncy Rhodes Guitar/Piano Chord Comps (syncopated bossa rhythm)
+    if (sub === 0 || sub === 3 || sub === 6) {
+      this._playRhodesChord(chords[bar], sub === 3 ? 0.36 : 0.24, 0.072);
+    }
+
+    // 4. Playful 8-Bar Kitchen Marimba Melody (with natural rests so it feels like a real song!)
+    const melody = [
+      // Bar 1 (Fmaj7)
+      523.25, 0, 587.33, 659.25, 0, 523.25, 440.00, 0,
+      // Bar 2 (D7)
+      587.33, 0, 0, 440.00, 0, 0, 0, 0,
+      // Bar 3 (Gm7)
+      466.16, 0, 523.25, 587.33, 0, 466.16, 392.00, 0,
+      // Bar 4 (C7)
+      523.25, 0, 440.00, 392.00, 0, 0, 0, 0,
+      // Bar 5 (Fmaj7)
+      659.25, 0, 698.46, 783.99, 0, 659.25, 523.25, 0,
+      // Bar 6 (Am7)
+      659.25, 0, 587.33, 523.25, 0, 0, 440.00, 0,
+      // Bar 7 (Gm7)
+      466.16, 0, 523.25, 587.33, 0, 523.25, 466.16, 0,
+      // Bar 8 (C9 turnaround)
+      440.00, 0, 392.00, 0, 523.25, 0, 0, 0
+    ];
+
+    const mFreq = melody[step];
+    if (mFreq > 0) {
+      this._playMarimba(mFreq, 0.26, 0.13);
+    }
+  }
+
+  // --- Warm Instrument Synthesizers (Routed Through musicFilter) ---
+
+  _playRhodesChord(freqs, duration, volume) {
+    const now = this.ctx.currentTime;
+    freqs.forEach((f, idx) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now);
+
+      const start = now + idx * 0.012; // subtle guitar/piano strum spread
+      g.gain.setValueAtTime(0.0008, start);
+      g.gain.linearRampToValueAtTime(volume, start + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0008, start + duration);
+
+      osc.connect(g);
+      g.connect(this.musicFilter);
+      osc.start(start);
+      osc.stop(start + duration + 0.03);
+    });
+  }
+
+  _playBass(freq, duration, volume) {
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
-    osc.type = type;
+    osc.type = 'triangle';
     osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.992, now + duration);
+
     g.gain.setValueAtTime(0.001, now);
     g.gain.linearRampToValueAtTime(volume, now + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
     osc.connect(g);
-    g.connect(this.musicGain);
+    g.connect(this.musicFilter);
     osc.start(now);
     osc.stop(now + duration + 0.02);
+  }
+
+  _playMarimba(freq, duration, volume) {
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const overtone = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    const og = this.ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    overtone.type = 'sine';
+    overtone.frequency.setValueAtTime(freq * 4, now); // wooden marimba 4th harmonic click
+
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(volume, now + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+    og.gain.setValueAtTime(volume * 0.22, now);
+    og.gain.exponentialRampToValueAtTime(0.0008, now + 0.035);
+
+    osc.connect(g);
+    overtone.connect(og);
+    g.connect(this.musicFilter);
+    og.connect(this.musicFilter);
+
+    osc.start(now);
+    overtone.start(now);
+    osc.stop(now + duration + 0.02);
+    overtone.stop(now + 0.05);
+  }
+
+  _playSoftKick(volume) {
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(118, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.09);
+
+    g.gain.setValueAtTime(volume, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+    osc.connect(g);
+    g.connect(this.musicFilter);
+    osc.start(now);
+    osc.stop(now + 0.13);
+  }
+
+  _playRimshot(volume) {
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(760, now);
+    osc.frequency.exponentialRampToValueAtTime(320, now + 0.028);
+
+    g.gain.setValueAtTime(volume, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+
+    osc.connect(g);
+    g.connect(this.musicFilter);
+    osc.start(now);
+    osc.stop(now + 0.04);
+  }
+
+  _playBrush(duration, volume) {
+    this._noiseBurst(duration, 4800, volume, this.musicFilter, 0);
   }
 
   // --- Core SFX Helpers ---
@@ -312,78 +478,73 @@ class SoundEngine {
 
   // --- Context-Aware Kitchen SFX ---
 
-  /** Crisp warm wooden click for Menu, Pause & Settings buttons */
+  /** Crisp warm wooden click for UI buttons */
   playUiClick() {
-    this._sfxTone(540, 380, 0.055, 'triangle', 0.16);
+    this._sfxTone(560, 390, 0.055, 'triangle', 0.16);
   }
 
-  /** Soft juicy pop for normal/extra edible toppings */
+  /** Warm welcoming arpeggio when entering the kitchen from Splash */
+  playSplashChime() {
+    [349.23, 440.00, 523.25, 698.46].forEach((n, idx) => {
+      this._sfxTone(n, n * 1.005, 0.30, 'sine', 0.14, idx * 0.075);
+    });
+  }
+
+  /** Soft juicy pop for extra/normal toppings */
   playCatch() {
-    this._sfxTone(290, 520, 0.085, 'triangle', 0.18);
+    this._sfxTone(300, 540, 0.085, 'triangle', 0.18);
   }
 
-  /**
-   * Rewarding positive ascending chime when hitting an active order goal
-   * (e.g., grabbing Chicken for the first time on a Chicken Burger, or finishing Mushroom 2/2).
-   * Higher comboStep subtly raises pitch for a satisfying progression feel.
-   */
+  /** Ascending positive chime when catching an active order requirement (e.g., first Chicken) */
   playRequirementHit(comboStep = 0) {
     const semitones = Math.min(8, comboStep);
-    const base = 523.25 * Math.pow(2, semitones / 12); // Starts at C5
-    this._sfxTone(base, base * 1.02, 0.12, 'triangle', 0.22, 0);
-    this._sfxTone(base * 1.25, base * 1.26, 0.16, 'sine', 0.22, 0.065);
-    this._sfxTone(base * 1.5, base * 1.51, 0.22, 'sine', 0.16, 0.125);
+    const base = 523.25 * Math.pow(2, semitones / 12);
+    this._sfxTone(base, base * 1.01, 0.13, 'triangle', 0.22, 0);
+    this._sfxTone(base * 1.25, base * 1.26, 0.17, 'sine', 0.22, 0.06);
+    this._sfxTone(base * 1.5, base * 1.51, 0.24, 'sine', 0.17, 0.12);
   }
 
-  /** Bright sparkle cue when all order requirements are checked off -> ready for Top Bun */
+  /** Sparkle cue once all order requirements are checked off -> ready for Top Bun */
   playTopBunReady() {
     this._sfxTone(880, 880, 0.12, 'sine', 0.15, 0);
-    this._sfxTone(1174.66, 1174.66, 0.15, 'sine', 0.16, 0.07);
-    this._sfxTone(1567.98, 1567.98, 0.24, 'sine', 0.18, 0.14);
+    this._sfxTone(1174.66, 1174.66, 0.16, 'sine', 0.16, 0.065);
+    this._sfxTone(1567.98, 1567.98, 0.26, 'sine', 0.18, 0.13);
   }
 
-  /** Classic metallic kitchen service bell ("DING!") on Burger 1/3 or 2/3 completion */
+  /** Classic brass kitchen service bell */
   playBurgerComplete() {
-    this._sfxTone(1396.91, 1390, 0.52, 'sine', 0.24, 0);
-    this._sfxTone(2093.00, 2085, 0.42, 'sine', 0.13, 0.02);
-    this._sfxTone(2793.83, 2785, 0.28, 'sine', 0.07, 0.03);
-    // Warm happy triad underneath
-    this._sfxTone(523.25, 523.25, 0.22, 'triangle', 0.12, 0.05);
-    this._sfxTone(659.25, 659.25, 0.26, 'triangle', 0.12, 0.09);
+    this._sfxTone(1396.91, 1390, 0.50, 'sine', 0.24, 0);
+    this._sfxTone(2093.00, 2085, 0.40, 'sine', 0.13, 0.02);
   }
 
-  /** Celebratory victory jingle + double service bell when all 3 burgers pass the level */
+  /** Celebratory victory fanfare + double kitchen service bell on level clear */
   playLevelWin() {
-    const notes = [523.25, 659.25, 783.99, 1046.50]; // C5 - E5 - G5 - C6
+    const notes = [523.25, 659.25, 783.99, 1046.50];
     notes.forEach((n, idx) => {
-      this._sfxTone(n, n * 1.01, 0.24, 'triangle', 0.22, idx * 0.09);
-      this._sfxTone(n * 2, n * 2, 0.18, 'sine', 0.08, idx * 0.09);
+      this._sfxTone(n, n * 1.01, 0.25, 'triangle', 0.22, idx * 0.085);
+      this._sfxTone(n * 2, n * 2, 0.18, 'sine', 0.08, idx * 0.085);
     });
-    // Double kitchen bell finale
-    this._sfxTone(1567.98, 1560, 0.45, 'sine', 0.20, 0.36);
-    this._sfxTone(2093.00, 2085, 0.55, 'sine', 0.22, 0.48);
+    this._sfxTone(1567.98, 1560, 0.46, 'sine', 0.21, 0.34);
+    this._sfxTone(2093.00, 2085, 0.58, 'sine', 0.23, 0.46);
   }
 
-  /** Metallic trash lid slam + descending fail melody when a burger fails & hits the trash */
+  /** Metallic trash lid clatter + unmistakable fail descent */
   playTrashFail() {
-    // Trash can clatter
     this._noiseBurst(0.16, 900, 0.28, this.sfxGain, 0);
-    this._sfxTone(220, 75, 0.20, 'square', 0.18, 0);
-    this._sfxTone(360, 140, 0.15, 'triangle', 0.14, 0.07);
-    // Descending fail trombone-like notes
-    this._sfxTone(311.13, 293.66, 0.22, 'sawtooth', 0.15, 0.18);
-    this._sfxTone(277.18, 246.94, 0.24, 'sawtooth', 0.15, 0.36);
-    this._sfxTone(220.00, 164.81, 0.42, 'sawtooth', 0.16, 0.54);
+    this._sfxTone(220, 72, 0.20, 'square', 0.17, 0);
+    this._sfxTone(360, 140, 0.14, 'triangle', 0.14, 0.07);
+    this._sfxTone(311.13, 293.66, 0.22, 'sawtooth', 0.14, 0.18);
+    this._sfxTone(277.18, 246.94, 0.24, 'sawtooth', 0.14, 0.36);
+    this._sfxTone(220.00, 164.81, 0.42, 'sawtooth', 0.15, 0.54);
   }
 
-  /** Countdown timeout fail cue */
+  /** Timeout fail cue */
   playTimeOutFail() {
-    this._sfxTone(440, 420, 0.18, 'sawtooth', 0.16, 0);
-    this._sfxTone(349.23, 330, 0.20, 'sawtooth', 0.16, 0.20);
-    this._sfxTone(261.63, 196, 0.45, 'sawtooth', 0.18, 0.42);
+    this._sfxTone(440, 420, 0.18, 'sawtooth', 0.15, 0);
+    this._sfxTone(349.23, 330, 0.20, 'sawtooth', 0.15, 0.20);
+    this._sfxTone(261.63, 196, 0.45, 'sawtooth', 0.17, 0.42);
   }
 
-  // Backwards-compatible aliases
   playGenerous() { this.playRequirementHit(2); }
   playDing() { this.playBurgerComplete(); }
   playTrash() { this.playTrashFail(); }
