@@ -1,0 +1,8 @@
+{
+  "appId": "com.burgertycoon.game",
+  "appName": "Burger Tycoon 3D",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}
