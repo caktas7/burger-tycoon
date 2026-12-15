@@ -18,21 +18,36 @@
         <div class="pill"><span class="lbl">RATE</span><strong id="stat-rating">3.0★</strong></div>
       </div>
       <div class="hud-actions">
-        <div class="pill compact"><strong id="stat-orders">0/0</strong></div>
         <div class="pill compact"><strong id="stat-timer">75s</strong></div>
         <button id="btn-mute" class="icon-btn" aria-label="Mute">🔊</button>
       </div>
     </div>
 
-    <!-- Side Visual Ingredient Blueprint (Bottom-to-Top Shapes) -->
-    <aside id="side-blueprint" aria-label="Burger Recipe Shapes">
-      <div class="bp-badge" id="ticket-order-title">#1</div>
-      <div class="bp-sub" id="ticket-burger-progress">1/1</div>
-      <div id="blueprint-stack" class="bp-stack"></div>
-      <div class="bp-base-label">▲ TOP</div>
-    </aside>
+    <!-- Compact Natural Customer Order Card + Price vs Cost -->
+    <div id="order-card">
+      <div class="order-top">
+        <span id="order-count-badge">1× Beef Burger</span>
+        <span id="order-price-tag" class="price-pill">Pays $5</span>
+      </div>
+      <div class="order-bottom">
+        <span id="order-text">No Mayonnaise</span>
+        <span id="order-cost-tag" class="cost-pill">Cost $0.40</span>
+      </div>
+    </div>
 
-    <div class="drag-hint">SLIDE COUNTER OR TAP INGREDIENT TO CATCH</div>
+    <!-- Customer Reaction Speech Bubble -->
+    <div id="customer-bubble" class="hidden"></div>
+
+    <!-- Left-Side Completed Burgers Badge -->
+    <div id="left-done-badge">
+      <span class="done-icon">🍔</span>
+      <div class="done-meta">
+        <span class="done-lbl">DONE</span>
+        <strong id="done-counter-val">0</strong>
+      </div>
+    </div>
+
+    <div class="drag-hint">TAP INGREDIENT TO ADD • GRAB BURGER TO SLIDE</div>
   </div>
 
   <!-- Floating Catch Feedback -->
@@ -73,7 +88,7 @@
       <div class="ledger">
         <div class="ledger-row"><span>Gross Sales</span><strong id="pnl-sales" class="pos">+$0.00</strong></div>
         <div class="ledger-row"><span>Ingredient COGS</span><strong id="pnl-cogs" class="neg">-$0.00</strong></div>
-        <div class="ledger-row"><span>Trashed COGS (Waste)</span><strong id="pnl-trashed" class="neg">-$0.00</strong></div>
+        <div class="ledger-row"><span>Spoiled / Trashed COGS</span><strong id="pnl-trashed" class="neg">-$0.00</strong></div>
         <div class="ledger-row"><span>Fixed Daily Rent</span><strong id="pnl-rent" class="neg">-$25.00</strong></div>
         <div class="ledger-row total"><span>Net Profit / Loss</span><strong id="pnl-net">$0.00</strong></div>
       </div>
