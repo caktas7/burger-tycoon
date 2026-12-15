@@ -9,43 +9,158 @@
 <body>
   <canvas id="game-canvas"></canvas>
 
-  <!-- Minimal Transparent Start Overlay -->
-  <div id="start-overlay">
-    <button id="btn-play" class="play-btn">🍔 START COOKING</button>
-  </div>
-
-  <!-- Clean HUD: Top corners only; Order Dock right in front of the player at bottom -->
+  <!-- In-Game HUD -->
   <div id="hud" class="hidden">
     <div class="hud-top">
-      <div class="done-pill">
-        <span class="done-emoji">🍔</span>
-        <div>
-          <span class="lbl">DONE</span>
-          <strong id="done-counter-val">0</strong>
+      <div class="hud-left">
+        <div class="hud-pill level-pill">
+          <span id="hud-level">LVL 1</span>
+          <span id="hud-heart">❤️</span>
+        </div>
+        <div class="hud-pill done-pill">
+          <span>🍔</span>
+          <strong id="hud-done">0/3</strong>
         </div>
       </div>
 
       <div class="hud-actions">
-        <button id="btn-clear" class="icon-btn" aria-label="Reset">↺</button>
         <button id="btn-mute" class="icon-btn" aria-label="Mute">🔊</button>
+        <button id="btn-pause" class="icon-btn" aria-label="Pause">⏸</button>
       </div>
     </div>
 
-    <!-- Front-of-Player Order & Reaction Dock (Directly in player's eye-line!) -->
+    <!-- Front-of-Player Bottom Order Dock (Live Check-Off) -->
     <div id="front-order-dock">
       <div id="customer-bubble" class="hidden"></div>
+
       <div id="order-card">
-        <span class="order-badge">ORDER</span>
-        <div class="order-info">
-          <div id="order-title">1× Beef Burger</div>
-          <div id="order-note">No Mayonnaise</div>
+        <div class="order-row-top">
+          <div class="burger-dots">
+            <span id="dot-0" class="b-dot active"></span>
+            <span id="dot-1" class="b-dot"></span>
+            <span id="dot-2" class="b-dot"></span>
+          </div>
+          <div id="order-title">Beef Burger</div>
+          <div id="order-timer" class="timer-pill">3:00</div>
         </div>
+        <div id="order-tags" class="order-row-tags"></div>
+      </div>
+
+      <div id="control-hint" class="control-hint">TAP ANY ROLLING INGREDIENT TO ADD TO BURGER</div>
+    </div>
+  </div>
+
+  <!-- Floating Ingredient & Goal Feedback -->
+  <div id="floating-layer"></div>
+
+  <!-- Main Menu & 30-Level Select Modal -->
+  <div id="modal-menu" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header-row">
+        <div>
+          <div class="modal-badge">30-LEVEL ARCADE KITCHEN</div>
+          <h1>BURGER KITCHEN</h1>
+          <p id="menu-progress-text" class="menu-subtitle">Unlocked: Level 1 / 30 • Cleared: 0/30</p>
+        </div>
+        <button id="btn-menu-settings" class="icon-btn" aria-label="Settings">⚙️</button>
+      </div>
+
+      <button id="btn-continue-level" class="primary-btn">🍔 PLAY LEVEL 1</button>
+
+      <div class="section-label">Select Level (1 – 30)</div>
+      <div id="level-grid" class="level-grid"></div>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div id="modal-pause" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div id="pause-level-badge" class="modal-badge">LEVEL 1 • OPENING SHIFT</div>
+      <h2 style="margin-bottom: 14px;">Kitchen Paused</h2>
+
+      <div class="btn-stack">
+        <button id="btn-resume" class="primary-btn">▶ RESUME</button>
+        <button id="btn-pause-restart" class="secondary-btn">↻ RESTART LEVEL</button>
+        <button id="btn-pause-settings" class="secondary-btn">⚙️ SETTINGS</button>
+        <button id="btn-pause-menu" class="secondary-btn">☰ LEVEL SELECT</button>
       </div>
     </div>
   </div>
 
-  <!-- Floating Catch Feedback -->
-  <div id="floating-layer"></div>
+  <!-- Settings Modal (Music, SFX, Control Mode, Remove Ads) -->
+  <div id="modal-settings" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header-row">
+        <div>
+          <div class="modal-badge">PREFERENCES</div>
+          <h2>Settings</h2>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-row-head">
+          <span>🎵 Music Volume</span>
+          <span id="val-music" class="setting-val">55%</span>
+        </div>
+        <input id="slider-music" class="volume-slider" type="range" min="0" max="100" value="55" />
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-row-head">
+          <span>🔊 Sound Effects (SFX)</span>
+          <span id="val-sfx" class="setting-val">85%</span>
+        </div>
+        <input id="slider-sfx" class="volume-slider" type="range" min="0" max="100" value="85" />
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-row-head">
+          <span>🎮 Control Mode</span>
+        </div>
+        <div class="control-toggle">
+          <button id="btn-ctrl-select" class="ctrl-btn active">👆 Tap to Select</button>
+          <button id="btn-ctrl-slide" class="ctrl-btn">↔️ Slide Burger</button>
+        </div>
+        <p id="control-desc" class="setting-help">
+          Tap any rolling ingredient on the 4 lanes to fly it straight onto your burger.
+        </p>
+      </div>
+
+      <div class="ads-box">
+        <button id="btn-remove-ads" class="gold-btn">⭐ REMOVE ADS</button>
+        <p id="ads-status-note" class="ads-note">
+          Connects to Google Play Billing when published to Play Store.
+        </p>
+      </div>
+
+      <button id="btn-close-settings" class="primary-btn">DONE</button>
+      <button id="btn-reset-progress" class="danger-link-btn">Reset Unlocked Levels</button>
+    </div>
+  </div>
+
+  <!-- Level Cleared / Failed Result Modal -->
+  <div id="modal-result" class="modal-overlay hidden">
+    <div class="modal-card result-card">
+      <div id="result-badge" class="modal-badge">LEVEL 1</div>
+      <div id="result-icon" class="result-icon">🎉</div>
+      <h2 id="result-title">Order Up!</h2>
+      <p id="result-reason" class="result-reason"></p>
+
+      <div class="result-stats">
+        <div><span>Burgers</span><strong id="res-burgers">3/3</strong></div>
+        <div><span>Time Left</span><strong id="res-time">2:15</strong></div>
+        <div><span>Belt Speed</span><strong id="res-speed">+0%</strong></div>
+      </div>
+
+      <div class="btn-stack">
+        <button id="btn-result-primary" class="primary-btn">NEXT LEVEL ▶</button>
+        <button id="btn-result-secondary" class="secondary-btn">LEVEL SELECT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toast-banner" class="hidden"></div>
 
   <script type="module" src="./src/main.js"></script>
 </body>
