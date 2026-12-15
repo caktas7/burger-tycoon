@@ -158,7 +158,6 @@ export function createFoodMesh(type) {
     });
     height = 0.125;
   } else if (type === 'bacon') {
-    // Two Wavy Crispy Marbled Bacon Strips
     const mat = new THREE.MeshPhysicalMaterial({ map: tex.baconMap, roughness: 0.28, clearcoat: 0.65 });
     [-0.11, 0.11].forEach((oz, idx) => {
       const geo = new THREE.BoxGeometry(0.68, 0.025, 0.17, 16, 1, 2);
@@ -195,7 +194,6 @@ export function createFoodMesh(type) {
     group.add(mesh);
     height = 0.044;
   } else if (type === 'friedEgg') {
-    // Sunny-Side-Up Fried Egg with Glossy Golden Yolk
     const whiteGeo = new THREE.CylinderGeometry(0.36, 0.37, 0.035, 24);
     const pos = whiteGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -223,7 +221,6 @@ export function createFoodMesh(type) {
     group.add(white, yolk);
     height = 0.085;
   } else if (type === 'mushroom') {
-    // Sautéed Brown Mushroom Slices
     const capMat = new THREE.MeshPhysicalMaterial({ color: 0x78553b, roughness: 0.32, clearcoat: 0.45 });
     const gillMat = new THREE.MeshStandardMaterial({ color: 0xd6c3ad, roughness: 0.5 });
     [[-0.14, -0.08, 0.3], [0.15, -0.05, -0.5], [0.0, 0.14, 1.2]].forEach(([mx, mz, rot]) => {
@@ -238,7 +235,6 @@ export function createFoodMesh(type) {
     });
     height = 0.05;
   } else if (type === 'avocado') {
-    // Fresh Creamy Green Sliced Avocado Wedges
     const fleshMat = new THREE.MeshPhysicalMaterial({ color: 0xa3e635, roughness: 0.28, clearcoat: 0.45 });
     const skinMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.5 });
     [-0.14, 0, 0.14].forEach((az, i) => {
@@ -292,7 +288,6 @@ export function createFoodMesh(type) {
     });
     height = 0.046;
   } else if (type === 'jalapeno') {
-    // Bright Green Spicy Jalapeño Rings with Pale Center Seeds
     const ringMat = new THREE.MeshPhysicalMaterial({ color: 0x15803d, roughness: 0.2, clearcoat: 0.7 });
     const seedMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.4 });
     [[-0.14, -0.09], [0.15, -0.06], [0.02, 0.14]].forEach(([jx, jz]) => {
@@ -342,7 +337,6 @@ export function createFoodMesh(type) {
     group.add(createSauceSwirl(new THREE.MeshPhysicalMaterial({ color: 0x5c1d06, roughness: 0.08, clearcoat: 1.0 })));
     height = 0.04;
   } else if (type === 'burntPatty') {
-    // 1. Charred Burnt Meat + Dark Smoke
     const mesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.36, 0.35, 0.12, 20),
       new THREE.MeshStandardMaterial({ map: tex.burntMap, bumpMap: tex.pattyBump, bumpScale: 0.034, roughness: 0.96 })
@@ -353,7 +347,6 @@ export function createFoodMesh(type) {
     addSpoiledAura(group, 0x262626, false);
     height = 0.12;
   } else if (type === 'burntBread') {
-    // 2. Charred Black Burnt Bun Dome + Gray Ash Smoke
     const dome = new THREE.Mesh(
       new THREE.SphereGeometry(0.37, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.52),
       new THREE.MeshStandardMaterial({ map: tex.burntMap, bumpMap: tex.bunBump, bumpScale: 0.025, roughness: 0.98 })
@@ -364,7 +357,6 @@ export function createFoodMesh(type) {
     addSpoiledAura(group, 0x3f3f46, false);
     height = 0.18;
   } else if (type === 'burntSausage') {
-    // 3. Shriveled Blackened Burnt Sausages + Smoke
     const mat = new THREE.MeshStandardMaterial({ map: tex.burntMap, roughness: 0.95 });
     [-0.15, 0.02, 0.16].forEach((oz, i) => {
       const link = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.34, 6, 12), mat);
@@ -377,7 +369,6 @@ export function createFoodMesh(type) {
     addSpoiledAura(group, 0x1c1917, false);
     height = 0.10;
   } else if (type === 'spoiledTomato') {
-    // 4. Mushy Bruised Moldy Tomato + Flies
     const mesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.31, 0.33, 0.055, 18),
       new THREE.MeshStandardMaterial({ map: tex.spoiledTomatoMap, roughness: 0.86 })
@@ -388,7 +379,6 @@ export function createFoodMesh(type) {
     addSpoiledAura(group, 0x84cc16, true);
     height = 0.055;
   } else if (type === 'rottenLettuce') {
-    // 5. Slimy Brownish Wilted Lettuce + Flies
     const mesh = new THREE.Mesh(
       new THREE.DodecahedronGeometry(0.25, 1),
       new THREE.MeshStandardMaterial({ color: 0x4b5320, roughness: 0.92 })
@@ -400,7 +390,6 @@ export function createFoodMesh(type) {
     addSpoiledAura(group, 0x84cc16, true);
     height = 0.065;
   } else if (type === 'moldyCheese') {
-    // 6. Sickly Blue-Green Moldy Cheese Square + Flies
     const mesh = new THREE.Mesh(
       new THREE.BoxGeometry(0.56, 0.032, 0.56),
       new THREE.MeshStandardMaterial({ map: tex.moldyCheeseMap, roughness: 0.85 })
@@ -417,11 +406,9 @@ export function createFoodMesh(type) {
   return group;
 }
 
-
 /**
- * Builds a cozy warm-yellow colorful styled restaurant kitchen with a LONGER conveyor belt
- * extending down toward the bottom of the screen, styled oven/espresso/knives/fridge,
- * visible left completed tray, and visible right red trash can.
+ * Builds the cozy warm-yellow styled restaurant kitchen with a 1.5x wider (3.10) & longer (7.35)
+ * conveyor belt, visible left completed tray, and visible right red trash can.
  */
 export function buildKitchenEnvironment(scene, lanes, handZ) {
   const tex = createKitchenTextures();
@@ -439,7 +426,7 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
     roughness: 0.32
   });
   const forestCabMat = new THREE.MeshStandardMaterial({
-    color: 0x0f766e, // Rich teal-emerald retro cabinetry
+    color: 0x0f766e,
     roughness: 0.34,
     metalness: 0.06
   });
@@ -499,7 +486,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
   backCounterTop.position.set(0, 1.40, -3.48);
   scene.add(backCounterTop);
 
-  // Glowing Built-in Commercial Oven under Left-Center Back Counter
   const ovenFace = new THREE.Mesh(
     new THREE.PlaneGeometry(1.15, 1.12),
     new THREE.MeshStandardMaterial({ map: createOvenFrontTexture(), roughness: 0.3 })
@@ -507,7 +493,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
   ovenFace.position.set(-1.95, 0.72, -2.93);
   scene.add(ovenFace);
 
-  // Styled Cabinet Doors & Brass Handles
   [-3.15, 1.55].forEach((cx) => {
     const door = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.0, 0.05), forestCabMat);
     door.position.set(cx, 0.70, -2.94);
@@ -531,7 +516,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
   valance.position.set(-2.3, 3.84, -3.90);
   scene.add(winFrame, winGlass, valance);
 
-  // Magnetic Knife Strip with 3 Chef Knives (between counter and window)
   const knifeBar = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.08, 0.05), darkSteelMat);
   knifeBar.position.set(-2.25, 2.25, -4.04);
   scene.add(knifeBar);
@@ -543,7 +527,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
     scene.add(blade, grip);
   });
 
-  // Retro Wall Clock
   const clockDisc = new THREE.Mesh(
     new THREE.CylinderGeometry(0.33, 0.33, 0.06, 24),
     new THREE.MeshStandardMaterial({ map: createClockTexture(), roughness: 0.25 })
@@ -552,18 +535,18 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
   clockDisc.position.set(1.62, 4.35, -4.02);
   scene.add(clockDisc);
 
-  // 4. Center Commercial Range Hood + Warm Diner Sign
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(2.65, 1.05, 1.45), steelMat);
+  // 4. Center Commercial Range Hood (Widened to cover all 3 wider chutes)
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(3.35, 1.05, 1.45), steelMat);
   hood.position.set(0, 3.45, -3.35);
   hood.castShadow = true;
   scene.add(hood);
 
-  const hoodChimney = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.85, 0.8), steelMat);
+  const hoodChimney = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.85, 0.8), steelMat);
   hoodChimney.position.set(0, 4.8, -3.65);
   scene.add(hoodChimney);
 
   const ledStrip = new THREE.Mesh(
-    new THREE.BoxGeometry(2.35, 0.05, 0.14),
+    new THREE.BoxGeometry(3.05, 0.05, 0.14),
     new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xffc864, emissiveIntensity: 1.8 })
   );
   ledStrip.position.set(0, 2.90, -2.72);
@@ -579,7 +562,7 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
   brandSign.position.set(0, 3.45, -2.61);
   scene.add(brandSign);
 
-  // 5. Three Warm Colorful Enamel Pendant Lamps (Terracotta Red, Mustard Gold, Teal)
+  // 5. Three Warm Colorful Enamel Pendant Lamps
   [
     { x: -1.60, col: 0xdc2626 },
     { x: 0.0,   col: 0xeab308 },
@@ -601,7 +584,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
   });
 
   // 6. Styled Back-Counter Appliances: Espresso Machine + Toaster + Copper Pans + Spice Shelf
-  // Retro Teal & Chrome Espresso Maker (Left-Center Back Counter)
   const espressoBody = new THREE.Mesh(
     new THREE.BoxGeometry(0.48, 0.52, 0.36),
     new THREE.MeshPhysicalMaterial({ color: 0x0f766e, roughness: 0.2, clearcoat: 0.8 })
@@ -616,7 +598,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
   coffeeMug.position.set(-1.68, 1.56, -3.22);
   scene.add(espressoBody, espressoTray, coffeeMug);
 
-  // Cherry-Red Toaster with Toast
   const toaster = new THREE.Mesh(
     new THREE.BoxGeometry(0.42, 0.28, 0.26),
     new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.2, clearcoat: 0.8 })
@@ -629,8 +610,8 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
   toast.position.set(-2.42, 1.76, -3.38);
   scene.add(toaster, toast);
 
-  // Hanging Copper & Enamel Pans
-  [-1.42, 1.42].forEach((px, idx) => {
+  // Hanging Copper & Enamel Pans (shifted outside wider hood)
+  [-1.88, 1.88].forEach((px, idx) => {
     const pan = new THREE.Mesh(
       new THREE.CylinderGeometry(0.24, 0.21, 0.06, 20),
       idx === 0 ? copperMat : new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.25, clearcoat: 0.6 })
@@ -642,7 +623,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
     scene.add(pan, handle);
   });
 
-  // Right Spice Shelf + Spice Jars + Potted Herb
   const rightShelf = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.52), oakMat);
   rightShelf.position.set(2.2, 2.95, -3.78);
   scene.add(rightShelf);
@@ -670,7 +650,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
   basil.position.set(2.62, 3.26, -3.72);
   scene.add(pot, basil);
 
-  // Retro Cherry-Red Commercial Fridge on Right Wall with Chrome Handles & Magnets
   const fridgeBody = new THREE.Mesh(
     new THREE.BoxGeometry(1.22, 2.65, 0.96),
     new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.22, clearcoat: 0.8 })
@@ -689,7 +668,7 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
     scene.add(note);
   });
 
-  // 7. Extended Butcher-Block Prep Island Counter (Longer to support longer conveyor!)
+  // 7. Extended Butcher-Block Prep Island Counter
   const counterBase = new THREE.Mesh(new THREE.BoxGeometry(8.0, 1.3, 9.6), oakMat);
   counterBase.position.set(0, -0.65, 0.35);
   counterBase.receiveShadow = true;
@@ -699,18 +678,17 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
   counterTrim.position.set(0, -0.02, 0.35);
   scene.add(counterTrim);
 
-  // 8. Mid-Left Styled Flat-Top Grill with Burner Knobs & Sizzling Patties
+  // 8. Mid-Left Styled Flat-Top Grill (Outside wider -1.60 rail)
   const grillFrame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 1.38), steelMat);
-  grillFrame.position.set(-1.62, 0.12, -1.05);
+  grillFrame.position.set(-2.16, 0.12, -1.05);
   const grillPlate = new THREE.Mesh(
     new THREE.BoxGeometry(0.80, 0.04, 1.20),
     new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.35 })
   );
-  grillPlate.position.set(-1.62, 0.25, -1.05);
+  grillPlate.position.set(-2.16, 0.25, -1.05);
   scene.add(grillFrame, grillPlate);
 
-  // Orange burner control knobs on the grill front
-  [-1.85, -1.62, -1.39].forEach((kx) => {
+  [-2.39, -2.16, -1.93].forEach((kx) => {
     const knob = new THREE.Mesh(
       new THREE.CylinderGeometry(0.045, 0.045, 0.04, 12),
       new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.3 })
@@ -725,7 +703,7 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
       new THREE.CylinderGeometry(0.21, 0.21, 0.07, 16),
       new THREE.MeshStandardMaterial({ color: 0x4e1f0e, roughness: 0.55 })
     );
-    gp.position.set(-1.62, 0.29, gz);
+    gp.position.set(-2.16, 0.29, gz);
     scene.add(gp);
   });
 
@@ -735,7 +713,7 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
   for (let s = 0; s < 7; s++) {
     const puff = new THREE.Mesh(steamGeo, steamMat.clone());
     puff.position.set(
-      -1.62 + (Math.random() - 0.5) * 0.45,
+      -2.16 + (Math.random() - 0.5) * 0.45,
       0.35 + Math.random() * 1.0,
       -1.05 + (Math.random() - 0.5) * 0.65
     );
@@ -744,20 +722,20 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
     steamParticles.push(puff);
   }
 
-  // 9. Mid-Right Styled Condiment & Cutting Board Station (Behind Right Trash Can)
+  // 9. Mid-Right Styled Condiment & Cutting Board Station (Outside +1.60 rail)
   const cutBoard = new THREE.Mesh(
-    new THREE.BoxGeometry(0.68, 0.05, 0.95),
+    new THREE.BoxGeometry(0.64, 0.05, 0.95),
     new THREE.MeshStandardMaterial({ color: 0xd99b52, roughness: 0.6 })
   );
-  cutBoard.position.set(1.56, 0.03, 0.45);
+  cutBoard.position.set(2.04, 0.03, 0.45);
   scene.add(cutBoard);
 
   const bottleDefs = [
-    { x: 1.42, z: -1.25, col: 0xdc2626 }, // Ketchup
-    { x: 1.65, z: -1.15, col: 0xeab308 }, // Mustard
-    { x: 1.42, z: -0.92, col: 0xfffbeb }, // Mayo
-    { x: 1.65, z: -0.82, col: 0x22c55e }, // Ranch
-    { x: 1.54, z: -0.58, col: 0x6b2108 }  // BBQ
+    { x: 1.90, z: -1.25, col: 0xdc2626 }, // Ketchup
+    { x: 2.12, z: -1.15, col: 0xeab308 }, // Mustard
+    { x: 1.90, z: -0.92, col: 0xfffbeb }, // Mayo
+    { x: 2.12, z: -0.82, col: 0x22c55e }, // Ranch
+    { x: 2.02, z: -0.58, col: 0x6b2108 }  // BBQ
   ];
   bottleDefs.forEach(({ x, z, col }) => {
     const bMat = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.25, clearcoat: 0.5 });
@@ -769,9 +747,9 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
     scene.add(body, tip);
   });
 
-  // 10. LONGER & WIDER Commercial Conveyor Belt (2.06 wide × 7.35 long!)
+  // 10. 1.5x WIDER Commercial Conveyor Belt (3.10 wide × 7.35 long!)
   const beltMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(2.06, 0.14, 7.35),
+    new THREE.BoxGeometry(3.10, 0.14, 7.35),
     new THREE.MeshStandardMaterial({
       map: tex.beltMap,
       bumpMap: tex.beltBump,
@@ -784,7 +762,7 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
   beltMesh.receiveShadow = true;
   scene.add(beltMesh);
 
-  [-1.08, 1.08].forEach((x) => {
+  [-1.60, 1.60].forEach((x) => {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.24, 7.45), steelMat);
     rail.position.set(x, 0.14, 0.02);
     rail.castShadow = true;
@@ -793,42 +771,42 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
 
   // 11. 3 Wide Overhead Stainless Food Chutes
   lanes.forEach((laneX) => {
-    const chute = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.31, 1.15, 22), steelMat);
+    const chute = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.35, 1.15, 22), steelMat);
     chute.position.set(laneX, 2.02, -3.28);
     chute.rotation.x = 0.28;
     chute.castShadow = true;
     scene.add(chute);
 
-    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.03, 10, 22), darkSteelMat);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.03, 10, 22), darkSteelMat);
     lip.position.set(laneX, 1.48, -3.12);
     lip.rotation.x = Math.PI / 2 + 0.28;
     scene.add(lip);
   });
 
-  // 12. Left Serving Pass Tray (Aligned with Front Burger & 100% Visible!)
-  const trayBorder = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.06, 2.95), steelMat);
-  trayBorder.position.set(-1.54, 0.03, handZ - 0.85);
+  // 12. Left Serving Pass Tray (Cleanly outside -1.60 rail & on-screen)
+  const trayBorder = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.06, 2.95), steelMat);
+  trayBorder.position.set(-2.00, 0.03, handZ - 0.85);
   const trayParchment = new THREE.Mesh(
-    new THREE.BoxGeometry(0.68, 0.07, 2.85),
+    new THREE.BoxGeometry(0.60, 0.07, 2.85),
     new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 })
   );
-  trayParchment.position.set(-1.54, 0.04, handZ - 0.85);
+  trayParchment.position.set(-2.00, 0.04, handZ - 0.85);
   trayParchment.receiveShadow = true;
   scene.add(trayBorder, trayParchment);
 
-  // 13. Right Bright-Red Step Trash Can (Aligned with Front Burger & 100% Visible!)
+  // 13. Right Bright-Red Step Trash Can (Cleanly outside +1.60 rail & on-screen)
   const trashBinGroup = new THREE.Group();
-  trashBinGroup.position.set(1.52, 0.0, handZ);
+  trashBinGroup.position.set(1.98, 0.0, handZ);
 
   const customTrash = getCustomModelClone('trashCan');
   const trashLidPivot = new THREE.Group();
-  trashLidPivot.position.set(0, 0.78, -0.28);
+  trashLidPivot.position.set(0, 0.78, -0.26);
 
   if (customTrash) {
     trashBinGroup.add(customTrash);
   } else {
     const trashBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.30, 0.26, 0.76, 24),
+      new THREE.CylinderGeometry(0.28, 0.24, 0.76, 24),
       new THREE.MeshPhysicalMaterial({ map: createTrashLabelTexture(), roughness: 0.26, clearcoat: 0.65 })
     );
     trashBody.rotation.y = -Math.PI / 2;
@@ -836,17 +814,17 @@ export function buildKitchenEnvironment(scene, lanes, handZ) {
     trashBody.castShadow = true;
     trashBinGroup.add(trashBody);
 
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.024, 10, 24), steelMat);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.024, 10, 24), steelMat);
     rim.rotation.x = Math.PI / 2;
     rim.position.y = 0.76;
-    const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.045, 0.14), darkSteelMat);
-    pedal.position.set(0, 0.04, 0.28);
+    const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.045, 0.14), darkSteelMat);
+    pedal.position.set(0, 0.04, 0.26);
     trashBinGroup.add(rim, pedal);
 
-    const trashLid = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 24), steelMat);
-    trashLid.position.set(0, 0, 0.28);
-    const lidHandle = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.04, 0.04), darkSteelMat);
-    lidHandle.position.set(0, 0.04, 0.28);
+    const trashLid = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.06, 24), steelMat);
+    trashLid.position.set(0, 0, 0.26);
+    const lidHandle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.04), darkSteelMat);
+    lidHandle.position.set(0, 0.04, 0.26);
     trashLidPivot.add(trashLid, lidHandle);
   }
 
