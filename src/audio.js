@@ -1,11 +1,9 @@
 /**
- * Dual-channel offline Web Audio + Mobile Haptics engine.
- * - Music bus routes through a warm low-pass filter so Rhodes chords, plucked bass,
- *   brushed bossa percussion, and the 8-bar marimba melody stay warm and cozy.
- * - Supports live tempo boosts for Urgent (<10s) and x2 Turbo Joker states.
- * - Includes Chef Shop, 3-Star reveal, VIP Boss, Endless Rush, and 3-Joker SFX.
- * - Safe cross-platform Haptics helper (Capacitor Haptics plugin + navigator.vibrate fallback).
- * - Optional: drop public/audio/menu.mp3 and public/audio/game.mp3 to auto-override.
+ * Dual-channel offline Web Audio + Mobile Haptics engine (v2).
+ * - Warm low-pass filtered bistro music bus (menu lounge + 8-bar game groove).
+ * - Live tempo boost during Urgent (<10s) and x2 Turbo belt pickups.
+ * - Cross-platform Haptics helper (Capacitor Haptics plugin + navigator.vibrate).
+ * - Optional override: drop public/audio/menu.mp3 and public/audio/game.mp3.
  */
 class SoundEngine {
   constructor() {
@@ -107,10 +105,6 @@ class SoundEngine {
     return this.muted;
   }
 
-  /**
-   * Mobile haptic feedback helper.
-   * Prefers Capacitor Haptics plugin if installed, falls back cleanly to navigator.vibrate.
-   */
   triggerHaptic(kind = 'tap') {
     if (!this.hapticsEnabled) return;
 
@@ -121,7 +115,7 @@ class SoundEngine {
           capHaptics.notification({ type: 'ERROR' }).catch(() => {});
           return;
         }
-        if (kind === 'win' || kind === 'boss' || kind === 'shop') {
+        if (kind === 'win' || kind === 'wave') {
           capHaptics.notification({ type: 'SUCCESS' }).catch(() => {});
           return;
         }
@@ -139,8 +133,7 @@ class SoundEngine {
           catch: 12,
           req:   [16, 24, 18],
           joker: [20, 30, 28],
-          boss:  [22, 35, 32],
-          shop:  [14, 24, 22],
+          wave:  [22, 35, 32],
           win:   [22, 35, 22, 35, 45],
           fail:  [65, 40, 85]
         };
@@ -165,8 +158,6 @@ class SoundEngine {
       this.musicFilter.frequency.setTargetAtTime(targetCutoff, now, 0.08);
     }
   }
-
-  // --- Music Mode & Tempo Control ---
 
   setMusicMode(mode) {
     if (this.currentMode === mode) return;
@@ -272,7 +263,6 @@ class SoundEngine {
     } else if (this.isUrgent) {
       intervalMs = 224;
     }
-
     this.seqTimer = setInterval(() => this._playMusicStep(), intervalMs);
   }
 
@@ -288,9 +278,6 @@ class SoundEngine {
     this.stepIndex += 1;
   }
 
-  /**
-   * Relaxed 4-bar cozy bistro lounge loop (Fmaj7 -> Dm7 -> Gm7 -> C9).
-   */
   _playMenuStep(step) {
     const bar = Math.floor(step / 8);
     const sub = step % 8;
@@ -316,18 +303,11 @@ class SoundEngine {
       293.66, 0, 329.63, 0, 392.00, 0, 0, 0
     ];
     const leadFreq = chillLead[step];
-    if (leadFreq > 0) {
-      this._playMarimba(leadFreq, 0.42, 0.085);
-    }
+    if (leadFreq > 0) this._playMarimba(leadFreq, 0.42, 0.085);
 
-    if (sub === 2 || sub === 6) {
-      this._playBrush(0.055, 0.025);
-    }
+    if (sub === 2 || sub === 6) this._playBrush(0.055, 0.025);
   }
 
-  /**
-   * Catchy 8-bar upbeat Bossa/Bistro arcade groove with natural rests.
-   */
   _playGameStep(step) {
     const bar = Math.floor(step / 8);
     const sub = step % 8;
@@ -345,12 +325,8 @@ class SoundEngine {
       [196.00, 261.63, 329.63]
     ];
 
-    if (sub === 0 || sub === 3 || sub === 4) {
-      this._playSoftKick(sub === 3 ? 0.14 : 0.22);
-    }
-    if (sub === 2 || sub === 5) {
-      this._playRimshot(0.08);
-    }
+    if (sub === 0 || sub === 3 || sub === 4) this._playSoftKick(sub === 3 ? 0.14 : 0.22);
+    if (sub === 2 || sub === 5) this._playRimshot(0.08);
     this._playBrush(0.032, sub % 2 === 0 ? 0.036 : 0.018);
 
     if (sub === 0) this._playBass(roots[bar], 0.34, 0.28);
@@ -374,12 +350,8 @@ class SoundEngine {
     ];
 
     const mFreq = melody[step];
-    if (mFreq > 0) {
-      this._playMarimba(mFreq, 0.26, 0.13);
-    }
+    if (mFreq > 0) this._playMarimba(mFreq, 0.26, 0.13);
   }
-
-  // --- Warm Instrument Synthesizers ---
 
   _playRhodesChord(freqs, duration, volume) {
     const now = this.ctx.currentTime;
@@ -487,8 +459,6 @@ class SoundEngine {
     this._noiseBurst(duration, 4800, volume, this.musicFilter, 0);
   }
 
-  // --- Core SFX Helpers ---
-
   _sfxTone(freq, endFreq, duration, type = 'sine', volume = 0.20, delay = 0) {
     if (!this.ctx || this.muted || this.sfxVolume <= 0.005) return;
     const start = this.ctx.currentTime + delay;
@@ -536,7 +506,7 @@ class SoundEngine {
     src.stop(start + duration + 0.02);
   }
 
-  // --- Context-Aware Kitchen, Scoring, Shop, Boss & Joker SFX ---
+  // --- Gameplay, Showcase & Joker Pickup SFX ---
 
   playUiClick() {
     this._sfxTone(560, 390, 0.055, 'triangle', 0.16);
@@ -547,6 +517,11 @@ class SoundEngine {
     [349.23, 440.00, 523.25, 698.46].forEach((n, idx) => {
       this._sfxTone(n, n * 1.005, 0.30, 'sine', 0.14, idx * 0.075);
     });
+  }
+
+  playShowcaseBounce() {
+    this._sfxTone(380, 620, 0.08, 'triangle', 0.13);
+    this.triggerHaptic('tap');
   }
 
   playCatch() {
@@ -606,59 +581,19 @@ class SoundEngine {
     this.triggerHaptic('joker');
   }
 
-  /** Chef Shop purchase / upgrade sparkle register chime */
-  playShopBuy() {
-    [587.33, 739.99, 880.00, 1174.66].forEach((n, idx) => {
-      this._sfxTone(n, n * 1.01, 0.18, 'triangle', 0.19, idx * 0.055);
-    });
-    this._sfxTone(1760, 1750, 0.28, 'sine', 0.15, 0.22);
-    this.triggerHaptic('shop');
-  }
-
-  /** Chef Shop plate equip ceramic/metallic snap */
-  playShopEquip() {
-    this._sfxTone(640, 960, 0.09, 'triangle', 0.18, 0);
-    this._sfxTone(1280, 1260, 0.12, 'sine', 0.12, 0.05);
-    this.triggerHaptic('tap');
-  }
-
-  /** Soft denied double-thud when balance is too low */
-  playShopDenied() {
-    this._sfxTone(210, 160, 0.10, 'triangle', 0.16, 0);
-    this._sfxTone(175, 130, 0.12, 'triangle', 0.16, 0.09);
-    this.triggerHaptic('tap');
-  }
-
-  /** VIP Boss Burger #1 cleared -> transitions into Burger #2 */
-  playBossStageClear() {
-    this._sfxTone(1396.91, 1390, 0.35, 'sine', 0.22, 0);
-    [523.25, 659.25, 783.99].forEach((n, i) => {
-      this._sfxTone(n, n * 1.01, 0.18, 'triangle', 0.18, 0.06 + i * 0.06);
-    });
-    this.triggerHaptic('boss');
-  }
-
-  /** Endless Rush wave cleared -> +12s clock boost chime */
   playEndlessWaveUp() {
     this._sfxTone(1396.91, 1390, 0.32, 'sine', 0.21, 0);
     this._sfxTone(659.25, 987.77, 0.14, 'triangle', 0.18, 0.05);
     this._sfxTone(987.77, 1318.51, 0.22, 'sine', 0.18, 0.12);
-    this.triggerHaptic('boss');
+    this.triggerHaptic('wave');
   }
 
-  /** Escalating sparkle ping for 1★, 2★, 3★ result animations */
   playStarReveal(starIndex = 1) {
     const freqs = [659.25, 880.00, 1174.66];
     const f = freqs[Math.max(0, Math.min(2, starIndex - 1))];
     this._sfxTone(f, f * 1.01, 0.18, 'triangle', 0.18, 0);
     this._sfxTone(f * 2, f * 2, 0.16, 'sine', 0.10, 0.03);
     this.triggerHaptic('tap');
-  }
-
-  playBurgerComplete() {
-    this._sfxTone(1396.91, 1390, 0.50, 'sine', 0.24, 0);
-    this._sfxTone(2093.00, 2085, 0.40, 'sine', 0.13, 0.02);
-    this.triggerHaptic('boss');
   }
 
   playLevelWin() {
@@ -688,11 +623,6 @@ class SoundEngine {
     this._sfxTone(261.63, 196, 0.45, 'sawtooth', 0.17, 0.42);
     this.triggerHaptic('fail');
   }
-
-  playGenerous() { this.playRequirementHit(2); }
-  playDing() { this.playBurgerComplete(); }
-  playTrash() { this.playTrashFail(); }
-  playError() { this._sfxTone(200, 115, 0.22, 'sawtooth', 0.16); }
 }
 
 export const soundEngine = new SoundEngine();
