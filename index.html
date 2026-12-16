@@ -65,8 +65,11 @@
   <div id="home-screen" class="hidden">
     <div class="home-top-bar">
       <div class="home-pills-col">
-        <div id="home-progress-pill" class="home-pill">🏆 SVY 1 / 100</div>
-        <div id="home-score-pill" class="home-pill score-pill">⭐ 0 PUAN</div>
+        <div class="home-pills-row">
+          <div id="home-progress-pill" class="home-pill">🏆 SVY 1 / 100</div>
+          <div id="home-stars-pill" class="home-pill star-pill">⭐ 0 / 300</div>
+        </div>
+        <div id="home-wallet-pill" class="home-pill wallet-pill">🪙 0</div>
       </div>
       <button id="btn-home-settings" class="corner-btn" aria-label="Settings">⚙️</button>
     </div>
@@ -78,7 +81,13 @@
 
     <div class="home-bottom-actions">
       <button id="btn-home-play" class="hero-play-btn">▶ SEVİYE 1 OYNA</button>
-      <button id="btn-home-levels" class="home-levels-btn">☰ SEVİYELER (1 – 100)</button>
+
+      <div class="home-secondary-grid">
+        <button id="btn-home-levels" class="home-sub-btn">☰ SEVİYELER</button>
+        <button id="btn-home-endless" class="home-sub-btn endless-btn">♾️ SONSUZ MOD</button>
+      </div>
+
+      <button id="btn-home-shop" class="home-shop-btn">🛒 MAĞAZA</button>
     </div>
   </div>
 
@@ -104,7 +113,7 @@
         </div>
       </div>
 
-      <!-- Top-Screen Compact ORDER Card (Live Check-Off) -->
+      <!-- Top-Screen Compact ORDER Card (Live Check-Off + Boss/Endless Badge) -->
       <div id="order-card">
         <div class="order-row-top">
           <span id="order-badge" class="order-word-badge">SİPARİŞ</span>
@@ -138,21 +147,21 @@
       <div id="customer-bubble" class="hidden"></div>
     </div>
 
-    <!-- Subtle Bottom Control Hint (Leaves Burger Area Completely Clear) -->
+    <!-- Subtle Bottom Control Hint -->
     <div id="control-hint" class="control-hint">BİR MALZEMEYE DOKUNARAK BURGERİNE EKLE</div>
   </div>
 
   <!-- Floating Ingredient, Score & Joker Feedback -->
   <div id="floating-layer"></div>
 
-  <!-- 5. Separate 1–100 Level Select Modal (10 Themed Chapters × 10 Levels) -->
+  <!-- 5. 1–100 Level Select Modal (10 Themed Chapters × 10 Levels + Stars + VIP Boss) -->
   <div id="modal-levels" class="modal-overlay hidden">
     <div class="modal-card levels-card">
       <div class="modal-header-row">
         <div>
           <div id="levels-badge" class="modal-badge">100 SEVİYE • 10 MUTFAK TEMASI</div>
           <h2 id="levels-title">Seviye Seç</h2>
-          <p id="levels-summary" class="menu-subtitle">Açık: 100 / 100 • Geçilen: 0</p>
+          <p id="levels-summary" class="menu-subtitle">Açık: 100/100 • ⭐ 0/300</p>
         </div>
         <button id="btn-close-levels" class="icon-btn" aria-label="Close">✕</button>
       </div>
@@ -163,7 +172,28 @@
     </div>
   </div>
 
-  <!-- 6. Pause Modal -->
+  <!-- 6. Chef Shop Modal (Cosmetic Serving Plates + Multi-Tier Joker Upgrades) -->
+  <div id="modal-shop" class="modal-overlay hidden">
+    <div class="modal-card shop-card">
+      <div class="modal-header-row">
+        <div>
+          <div id="shop-badge" class="modal-badge">MUTFAK MAĞAZASI</div>
+          <h2 id="shop-title">Ekipman & Yükseltmeler</h2>
+          <p id="shop-wallet-label" class="shop-wallet-line">Bakiye: 🪙 0 Puan</p>
+        </div>
+        <button id="btn-close-shop" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div class="shop-tabs">
+        <button id="btn-shop-tab-plates" class="shop-tab-btn active">🍽️ Tabaklar</button>
+        <button id="btn-shop-tab-jokers" class="shop-tab-btn">⚡ Jokerler</button>
+      </div>
+
+      <div id="shop-items-list" class="shop-items-list"></div>
+    </div>
+  </div>
+
+  <!-- 7. Pause Modal -->
   <div id="modal-pause" class="modal-overlay hidden">
     <div class="modal-card">
       <div id="pause-level-badge" class="modal-badge">SEVİYE 1 • MAHALLE BÜFESİ</div>
@@ -171,14 +201,14 @@
 
       <div class="btn-stack">
         <button id="btn-resume" class="primary-btn">▶ DEVAM ET</button>
-        <button id="btn-pause-restart" class="secondary-btn">↻ SEVİYEYİ TEKRARLA</button>
+        <button id="btn-pause-restart" class="secondary-btn">↻ TEKRARLA</button>
         <button id="btn-pause-settings" class="secondary-btn">⚙️ AYARLAR</button>
         <button id="btn-pause-home" class="secondary-btn">🏠 ANA MENÜ</button>
       </div>
     </div>
   </div>
 
-  <!-- 7. Settings Modal (Language TR/EN, Music, SFX, Control Mode, Remove Ads) -->
+  <!-- 8. Settings Modal (TR/EN, Music, SFX, Controls, Haptics, Belt Labels, Remove Ads) -->
   <div id="modal-settings" class="modal-overlay hidden">
     <div class="modal-card">
       <div class="modal-header-row">
@@ -227,6 +257,18 @@
         </p>
       </div>
 
+      <!-- Haptics & Belt Item Callouts Switches -->
+      <div class="setting-group toggle-list-group">
+        <div class="switch-row">
+          <span id="lbl-setting-haptics">📳 Titreşim</span>
+          <button id="btn-toggle-haptics" class="pill-toggle-btn on">AÇIK</button>
+        </div>
+        <div class="switch-row">
+          <span id="lbl-setting-callouts">🏷️ Bant Malzeme İsimleri</span>
+          <button id="btn-toggle-callouts" class="pill-toggle-btn on">AÇIK</button>
+        </div>
+      </div>
+
       <div class="ads-box">
         <button id="btn-remove-ads" class="gold-btn">⭐ REKLAMLARI KALDIR</button>
         <p id="ads-status-note" class="ads-note">
@@ -235,17 +277,25 @@
       </div>
 
       <button id="btn-close-settings" class="primary-btn">TAMAM</button>
-      <button id="btn-reset-progress" class="danger-link-btn">İlerlemeyi ve Skorları Sıfırla</button>
+      <button id="btn-reset-progress" class="danger-link-btn">İlerlemeyi, Mağazayı ve Skorları Sıfırla</button>
     </div>
   </div>
 
-  <!-- 8. Level Cleared / Failed Result Modal -->
+  <!-- 9. Level Cleared / Failed / Endless Result Modal (with 3-Star Reveal) -->
   <div id="modal-result" class="modal-overlay hidden">
     <div class="modal-card result-card">
       <div id="result-badge" class="modal-badge">SEVİYE 1</div>
       <div id="result-icon" class="result-icon">🎉</div>
+
+      <div id="result-stars-row" class="result-stars-row hidden">
+        <span id="res-star-1" class="res-star">★</span>
+        <span id="res-star-2" class="res-star">★</span>
+        <span id="res-star-3" class="res-star">★</span>
+      </div>
+
       <h2 id="result-title">Sipariş Hazır!</h2>
       <p id="result-reason" class="result-reason"></p>
+      <div id="result-extra-note" class="result-extra-note hidden"></div>
 
       <div class="result-stats">
         <div><span id="lbl-stat-score">Puan</span><strong id="res-score" class="stat-gold">0</strong></div>
@@ -255,6 +305,7 @@
       </div>
 
       <div class="btn-stack">
+        <button id="btn-result-revive" class="revive-btn hidden">📺 +15sn DEVAM ET (REKLAM)</button>
         <button id="btn-result-primary" class="primary-btn">SONRAKİ SEVİYE ▶</button>
         <button id="btn-result-secondary" class="secondary-btn">🏠 ANA MENÜ</button>
       </div>
