@@ -1,7 +1,9 @@
 /**
  * Central localization engine for Burger Kitchen 3D.
- * - Default language: Turkish ('tr'), live-switchable to English ('en') in Settings or Onboarding.
- * - Covers all UI labels, 44 ingredients, 14 burger titles, 10 chapter themes, jokers, and feedback.
+ * - Default language: Turkish ('tr'), live-switchable to English ('en').
+ * - Uses WebView-safe split().join() interpolation (no replaceAll dependency).
+ * - Covers all UI labels, 45 ingredients, 14 burger titles, 10 chapters,
+ *   3-Star ratings, Boss levels, Endless Mode, and Chef Shop items.
  */
 
 let currentLang = 'tr';
@@ -82,14 +84,14 @@ export const INGREDIENT_NAMES = {
     bottomBun:        { name: 'Alt Ekmek',         short: 'Alt Ekmek' },
     topBun:           { name: 'Üst Ekmek',         short: 'Üst Ekmek' },
 
-    // Proteins
+    // Proteins (5)
     patty:            { name: 'Dana Köfte',        short: 'Köfte' },
     chicken:          { name: 'Çıtır Tavuk',       short: 'Tavuk' },
     sausage:          { name: 'Izgara Sucuk',      short: 'Sucuk' },
     fish:             { name: 'Çıtır Balık',       short: 'Balık' },
     salmon:           { name: 'Izgara Somon',      short: 'Somon' },
 
-    // Cheeses & Rich Extras
+    // Cheeses & Rich Extras (10)
     cheese:           { name: 'Cheddar Peyniri',   short: 'Cheddar' },
     swissCheese:      { name: 'İsviçre Peyniri',   short: 'İsviçre' },
     halloumi:         { name: 'Izgara Hellim',     short: 'Hellim' },
@@ -101,7 +103,7 @@ export const INGREDIENT_NAMES = {
     avocado:          { name: 'Avokado',           short: 'Avokado' },
     caramelizedOnion: { name: 'Karamelize Soğan',  short: 'Karamelize Soğan' },
 
-    // Greens & Fresh Veggies
+    // Greens & Fresh Veggies (9)
     lettuce:          { name: 'Marul',             short: 'Marul' },
     arugula:          { name: 'Roka',              short: 'Roka' },
     spinach:          { name: 'Taze Ispanak',      short: 'Ispanak' },
@@ -112,7 +114,7 @@ export const INGREDIENT_NAMES = {
     roastedPepper:    { name: 'Köz Kırmızı Biber', short: 'Köz Biber' },
     lemon:            { name: 'Limon Dilimi',      short: 'Limon' },
 
-    // 10 Sauces
+    // Sauces (10)
     mayo:             { name: 'Mayonez',           short: 'Mayonez' },
     ketchup:          { name: 'Ketçap',            short: 'Ketçap' },
     mustard:          { name: 'Hardal',            short: 'Hardal' },
@@ -124,7 +126,7 @@ export const INGREDIENT_NAMES = {
     tartar:           { name: 'Tartar Sos',        short: 'Tartar' },
     truffleMayo:      { name: 'Trüflü Mayo',       short: 'Trüf Mayo' },
 
-    // 9 Spoiled / Burnt Hazards
+    // Spoiled / Burnt Hazards (9)
     burntPatty:       { name: 'Yanık Köfte',       short: 'Yanık Köfte' },
     burntBread:       { name: 'Yanık Ekmek',       short: 'Yanık Ekmek' },
     burntSausage:     { name: 'Yanık Sucuk',       short: 'Yanık Sucuk' },
@@ -139,14 +141,14 @@ export const INGREDIENT_NAMES = {
     bottomBun:        { name: 'Bottom Bun',        short: 'Bottom Bun' },
     topBun:           { name: 'Top Bun',           short: 'Top Bun' },
 
-    // Proteins
+    // Proteins (5)
     patty:            { name: 'Beef Patty',        short: 'Beef' },
     chicken:          { name: 'Crispy Chicken',    short: 'Chicken' },
     sausage:          { name: 'Grilled Sausage',   short: 'Sausage' },
     fish:             { name: 'Crispy Fish',       short: 'Fish' },
     salmon:           { name: 'Grilled Salmon',    short: 'Salmon' },
 
-    // Cheeses & Rich Extras
+    // Cheeses & Rich Extras (10)
     cheese:           { name: 'Cheddar',           short: 'Cheddar' },
     swissCheese:      { name: 'Swiss Cheese',      short: 'Swiss' },
     halloumi:         { name: 'Grilled Halloumi',  short: 'Halloumi' },
@@ -158,7 +160,7 @@ export const INGREDIENT_NAMES = {
     avocado:          { name: 'Avocado',           short: 'Avocado' },
     caramelizedOnion: { name: 'Caramelized Onion', short: 'Caramel Onion' },
 
-    // Greens & Fresh Veggies
+    // Greens & Fresh Veggies (9)
     lettuce:          { name: 'Lettuce',           short: 'Lettuce' },
     arugula:          { name: 'Arugula',           short: 'Arugula' },
     spinach:          { name: 'Fresh Spinach',     short: 'Spinach' },
@@ -169,7 +171,7 @@ export const INGREDIENT_NAMES = {
     roastedPepper:    { name: 'Roasted Pepper',    short: 'Red Pepper' },
     lemon:            { name: 'Fresh Lemon',       short: 'Lemon' },
 
-    // 10 Sauces
+    // Sauces (10)
     mayo:             { name: 'Mayonnaise',        short: 'Mayo' },
     ketchup:          { name: 'Ketchup',           short: 'Ketchup' },
     mustard:          { name: 'Mustard',           short: 'Mustard' },
@@ -181,7 +183,7 @@ export const INGREDIENT_NAMES = {
     tartar:           { name: 'Tartar Sauce',      short: 'Tartar' },
     truffleMayo:      { name: 'Truffle Mayo',      short: 'Truffle Mayo' },
 
-    // 9 Spoiled / Burnt Hazards
+    // Spoiled / Burnt Hazards (9)
     burntPatty:       { name: 'Burnt Meat',        short: 'Burnt Meat' },
     burntBread:       { name: 'Burnt Bread',       short: 'Burnt Bread' },
     burntSausage:     { name: 'Burnt Sausage',     short: 'Burnt Sausage' },
@@ -215,15 +217,21 @@ const UI_STRINGS = {
 
     // Home Screen
     homeProgress: '🏆 SVY {level} / {total}',
-    homeScore: '⭐ {score} PUAN',
+    homeStars: '⭐ {earned} / {max}',
+    homeWallet: '🪙 {coins}',
     homeChapterTag: 'BÖLÜM {id} • {name}',
     homePlayBtn: '▶ SEVİYE {level} OYNA',
-    homeLevelsBtn: '☰ SEVİYELER (1 – 100)',
+    homeLevelsBtn: '☰ SEVİYELER',
+    homeEndlessBtn: '♾️ SONSUZ MOD',
+    homeShopBtn: '🛒 MAĞAZA',
 
     // HUD & Top ORDER Bar
     hudLevel: 'SVY {level}',
+    hudEndless: '♾️ #{count}',
     hudScore: '{score}',
     orderBadge: 'SİPARİŞ',
+    orderBossBadge: '👑 VIP {cur}/{total}',
+    orderEndlessBadge: '♾️ #{count}',
     toppingsTag: 'Malzeme {cur}/{min}',
     toppingsDoneTag: '✓ Malzeme {min}/{min}',
     noForbidden: '✕ {label} Yok',
@@ -232,12 +240,12 @@ const UI_STRINGS = {
     hintSlide: 'PARMAĞINI KAYDIRARAK 4 ŞERİTTEN MALZEME YAKALA',
 
     // 3 Jokers
-    jokerTime: '+10sn',
+    jokerTime: '+{sec}sn',
     jokerTurbo: 'x2 Hız',
     jokerClean: 'Temizle',
-    jokerTimeFloat: '+10 SN!',
+    jokerTimeFloat: '+{sec} SN!',
     jokerTurboFloat: 'x2 TURBO & PUAN!',
-    jokerCleanFloat: 'TEMİZLENDİ! (15sn)',
+    jokerCleanFloat: 'TEMİZLENDİ! ({sec}sn)',
 
     // Floating Feedback & Scoring
     repeatLabel: 'Tekrar',
@@ -246,6 +254,9 @@ const UI_STRINGS = {
     timeUp: 'SÜRE BİTTİ!',
     trashed: 'ÇÖPE GİTTİ!',
     orderUp: 'SİPARİŞ HAZIR! 🎉',
+    bossNextBurger: '👑 2. VIP BURGER GELİYOR!',
+    endlessBonusFloat: 'BURGER #{count}! +{sec} SN!',
+    newRecord: '🏆 YENİ REKOR!',
 
     // Evaluation Reasons & Quotes
     failSpoiled: 'Eyvah! {item} burgeri mahvetti!',
@@ -256,19 +267,61 @@ const UI_STRINGS = {
     failTimeout: 'Sipariş bitmeden süre doldu!',
     winQuote: 'Harika! Nefis bir {title}!',
     winReason: '{title} {time} kala servis edildi!',
+    bossWinReason: 'VIP 2 Burger siparişi {time} kala tamamlandı!',
+    endlessReason: 'Arka arkaya {count} burger servis ettin!',
 
     // Levels Modal
     levelsBadge: '100 SEVİYE • 10 MUTFAK TEMASI',
     levelsTitle: 'Seviye Seç',
-    levelsSummary: 'Açık: {unlocked} / {total} • Geçilen: {cleared}',
-    levelsSummaryDev: 'TEST MODU: Tüm 100 Seviye & 10 Mutfak Açık! • Geçilen: {cleared}',
+    levelsSummary: 'Açık: {unlocked}/{total} • ⭐ {stars}/{maxStars}',
+    levelsSummaryDev: 'TEST MODU (100 Seviye Açık) • ⭐ {stars}/{maxStars}',
     chapterLabel: 'Bölüm {id}: {name}',
+    bossTagShort: '👑 VIP',
+
+    // Chef Shop Modal
+    shopBadge: 'MUTFAK MAĞAZASI',
+    shopTitle: 'Ekipman & Yükseltmeler',
+    shopWalletLabel: 'Bakiye: 🪙 {coins} Puan',
+    shopTabPlates: '🍽️ Tabaklar',
+    shopTabJokers: '⚡ Jokerler',
+    shopEquipped: '✓ SEÇİLİ',
+    shopEquip: 'SEÇ',
+    shopMaxed: '✓ MAKS',
+    shopBuyCost: '🪙 {cost}',
+    shopNotEnough: 'Yeterli puan yok! Daha fazla burger servis et.',
+    shopUnlockedToast: 'Açıldı: {item}!',
+    shopEquippedToast: 'Seçildi: {item}',
+    shopUpgradedToast: 'Yükseltildi: {item}!',
+
+    // Plates
+    plate_classic_name: 'Klasik Porselen',
+    plate_classic_desc: 'Sade, temiz bistro servis tabağı.',
+    plate_skillet_name: 'Döküm Demir Tava',
+    plate_skillet_desc: 'Sıcak ızgara ruhu veren mat siyah döküm tava.',
+    plate_marble_name: 'Carrara Mermer',
+    plate_marble_desc: 'Altın damarlı lüks beyaz mermer sunum taşı.',
+    plate_neon_name: 'Neon Siber Tepsi',
+    plate_neon_desc: 'Parlayan camgöbeği kenarlı Tokyo gece tepsisi.',
+    plate_michelin_name: 'Altın Michelin Tabağı',
+    plate_michelin_desc: 'Usta şefler için parlak altın sunum plakası.',
+
+    // Joker Upgrades
+    upg_time_name: '⏱️ Ek Süre Jokeri',
+    upg_time_desc: 'Bonus süreyi +{cur}sn → +{next}sn yap',
+    upg_time_max: 'Maksimum seviye: +{cur}sn',
+    upg_turbo_name: '⚡ x2 Turbo Jokeri',
+    upg_turbo_desc: 'Turbo süresini {cur}sn → {next}sn yap',
+    upg_turbo_max: 'Maksimum seviye: {cur}sn Turbo',
+    upg_clean_name: '🧹 Temizle Jokeri',
+    upg_clean_desc: 'Temizlik süresini {cur}sn → {next}sn yap',
+    upg_clean_max: 'Maksimum seviye: {cur}sn Koruma',
 
     // Pause Modal
     pauseBadge: 'SEVİYE {level} • {chapter}',
+    pauseEndlessBadge: '♾️ SONSUZ MOD • BURGER #{count}',
     pauseTitle: 'Oyun Duraklatıldı',
     btnResume: '▶ DEVAM ET',
-    btnRestart: '↻ SEVİYEYİ TEKRARLA',
+    btnRestart: '↻ TEKRARLA',
     btnSettings: '⚙️ AYARLAR',
     btnMainMenu: '🏠 ANA MENÜ',
 
@@ -279,6 +332,10 @@ const UI_STRINGS = {
     settingMusic: '🎵 Müzik Sesi',
     settingSfx: '🔊 Efekt Sesi (SFX)',
     settingControls: '🎮 Kontrol Tipi',
+    settingHaptics: '📳 Titreşim',
+    settingCallouts: '🏷️ Bant Malzeme İsimleri',
+    toggleOn: 'AÇIK',
+    toggleOff: 'KAPALI',
     ctrlSelectBtn: '👆 Dokunarak Seç',
     ctrlSlideBtn: '↔️ Kaydırarak Yakala',
     btnRemoveAds: '⭐ REKLAMLARI KALDIR',
@@ -288,23 +345,31 @@ const UI_STRINGS = {
     adsToastPending: 'Reklamları Kaldır özelliği Play Store yayınında aktif olacak!',
     adsToastActive: 'Reklamsız mod zaten aktif.',
     btnDone: 'TAMAM',
-    btnResetProgress: 'İlerlemeyi ve Skorları Sıfırla',
-    confirmReset: 'Tüm skorlar ve seviye ilerlemesi sıfırlansın mı?',
+    btnResetProgress: 'İlerlemeyi, Mağazayı ve Skorları Sıfırla',
+    confirmReset: 'Tüm yıldızlar, skorlar ve mağaza öğeleri sıfırlansın mı?',
     toastReset: 'İlerleme sıfırlandı.',
 
     // Result Modal
     resClearedBadge: 'SEVİYE {level} GEÇİLDİ',
     resFailedBadge: 'SEVİYE {level} BAŞARISIZ',
+    resEndlessBadge: '♾️ SONSUZ MOD SONUCU',
     resMasterTitle: 'Usta Şef!',
     resWinTitle: 'Sipariş Hazır!',
     resFailTitle: 'Burger Çöpe Gitti!',
+    resEndlessTitle: 'Vardiya Tamamlandı!',
+    resStarHint: '3★ hedefi: {target} puan',
+    resEarnedCoins: '+🪙 {coins} Mağaza Puanı!',
     statScore: 'Puan',
     statBestScore: 'En İyi',
     statTimeLeft: 'Kalan Süre',
+    statBurgers: 'Burger',
     statSpeed: 'Bant Hızı',
     btnNextLevel: 'SONRAKİ: SEVİYE {level} ▶',
     btnReplayFinal: 'SEVİYE 100 TEKRAR OYNA',
     btnRetryLevel: '↻ SEVİYE {level} TEKRARLA',
+    btnRetryEndless: '↻ SONSUZ MOD TEKRAR',
+    btnReviveAd: '📺 +15sn DEVAM ET (REKLAM)',
+    reviveToastPending: 'Ödüllü reklam devam etme Play Store yayınında aktif olacak!',
     btnHome: '🏠 ANA MENÜ'
   },
   en: {
@@ -327,15 +392,21 @@ const UI_STRINGS = {
 
     // Home Screen
     homeProgress: '🏆 LVL {level} / {total}',
-    homeScore: '⭐ {score} PTS',
+    homeStars: '⭐ {earned} / {max}',
+    homeWallet: '🪙 {coins}',
     homeChapterTag: 'CHAPTER {id} • {name}',
     homePlayBtn: '▶ PLAY LEVEL {level}',
-    homeLevelsBtn: '☰ LEVELS (1 – 100)',
+    homeLevelsBtn: '☰ LEVELS',
+    homeEndlessBtn: '♾️ ENDLESS RUSH',
+    homeShopBtn: '🛒 CHEF SHOP',
 
     // HUD & Top ORDER Bar
     hudLevel: 'LVL {level}',
+    hudEndless: '♾️ #{count}',
     hudScore: '{score}',
     orderBadge: 'ORDER',
+    orderBossBadge: '👑 VIP {cur}/{total}',
+    orderEndlessBadge: '♾️ #{count}',
     toppingsTag: 'Toppings {cur}/{min}',
     toppingsDoneTag: '✓ Toppings {min}/{min}',
     noForbidden: '✕ No {label}',
@@ -344,12 +415,12 @@ const UI_STRINGS = {
     hintSlide: 'SLIDE FINGER ACROSS SCREEN TO CATCH FROM 4 LANES',
 
     // 3 Jokers
-    jokerTime: '+10s',
+    jokerTime: '+{sec}s',
     jokerTurbo: 'x2 Turbo',
     jokerClean: 'Clean',
-    jokerTimeFloat: '+10 SEC!',
+    jokerTimeFloat: '+{sec} SEC!',
     jokerTurboFloat: 'x2 SPEED & PTS!',
-    jokerCleanFloat: 'BELT CLEANSED! (15s)',
+    jokerCleanFloat: 'BELT CLEANSED! ({sec}s)',
 
     // Floating Feedback & Scoring
     repeatLabel: 'Repeat',
@@ -358,6 +429,9 @@ const UI_STRINGS = {
     timeUp: 'TIME UP!',
     trashed: 'TRASHED!',
     orderUp: 'ORDER UP! 🎉',
+    bossNextBurger: '👑 2ND VIP BURGER INCOMING!',
+    endlessBonusFloat: 'BURGER #{count}! +{sec} SEC!',
+    newRecord: '🏆 NEW RECORD!',
 
     // Evaluation Reasons & Quotes
     failSpoiled: 'Yuck! {item} ruined the burger!',
@@ -368,19 +442,61 @@ const UI_STRINGS = {
     failTimeout: 'Time ran out before the order was ready!',
     winQuote: 'Awesome! Delicious {title}!',
     winReason: 'Served {title} with {time} remaining!',
+    bossWinReason: 'VIP 2-Burger Order cleared with {time} left!',
+    endlessReason: 'Served {count} burgers back-to-back!',
 
     // Levels Modal
     levelsBadge: '100 LEVELS • 10 KITCHEN THEMES',
     levelsTitle: 'Select Level',
-    levelsSummary: 'Unlocked: {unlocked} / {total} • Cleared: {cleared}',
-    levelsSummaryDev: 'TEST MODE: All 100 Levels & 10 Kitchens Unlocked! • Cleared: {cleared}',
+    levelsSummary: 'Unlocked: {unlocked}/{total} • ⭐ {stars}/{maxStars}',
+    levelsSummaryDev: 'TEST MODE (All 100 Open) • ⭐ {stars}/{maxStars}',
     chapterLabel: 'Chapter {id}: {name}',
+    bossTagShort: '👑 VIP',
+
+    // Chef Shop Modal
+    shopBadge: 'CHEF SHOP',
+    shopTitle: 'Gear & Upgrades',
+    shopWalletLabel: 'Balance: 🪙 {coins} Pts',
+    shopTabPlates: '🍽️ Plates',
+    shopTabJokers: '⚡ Jokers',
+    shopEquipped: '✓ EQUIPPED',
+    shopEquip: 'EQUIP',
+    shopMaxed: '✓ MAXED',
+    shopBuyCost: '🪙 {cost}',
+    shopNotEnough: 'Not enough points! Serve more burgers to earn.',
+    shopUnlockedToast: 'Unlocked: {item}!',
+    shopEquippedToast: 'Equipped: {item}',
+    shopUpgradedToast: 'Upgraded: {item}!',
+
+    // Plates
+    plate_classic_name: 'Classic Porcelain',
+    plate_classic_desc: 'Clean glossy white bistro serving plate.',
+    plate_skillet_name: 'Cast-Iron Skillet',
+    plate_skillet_desc: 'Matte black seasoned grill skillet for smokehouse vibes.',
+    plate_marble_name: 'Carrara Marble Slab',
+    plate_marble_desc: 'Polished white marble platter with subtle gold veins.',
+    plate_neon_name: 'Neon Cyber Tray',
+    plate_neon_desc: 'Dark carbon tray lined with glowing cyan neon trim.',
+    plate_michelin_name: 'Golden Michelin Platter',
+    plate_michelin_desc: 'Mirror-brushed solid gold platter for master chefs.',
+
+    // Joker Upgrades
+    upg_time_name: '⏱️ Time Boost Joker',
+    upg_time_desc: 'Increase bonus from +{cur}s → +{next}s',
+    upg_time_max: 'Max level: +{cur}s',
+    upg_turbo_name: '⚡ x2 Turbo Joker',
+    upg_turbo_desc: 'Extend turbo from {cur}s → {next}s',
+    upg_turbo_max: 'Max level: {cur}s Turbo',
+    upg_clean_name: '🧹 Cleanse Joker',
+    upg_clean_desc: 'Extend cleanse from {cur}s → {next}s',
+    upg_clean_max: 'Max level: {cur}s Cleanse',
 
     // Pause Modal
     pauseBadge: 'LEVEL {level} • {chapter}',
+    pauseEndlessBadge: '♾️ ENDLESS RUSH • BURGER #{count}',
     pauseTitle: 'Kitchen Paused',
     btnResume: '▶ RESUME',
-    btnRestart: '↻ RESTART LEVEL',
+    btnRestart: '↻ RESTART',
     btnSettings: '⚙️ SETTINGS',
     btnMainMenu: '🏠 MAIN MENU',
 
@@ -391,6 +507,10 @@ const UI_STRINGS = {
     settingMusic: '🎵 Music Volume',
     settingSfx: '🔊 Sound Effects (SFX)',
     settingControls: '🎮 Control Mode',
+    settingHaptics: '📳 Haptic Feedback',
+    settingCallouts: '🏷️ Belt Item Labels',
+    toggleOn: 'ON',
+    toggleOff: 'OFF',
     ctrlSelectBtn: '👆 Tap to Select',
     ctrlSlideBtn: '↔️ Slide Burger',
     btnRemoveAds: '⭐ REMOVE ADS',
@@ -400,23 +520,31 @@ const UI_STRINGS = {
     adsToastPending: 'Play Store Billing will unlock Remove Ads on release!',
     adsToastActive: 'Ad-Free status is already active.',
     btnDone: 'DONE',
-    btnResetProgress: 'Reset Levels & High Scores',
-    confirmReset: 'Reset all scores and level progress back to Level 1?',
-    toastReset: 'Progress reset to Level 1.',
+    btnResetProgress: 'Reset Progress, Shop & High Scores',
+    confirmReset: 'Reset all stars, scores, and shop unlocks back to start?',
+    toastReset: 'Progress reset.',
 
     // Result Modal
     resClearedBadge: 'LEVEL {level} CLEARED',
     resFailedBadge: 'LEVEL {level} FAILED',
+    resEndlessBadge: '♾️ ENDLESS RUSH RESULT',
     resMasterTitle: 'Master Chef!',
     resWinTitle: 'Order Up!',
     resFailTitle: 'Burger Trashed!',
+    resEndlessTitle: 'Shift Complete!',
+    resStarHint: '3★ target: {target} pts',
+    resEarnedCoins: '+🪙 {coins} Shop Points!',
     statScore: 'Score',
     statBestScore: 'Best',
     statTimeLeft: 'Time Left',
+    statBurgers: 'Burgers',
     statSpeed: 'Belt Speed',
     btnNextLevel: 'NEXT: LEVEL {level} ▶',
     btnReplayFinal: 'REPLAY LEVEL 100',
     btnRetryLevel: '↻ RETRY LEVEL {level}',
+    btnRetryEndless: '↻ PLAY ENDLESS AGAIN',
+    btnReviveAd: '📺 +15s REVIVE (AD)',
+    reviveToastPending: 'Rewarded Ad revive unlocks on Play Store release!',
     btnHome: '🏠 MAIN MENU'
   }
 };
@@ -425,7 +553,7 @@ export function t(key, vars = {}) {
   const dict = UI_STRINGS[currentLang] || UI_STRINGS.tr;
   let str = dict[key] ?? UI_STRINGS.tr[key] ?? key;
   for (const [k, v] of Object.entries(vars)) {
-    str = str.replaceAll(`{${k}}`, String(v));
+    str = str.split(`{${k}}`).join(String(v));
   }
   return str;
 }
