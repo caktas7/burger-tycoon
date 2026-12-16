@@ -8,73 +8,73 @@ const loadedModels = new Map();
 const PER_FILE_TIMEOUT_MS = 1000;
 const GLOBAL_PRELOAD_TIMEOUT_MS = 1500;
 
-// Drop any real .glb files into public/models/<key>.glb to auto-replace procedural meshes.
-// Widths are tuned for the wider 4.44-unit 4-lane conveyor and chunky thumb tapping.
+/**
+ * Drop stylized CC0 .glb models (e.g. KayKit: Restaurant Bits, Kenney Food Kit, Quaternius)
+ * into public/models/<key>.glb to automatically replace the procedural PBR fallback meshes.
+ * Widths are scaled up for the wider full-screen 4-lane conveyor (5.20 units wide).
+ */
 const MODEL_SPECS = {
   // Buns (2)
-  bottomBun:        { targetWidth: 0.90, targetHeight: 0.16 },
-  topBun:           { targetWidth: 0.92, targetHeight: 0.24 },
+  bottomBun:        { targetWidth: 1.04, targetHeight: 0.18 },
+  topBun:           { targetWidth: 1.06, targetHeight: 0.27 },
 
   // Proteins (5)
-  patty:            { targetWidth: 0.94, targetHeight: 0.16 },
-  chicken:          { targetWidth: 0.92, targetHeight: 0.16 },
-  sausage:          { targetWidth: 0.90, targetHeight: 0.15 },
-  fish:             { targetWidth: 0.94, targetHeight: 0.15 },
-  salmon:           { targetWidth: 0.92, targetHeight: 0.16 },
+  patty:            { targetWidth: 1.08, targetHeight: 0.18 },
+  chicken:          { targetWidth: 1.06, targetHeight: 0.18 },
+  sausage:          { targetWidth: 1.04, targetHeight: 0.17 },
+  fish:             { targetWidth: 1.08, targetHeight: 0.17 },
+  salmon:           { targetWidth: 1.06, targetHeight: 0.18 },
 
   // Cheeses & Rich Extras (10)
-  cheese:           { targetWidth: 0.92, targetHeight: 0.052 },
-  swissCheese:      { targetWidth: 0.92, targetHeight: 0.052 },
-  halloumi:         { targetWidth: 0.88, targetHeight: 0.11 },
-  bacon:            { targetWidth: 0.90, targetHeight: 0.062 },
-  friedEgg:         { targetWidth: 0.90, targetHeight: 0.095 },
-  onionRings:       { targetWidth: 0.86, targetHeight: 0.09 },
-  hashBrown:        { targetWidth: 0.90, targetHeight: 0.12 },
-  mushroom:         { targetWidth: 0.84, targetHeight: 0.062 },
-  avocado:          { targetWidth: 0.86, targetHeight: 0.062 },
-  caramelizedOnion: { targetWidth: 0.84, targetHeight: 0.072 },
+  cheese:           { targetWidth: 1.06, targetHeight: 0.058 },
+  swissCheese:      { targetWidth: 1.06, targetHeight: 0.058 },
+  halloumi:         { targetWidth: 1.02, targetHeight: 0.125 },
+  bacon:            { targetWidth: 1.04, targetHeight: 0.070 },
+  friedEgg:         { targetWidth: 1.04, targetHeight: 0.105 },
+  onionRings:       { targetWidth: 1.00, targetHeight: 0.105 },
+  hashBrown:        { targetWidth: 1.04, targetHeight: 0.135 },
+  mushroom:         { targetWidth: 0.96, targetHeight: 0.070 },
+  avocado:          { targetWidth: 0.98, targetHeight: 0.070 },
+  caramelizedOnion: { targetWidth: 0.96, targetHeight: 0.082 },
 
   // Greens & Fresh Veggies (9)
-  lettuce:          { targetWidth: 0.96, targetHeight: 0.085 },
-  arugula:          { targetWidth: 0.92, targetHeight: 0.065 },
-  spinach:          { targetWidth: 0.92, targetHeight: 0.065 },
-  pickles:          { targetWidth: 0.84, targetHeight: 0.052 },
-  tomato:           { targetWidth: 0.82, targetHeight: 0.062 },
-  onion:            { targetWidth: 0.80, targetHeight: 0.062 },
-  jalapeno:         { targetWidth: 0.82, targetHeight: 0.054 },
-  roastedPepper:    { targetWidth: 0.84, targetHeight: 0.062 },
-  lemon:            { targetWidth: 0.78, targetHeight: 0.052 },
+  lettuce:          { targetWidth: 1.12, targetHeight: 0.095 },
+  arugula:          { targetWidth: 1.06, targetHeight: 0.072 },
+  spinach:          { targetWidth: 1.06, targetHeight: 0.072 },
+  pickles:          { targetWidth: 0.96, targetHeight: 0.058 },
+  tomato:           { targetWidth: 0.94, targetHeight: 0.070 },
+  onion:            { targetWidth: 0.92, targetHeight: 0.070 },
+  jalapeno:         { targetWidth: 0.94, targetHeight: 0.060 },
+  roastedPepper:    { targetWidth: 0.96, targetHeight: 0.070 },
+  lemon:            { targetWidth: 0.90, targetHeight: 0.058 },
 
   // Sauces (10)
-  mayo:             { targetWidth: 0.74, targetHeight: 0.048 },
-  ketchup:          { targetWidth: 0.74, targetHeight: 0.048 },
-  mustard:          { targetWidth: 0.74, targetHeight: 0.048 },
-  ranch:            { targetWidth: 0.74, targetHeight: 0.048 },
-  bbq:              { targetWidth: 0.74, targetHeight: 0.048 },
-  sriracha:         { targetWidth: 0.74, targetHeight: 0.048 },
-  garlicMayo:       { targetWidth: 0.74, targetHeight: 0.048 },
-  honeyMustard:     { targetWidth: 0.74, targetHeight: 0.048 },
-  tartar:           { targetWidth: 0.74, targetHeight: 0.048 },
-  truffleMayo:      { targetWidth: 0.74, targetHeight: 0.048 },
+  mayo:             { targetWidth: 0.86, targetHeight: 0.056 },
+  ketchup:          { targetWidth: 0.86, targetHeight: 0.056 },
+  mustard:          { targetWidth: 0.86, targetHeight: 0.056 },
+  ranch:            { targetWidth: 0.86, targetHeight: 0.056 },
+  bbq:              { targetWidth: 0.86, targetHeight: 0.056 },
+  sriracha:         { targetWidth: 0.86, targetHeight: 0.056 },
+  garlicMayo:       { targetWidth: 0.86, targetHeight: 0.056 },
+  honeyMustard:     { targetWidth: 0.86, targetHeight: 0.056 },
+  tartar:           { targetWidth: 0.86, targetHeight: 0.056 },
+  truffleMayo:      { targetWidth: 0.86, targetHeight: 0.056 },
 
   // Spoiled / Burnt Hazards (9)
-  burntPatty:       { targetWidth: 0.88, targetHeight: 0.14 },
-  burntBread:       { targetWidth: 0.90, targetHeight: 0.21 },
-  burntSausage:     { targetWidth: 0.86, targetHeight: 0.14 },
-  spoiledTomato:    { targetWidth: 0.80, targetHeight: 0.062 },
-  rottenLettuce:    { targetWidth: 0.88, targetHeight: 0.072 },
-  moldyCheese:      { targetWidth: 0.86, targetHeight: 0.052 },
-  rottenOnion:      { targetWidth: 0.78, targetHeight: 0.062 },
-  spoiledSauce:     { targetWidth: 0.74, targetHeight: 0.054 },
-  spoiledFish:      { targetWidth: 0.90, targetHeight: 0.14 },
+  burntPatty:       { targetWidth: 1.02, targetHeight: 0.16 },
+  burntBread:       { targetWidth: 1.04, targetHeight: 0.24 },
+  burntSausage:     { targetWidth: 1.00, targetHeight: 0.16 },
+  spoiledTomato:    { targetWidth: 0.92, targetHeight: 0.070 },
+  rottenLettuce:    { targetWidth: 1.02, targetHeight: 0.082 },
+  moldyCheese:      { targetWidth: 1.00, targetHeight: 0.058 },
+  rottenOnion:      { targetWidth: 0.90, targetHeight: 0.070 },
+  spoiledSauce:     { targetWidth: 0.86, targetHeight: 0.062 },
+  spoiledFish:      { targetWidth: 1.04, targetHeight: 0.16 },
 
-  // Kitchen Props & Optional Custom Shop Serving Plates
-  trashCan:         { targetWidth: 0.72, targetHeight: 0.86 },
-  plate_classic:    { targetWidth: 1.08, targetHeight: 0.10 },
-  plate_skillet:    { targetWidth: 1.18, targetHeight: 0.12 },
-  plate_marble:     { targetWidth: 1.12, targetHeight: 0.09 },
-  plate_neon:       { targetWidth: 1.12, targetHeight: 0.10 },
-  plate_michelin:   { targetWidth: 1.14, targetHeight: 0.10 }
+  // Platform 3D Joker Pickups (3)
+  jokerTime:        { targetWidth: 0.92, targetHeight: 0.65 },
+  jokerTurbo:       { targetWidth: 0.92, targetHeight: 0.65 },
+  jokerClean:       { targetWidth: 0.92, targetHeight: 0.65 }
 };
 
 function normalizeGltfScene(sceneRoot, spec) {
@@ -99,14 +99,14 @@ function normalizeGltfScene(sceneRoot, spec) {
       if (child.material) {
         const mats = Array.isArray(child.material) ? child.material : [child.material];
         mats.forEach((m) => {
-          if ('envMapIntensity' in m) m.envMapIntensity = 0.85;
+          if ('envMapIntensity' in m) m.envMapIntensity = 0.88;
         });
       }
     }
   });
 
   wrapper.add(sceneRoot);
-  wrapper.userData.layerHeight = Math.min(spec.targetHeight * 1.35, Math.max(0.042, size.y * scale));
+  wrapper.userData.layerHeight = Math.min(spec.targetHeight * 1.35, Math.max(0.048, size.y * scale));
   return wrapper;
 }
 
@@ -171,7 +171,6 @@ export async function preloadCustomModels(onProgress) {
   const hardTimeout = new Promise((resolve) => {
     globalTimer = setTimeout(() => {
       timedOut = true;
-      // Abort any straggling fetches so WebView doesn't keep them queued during gameplay
       activeControllers.forEach((ctrl) => {
         try { ctrl.abort(); } catch { /* ignore */ }
       });
