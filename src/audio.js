@@ -1,9 +1,10 @@
 /**
- * Dual-channel offline Web Audio engine (separate Music & SFX buses).
+ * Dual-channel offline Web Audio + Mobile Haptics engine.
  * - Music bus routes through a warm low-pass filter so Rhodes chords, plucked bass,
  *   brushed bossa percussion, and the 8-bar marimba melody stay warm and cozy.
  * - Supports live tempo boosts for Urgent (<10s) and x2 Turbo Joker states.
- * - Distinct SFX for all 3 jokers (+10sn, x2 Turbo, Temizle) and pairing/repeat scoring.
+ * - Includes Chef Shop, 3-Star reveal, VIP Boss, Endless Rush, and 3-Joker SFX.
+ * - Safe cross-platform Haptics helper (Capacitor Haptics plugin + navigator.vibrate fallback).
  * - Optional: drop public/audio/menu.mp3 and public/audio/game.mp3 to auto-override.
  */
 class SoundEngine {
@@ -15,6 +16,7 @@ class SoundEngine {
 
     this.musicVolume = 0.55;
     this.sfxVolume = 0.85;
+    this.hapticsEnabled = true;
     this.muted = false;
 
     this.currentMode = 'none'; // 'none' | 'menu' | 'game'
@@ -79,6 +81,9 @@ class SoundEngine {
     if (typeof settings.sfxVolume === 'number') {
       this.sfxVolume = Math.max(0, Math.min(1, settings.sfxVolume));
     }
+    if (typeof settings.hapticsEnabled === 'boolean') {
+      this.hapticsEnabled = settings.hapticsEnabled;
+    }
     this._syncGains();
   }
 
@@ -92,10 +97,58 @@ class SoundEngine {
     this._syncGains();
   }
 
+  setHapticsEnabled(enabled) {
+    this.hapticsEnabled = Boolean(enabled);
+  }
+
   toggleMute() {
     this.muted = !this.muted;
     this._syncGains();
     return this.muted;
+  }
+
+  /**
+   * Mobile haptic feedback helper.
+   * Prefers Capacitor Haptics plugin if installed, falls back cleanly to navigator.vibrate.
+   */
+  triggerHaptic(kind = 'tap') {
+    if (!this.hapticsEnabled) return;
+
+    try {
+      const capHaptics = window?.Capacitor?.Plugins?.Haptics;
+      if (capHaptics) {
+        if (kind === 'fail') {
+          capHaptics.notification({ type: 'ERROR' }).catch(() => {});
+          return;
+        }
+        if (kind === 'win' || kind === 'boss' || kind === 'shop') {
+          capHaptics.notification({ type: 'SUCCESS' }).catch(() => {});
+          return;
+        }
+        if (kind === 'joker' || kind === 'req') {
+          capHaptics.impact({ style: 'MEDIUM' }).catch(() => {});
+          return;
+        }
+        capHaptics.impact({ style: 'LIGHT' }).catch(() => {});
+        return;
+      }
+
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        const patterns = {
+          tap:   10,
+          catch: 12,
+          req:   [16, 24, 18],
+          joker: [20, 30, 28],
+          boss:  [22, 35, 32],
+          shop:  [14, 24, 22],
+          win:   [22, 35, 22, 35, 45],
+          fail:  [65, 40, 85]
+        };
+        navigator.vibrate(patterns[kind] ?? 12);
+      }
+    } catch {
+      // Ignore on browsers/WebViews that block vibration
+    }
   }
 
   _syncGains() {
@@ -107,7 +160,6 @@ class SoundEngine {
     this.musicGain.gain.setTargetAtTime(mVol, now, 0.04);
     this.sfxGain.gain.setTargetAtTime(sVol, now, 0.02);
 
-    // Open filter slightly during x2 Turbo for extra sparkle
     if (this.musicFilter) {
       const targetCutoff = this.isTurbo ? 3400 : 2400;
       this.musicFilter.frequency.setTargetAtTime(targetCutoff, now, 0.08);
@@ -212,7 +264,6 @@ class SoundEngine {
 
   _restartSequencerTimer() {
     if (this.seqTimer) clearInterval(this.seqTimer);
-    // 8th-note grid: Menu ~96 BPM (312ms), Game ~118 BPM (254ms), Urgent ~134 BPM (224ms), Turbo ~146 BPM (205ms)
     let intervalMs = 254;
     if (this.currentMode === 'menu') {
       intervalMs = 312;
@@ -328,7 +379,7 @@ class SoundEngine {
     }
   }
 
-  // --- Warm Instrument Synthesizers (Routed Through musicFilter) ---
+  // --- Warm Instrument Synthesizers ---
 
   _playRhodesChord(freqs, duration, volume) {
     const now = this.ctx.currentTime;
@@ -485,85 +536,131 @@ class SoundEngine {
     src.stop(start + duration + 0.02);
   }
 
-  // --- Context-Aware Kitchen, Scoring & Joker SFX ---
+  // --- Context-Aware Kitchen, Scoring, Shop, Boss & Joker SFX ---
 
-  /** Crisp warm click for UI buttons */
   playUiClick() {
     this._sfxTone(560, 390, 0.055, 'triangle', 0.16);
+    this.triggerHaptic('tap');
   }
 
-  /** Warm welcoming arpeggio when entering the kitchen */
   playSplashChime() {
     [349.23, 440.00, 523.25, 698.46].forEach((n, idx) => {
       this._sfxTone(n, n * 1.005, 0.30, 'sine', 0.14, idx * 0.075);
     });
   }
 
-  /** Neutral extra topping pop */
   playCatch() {
     this._sfxTone(300, 540, 0.085, 'triangle', 0.17);
+    this.triggerHaptic('catch');
   }
 
-  /** Brighter double-pop for culinary-paired (★) toppings */
   playRelatedCatch() {
     this._sfxTone(420, 640, 0.09, 'triangle', 0.18, 0);
     this._sfxTone(660, 880, 0.12, 'sine', 0.15, 0.045);
+    this.triggerHaptic('catch');
   }
 
-  /** Softer muted pop for repeated toppings (diminishing returns) */
   playRepeatCatch(isZero = false) {
     if (isZero) {
       this._sfxTone(220, 175, 0.08, 'triangle', 0.12);
     } else {
       this._sfxTone(270, 390, 0.08, 'triangle', 0.13);
     }
+    this.triggerHaptic('tap');
   }
 
-  /** Ascending chime when catching an active order requirement */
   playRequirementHit(comboStep = 0) {
     const semitones = Math.min(8, comboStep);
     const base = 523.25 * Math.pow(2, semitones / 12);
     this._sfxTone(base, base * 1.01, 0.13, 'triangle', 0.22, 0);
     this._sfxTone(base * 1.25, base * 1.26, 0.17, 'sine', 0.22, 0.06);
     this._sfxTone(base * 1.5, base * 1.51, 0.24, 'sine', 0.17, 0.12);
+    this.triggerHaptic('req');
   }
 
-  /** Sparkle cue once all order requirements are checked off -> ready for Top Bun */
   playTopBunReady() {
     this._sfxTone(880, 880, 0.12, 'sine', 0.15, 0);
     this._sfxTone(1174.66, 1174.66, 0.16, 'sine', 0.16, 0.065);
     this._sfxTone(1567.98, 1567.98, 0.26, 'sine', 0.18, 0.13);
   }
 
-  /** +10sn Time Joker: crisp upward clock-rewind sparkle */
   playJokerTime() {
     this._sfxTone(587.33, 880, 0.11, 'triangle', 0.20, 0);
     this._sfxTone(880, 1174.66, 0.14, 'sine', 0.21, 0.07);
     this._sfxTone(1318.51, 1760, 0.24, 'sine', 0.18, 0.14);
+    this.triggerHaptic('joker');
   }
 
-  /** x2 Turbo Joker: energetic rising power-up rev + bright chord */
   playJokerTurbo() {
     this._sfxTone(260, 920, 0.22, 'sawtooth', 0.14, 0);
     this._sfxTone(523.25, 1046.5, 0.20, 'triangle', 0.20, 0.08);
     this._sfxTone(783.99, 1567.98, 0.26, 'sine', 0.18, 0.15);
+    this.triggerHaptic('joker');
   }
 
-  /** Temizle (Cleanse) Joker: crisp magic zap + airy sweep */
   playJokerClean() {
     this._noiseBurst(0.22, 2600, 0.18, this.sfxGain, 0);
     [659.25, 783.99, 1046.50, 1318.51, 1567.98].forEach((n, i) => {
       this._sfxTone(n, n * 1.03, 0.18, 'sine', 0.15, i * 0.045);
     });
+    this.triggerHaptic('joker');
   }
 
-  /** Classic brass kitchen service bell */
+  /** Chef Shop purchase / upgrade sparkle register chime */
+  playShopBuy() {
+    [587.33, 739.99, 880.00, 1174.66].forEach((n, idx) => {
+      this._sfxTone(n, n * 1.01, 0.18, 'triangle', 0.19, idx * 0.055);
+    });
+    this._sfxTone(1760, 1750, 0.28, 'sine', 0.15, 0.22);
+    this.triggerHaptic('shop');
+  }
+
+  /** Chef Shop plate equip ceramic/metallic snap */
+  playShopEquip() {
+    this._sfxTone(640, 960, 0.09, 'triangle', 0.18, 0);
+    this._sfxTone(1280, 1260, 0.12, 'sine', 0.12, 0.05);
+    this.triggerHaptic('tap');
+  }
+
+  /** Soft denied double-thud when balance is too low */
+  playShopDenied() {
+    this._sfxTone(210, 160, 0.10, 'triangle', 0.16, 0);
+    this._sfxTone(175, 130, 0.12, 'triangle', 0.16, 0.09);
+    this.triggerHaptic('tap');
+  }
+
+  /** VIP Boss Burger #1 cleared -> transitions into Burger #2 */
+  playBossStageClear() {
+    this._sfxTone(1396.91, 1390, 0.35, 'sine', 0.22, 0);
+    [523.25, 659.25, 783.99].forEach((n, i) => {
+      this._sfxTone(n, n * 1.01, 0.18, 'triangle', 0.18, 0.06 + i * 0.06);
+    });
+    this.triggerHaptic('boss');
+  }
+
+  /** Endless Rush wave cleared -> +12s clock boost chime */
+  playEndlessWaveUp() {
+    this._sfxTone(1396.91, 1390, 0.32, 'sine', 0.21, 0);
+    this._sfxTone(659.25, 987.77, 0.14, 'triangle', 0.18, 0.05);
+    this._sfxTone(987.77, 1318.51, 0.22, 'sine', 0.18, 0.12);
+    this.triggerHaptic('boss');
+  }
+
+  /** Escalating sparkle ping for 1★, 2★, 3★ result animations */
+  playStarReveal(starIndex = 1) {
+    const freqs = [659.25, 880.00, 1174.66];
+    const f = freqs[Math.max(0, Math.min(2, starIndex - 1))];
+    this._sfxTone(f, f * 1.01, 0.18, 'triangle', 0.18, 0);
+    this._sfxTone(f * 2, f * 2, 0.16, 'sine', 0.10, 0.03);
+    this.triggerHaptic('tap');
+  }
+
   playBurgerComplete() {
     this._sfxTone(1396.91, 1390, 0.50, 'sine', 0.24, 0);
     this._sfxTone(2093.00, 2085, 0.40, 'sine', 0.13, 0.02);
+    this.triggerHaptic('boss');
   }
 
-  /** Celebratory victory fanfare + double service bell on level clear */
   playLevelWin() {
     const notes = [523.25, 659.25, 783.99, 1046.50];
     notes.forEach((n, idx) => {
@@ -572,9 +669,9 @@ class SoundEngine {
     });
     this._sfxTone(1567.98, 1560, 0.46, 'sine', 0.21, 0.34);
     this._sfxTone(2093.00, 2085, 0.58, 'sine', 0.23, 0.46);
+    this.triggerHaptic('win');
   }
 
-  /** Metallic trash lid clatter + fail descent */
   playTrashFail() {
     this._noiseBurst(0.16, 900, 0.28, this.sfxGain, 0);
     this._sfxTone(220, 72, 0.20, 'square', 0.17, 0);
@@ -582,13 +679,14 @@ class SoundEngine {
     this._sfxTone(311.13, 293.66, 0.22, 'sawtooth', 0.14, 0.18);
     this._sfxTone(277.18, 246.94, 0.24, 'sawtooth', 0.14, 0.36);
     this._sfxTone(220.00, 164.81, 0.42, 'sawtooth', 0.15, 0.54);
+    this.triggerHaptic('fail');
   }
 
-  /** Timeout fail cue */
   playTimeOutFail() {
     this._sfxTone(440, 420, 0.18, 'sawtooth', 0.15, 0);
     this._sfxTone(349.23, 330, 0.20, 'sawtooth', 0.15, 0.20);
     this._sfxTone(261.63, 196, 0.45, 'sawtooth', 0.17, 0.42);
+    this.triggerHaptic('fail');
   }
 
   playGenerous() { this.playRequirementHit(2); }
@@ -597,4 +695,4 @@ class SoundEngine {
   playError() { this._sfxTone(200, 115, 0.22, 'sawtooth', 0.16); }
 }
 
-export const soundEngine = new SoundEngine();S
+export const soundEngine = new SoundEngine();
