@@ -3,23 +3,21 @@ import {
   createKitchenTextures,
   createThemeTextures,
   createContactShadowTexture,
-  createMarblePlateTexture,
-  createBeltCalloutTexture,
   createFoodTextures,
   createBrandSignTexture,
-  createWindowTexture,
-  createOvenFrontTexture,
-  createClockTexture,
-  createTrashLabelTexture,
-  createPrepBoardTexture,
-  createFryerFrontTexture,
-  createDropGapTexture
+  createDropGapTexture,
+  createOceanHorizonTexture,
+  createSunsetSkylineTexture,
+  createTokyoAlleySignTexture,
+  createOvenFireTexture,
+  createDinerBoothTexture,
+  createMenuBoardTexture
 } from './textures.js';
 import { getCustomModelClone } from './modelLoader.js';
 
 let foodTexCache = null;
 
-// Template cache eliminates per-spawn BufferGeometry & Material GC stutters on Android!
+// Template cache eliminates per-spawn BufferGeometry & Material GC stutters on Android
 const foodTemplateCache = new Map();
 const contactShadowGeo = new THREE.PlaneGeometry(1, 1);
 let sharedShadowMatBelt = null;
@@ -35,13 +33,13 @@ function getContactShadowMat(stacked) {
     sharedShadowMatBelt = new THREE.MeshBasicMaterial({
       map: createContactShadowTexture(),
       transparent: true,
-      opacity: 0.62,
+      opacity: 0.66,
       depthWrite: false
     });
     sharedShadowMatStack = new THREE.MeshBasicMaterial({
       map: createContactShadowTexture(),
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.36,
       depthWrite: false
     });
   }
@@ -54,27 +52,27 @@ function createSauceSwirl(material, withBubbles = false) {
   for (let i = 0; i <= 36; i++) {
     const t = i / 36;
     const angle = t * Math.PI * 5.2;
-    const r = 0.048 + t * 0.30;
-    pts.push(new THREE.Vector3(Math.cos(angle) * r, 0.03 + Math.sin(t * Math.PI) * 0.018, Math.sin(angle) * r));
+    const r = 0.055 + t * 0.35;
+    pts.push(new THREE.Vector3(Math.cos(angle) * r, 0.034 + Math.sin(t * Math.PI) * 0.020, Math.sin(angle) * r));
   }
   const curve = new THREE.CatmullRomCurve3(pts);
-  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 44, 0.039, 10, false), material);
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 44, 0.044, 10, false), material);
   mesh.castShadow = true;
   grp.add(mesh);
 
-  const dropGeo = new THREE.SphereGeometry(0.034, 8, 8);
+  const dropGeo = new THREE.SphereGeometry(0.038, 8, 8);
   dropGeo.scale(1, 0.55, 1);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + 0.4;
     const drop = new THREE.Mesh(dropGeo, material);
-    drop.position.set(Math.cos(a) * 0.35, 0.022, Math.sin(a) * 0.35);
+    drop.position.set(Math.cos(a) * 0.40, 0.025, Math.sin(a) * 0.40);
     grp.add(drop);
   }
 
   if (withBubbles) {
     const bubMat = new THREE.MeshPhysicalMaterial({ color: 0xa3e635, roughness: 0.14, clearcoat: 0.92 });
-    [[-0.13, 0.064, 0.08], [0.15, 0.074, -0.09], [0.02, 0.084, 0.15]].forEach(([bx, by, bz], idx) => {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.04 + idx * 0.008, 8, 8), bubMat);
+    [[-0.15, 0.072, 0.09], [0.17, 0.084, -0.10], [0.02, 0.094, 0.17]].forEach(([bx, by, bz], idx) => {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.045 + idx * 0.009, 8, 8), bubMat);
       b.position.set(bx, by, bz);
       grp.add(b);
     });
@@ -84,17 +82,17 @@ function createSauceSwirl(material, withBubbles = false) {
 }
 
 function addSpoiledAura(group, colorHex, withFlies = false) {
-  const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.72 });
+  const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.74 });
   for (let i = 0; i < 4; i++) {
-    const s = new THREE.Mesh(new THREE.SphereGeometry(0.062 + i * 0.01, 8, 8), mat);
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.07 + i * 0.012, 8, 8), mat);
     s.name = `spoiledPuff_${i}`;
-    s.position.set((Math.random() - 0.5) * 0.34, 0.18 + i * 0.12, (Math.random() - 0.5) * 0.34);
+    s.position.set((Math.random() - 0.5) * 0.38, 0.20 + i * 0.13, (Math.random() - 0.5) * 0.38);
     group.add(s);
   }
   if (withFlies) {
     const flyMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
     for (let f = 0; f < 3; f++) {
-      const fly = new THREE.Mesh(new THREE.SphereGeometry(0.027, 6, 6), flyMat);
+      const fly = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), flyMat);
       fly.name = `spoiledFly_${f}`;
       fly.userData.phase = f * 2.1;
       group.add(fly);
@@ -103,7 +101,164 @@ function addSpoiledAura(group, colorHex, withFlies = false) {
 }
 
 /**
- * Builds and caches a single reusable PBR template per food type (45 items).
+ * Builds the 3 unmistakable elevated, spinning, glowing 3D Platform Joker Pickups:
+ * - jokerTime:  Emerald-green 3D alarm clock + glowing halo ring (+10s)
+ * - jokerTurbo: Golden-amber 3D lightning bolt + energy rings (x2 Speed & Score)
+ * - jokerClean: Cyan 3D crystal star-shield + orbiting sparkles (15s Belt Cleanse)
+ */
+function buildJokerTokenTemplate(type) {
+  const group = new THREE.Group();
+  const spinRoot = new THREE.Group();
+  spinRoot.name = 'jokerSpinRoot';
+  spinRoot.position.y = 0.42;
+  group.add(spinRoot);
+
+  if (type === 'jokerTime') {
+    const greenMat = new THREE.MeshPhysicalMaterial({
+      color: 0x22c55e,
+      emissive: 0x15803d,
+      emissiveIntensity: 0.85,
+      roughness: 0.16,
+      metalness: 0.25,
+      clearcoat: 1.0
+    });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xfde047,
+      emissive: 0xca8a04,
+      emissiveIntensity: 0.45,
+      metalness: 0.85,
+      roughness: 0.18
+    });
+    const faceMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb });
+    const handMat = new THREE.MeshBasicMaterial({ color: 0x14532d });
+
+    // Clock body
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.14, 24), greenMat);
+    body.rotation.x = Math.PI / 2;
+    body.castShadow = true;
+    spinRoot.add(body);
+
+    // Front & back faces
+    [-0.075, 0.075].forEach((zOff) => {
+      const face = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.012, 24), faceMat);
+      face.rotation.x = Math.PI / 2;
+      face.position.z = zOff;
+      spinRoot.add(face);
+
+      const h1 = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.15, 0.018), handMat);
+      h1.position.set(0, 0.06, zOff + (zOff > 0 ? 0.008 : -0.008));
+      const h2 = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.034, 0.018), handMat);
+      h2.position.set(0.05, 0, zOff + (zOff > 0 ? 0.008 : -0.008));
+      spinRoot.add(h1, h2);
+    });
+
+    // Twin golden alarm bells on top
+    [-0.22, 0.22].forEach((bx) => {
+      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), goldMat);
+      bell.position.set(bx, 0.28, 0);
+      bell.rotation.z = bx < 0 ? 0.45 : -0.45;
+      spinRoot.add(bell);
+    });
+
+    // Glowing ground halo
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.42, 0.032, 10, 28),
+      new THREE.MeshBasicMaterial({ color: 0x4ade80 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.06;
+    ring.name = 'jokerHaloRing';
+    group.add(ring);
+  } else if (type === 'jokerTurbo') {
+    const boltMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfacc15,
+      emissive: 0xea580c,
+      emissiveIntensity: 0.95,
+      roughness: 0.14,
+      metalness: 0.55,
+      clearcoat: 1.0
+    });
+
+    // Sculpted 3D Lightning Bolt
+    const shape = new THREE.Shape();
+    shape.moveTo(0.08, 0.36);
+    shape.lineTo(-0.22, 0.02);
+    shape.lineTo(-0.02, 0.02);
+    shape.lineTo(-0.14, -0.36);
+    shape.lineTo(0.24, -0.01);
+    shape.lineTo(0.04, -0.01);
+    shape.closePath();
+
+    const boltGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.12,
+      bevelEnabled: true,
+      bevelThickness: 0.025,
+      bevelSize: 0.02,
+      bevelSegments: 3
+    });
+    boltGeo.center();
+    const bolt = new THREE.Mesh(boltGeo, boltMat);
+    bolt.castShadow = true;
+    spinRoot.add(bolt);
+
+    // Tilted energy orbit ring
+    const orbit = new THREE.Mesh(
+      new THREE.TorusGeometry(0.36, 0.024, 10, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    );
+    orbit.rotation.set(0.65, 0.4, 0);
+    spinRoot.add(orbit);
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.42, 0.032, 10, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.06;
+    ring.name = 'jokerHaloRing';
+    group.add(ring);
+  } else {
+    // jokerClean: Cyan Purifying Crystal Orb + Sparkle Satellites
+    const crystalMat = new THREE.MeshPhysicalMaterial({
+      color: 0x22d3ee,
+      emissive: 0x0284c7,
+      emissiveIntensity: 1.0,
+      roughness: 0.08,
+      metalness: 0.2,
+      clearcoat: 1.0
+    });
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), crystalMat);
+    core.scale.set(1.0, 1.32, 1.0);
+    core.castShadow = true;
+    spinRoot.add(core);
+
+    const starMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), starMat);
+      star.position.set(Math.cos(a) * 0.36, Math.sin(a * 2) * 0.14, Math.sin(a) * 0.36);
+      spinRoot.add(star);
+    }
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.42, 0.032, 10, 28),
+      new THREE.MeshBasicMaterial({ color: 0x22d3ee })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.06;
+    ring.name = 'jokerHaloRing';
+    group.add(ring);
+  }
+
+  group.userData.layerHeight = 0.55;
+  group.userData.shadowRadius = 0.52;
+  group.userData.isJoker = true;
+  return group;
+}
+
+/**
+ * Builds and caches a single reusable PBR template per food or joker type.
+ * Chunky proportions scaled ~1.12x to look rich and bold on the full-width 5.20 conveyor.
  */
 function buildFoodTemplate(type) {
   const customGlb = getCustomModelClone(type);
@@ -119,17 +274,24 @@ function buildFoodTemplate(type) {
     ) {
       addSpoiledAura(customGlb, 0x84cc16, true);
     }
-    customGlb.userData.shadowRadius = 0.48;
+    customGlb.userData.shadowRadius = 0.55;
+    if (type === 'jokerTime' || type === 'jokerTurbo' || type === 'jokerClean') {
+      customGlb.userData.isJoker = true;
+    }
     return customGlb;
+  }
+
+  if (type === 'jokerTime' || type === 'jokerTurbo' || type === 'jokerClean') {
+    return buildJokerTokenTemplate(type);
   }
 
   const tex = getFoodTex();
   const group = new THREE.Group();
-  let height = 0.10;
-  let shadowRadius = 0.48;
+  let height = 0.11;
+  let shadowRadius = 0.54;
 
   if (type === 'bottomBun') {
-    const geo = new THREE.CylinderGeometry(0.44, 0.40, 0.16, 32, 2);
+    const geo = new THREE.CylinderGeometry(0.50, 0.45, 0.18, 32, 2);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -143,18 +305,18 @@ function buildFoodTemplate(type) {
       new THREE.MeshPhysicalMaterial({
         map: tex.bunMap,
         normalMap: tex.bunNormal,
-        normalScale: new THREE.Vector2(0.7, 0.7),
-        roughness: 0.48,
-        clearcoat: 0.18
+        normalScale: new THREE.Vector2(0.8, 0.8),
+        roughness: 0.46,
+        clearcoat: 0.22
       })
     );
-    mesh.position.y = 0.08;
+    mesh.position.y = 0.09;
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
-    height = 0.16;
-    shadowRadius = 0.50;
+    height = 0.175;
+    shadowRadius = 0.56;
   } else if (type === 'topBun') {
-    const domeGeo = new THREE.SphereGeometry(0.45, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.52);
+    const domeGeo = new THREE.SphereGeometry(0.51, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.52);
     const dPos = domeGeo.attributes.position;
     for (let i = 0; i < dPos.count; i++) {
       const x = dPos.getX(i), y = dPos.getY(i), z = dPos.getZ(i);
@@ -168,32 +330,32 @@ function buildFoodTemplate(type) {
       new THREE.MeshPhysicalMaterial({
         map: tex.bunMap,
         normalMap: tex.bunNormal,
-        normalScale: new THREE.Vector2(0.6, 0.6),
-        roughness: 0.28,
-        clearcoat: 0.68,
-        clearcoatRoughness: 0.18
+        normalScale: new THREE.Vector2(0.65, 0.65),
+        roughness: 0.26,
+        clearcoat: 0.72,
+        clearcoatRoughness: 0.16
       })
     );
     dome.scale.y = 0.68;
     dome.castShadow = dome.receiveShadow = true;
     group.add(dome);
 
-    const seedGeo = new THREE.SphereGeometry(0.019, 6, 6);
+    const seedGeo = new THREE.SphereGeometry(0.022, 6, 6);
     seedGeo.scale(1.65, 0.5, 0.9);
-    const seedMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.32 });
-    for (let i = 0; i < 32; i++) {
+    const seedMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.30 });
+    for (let i = 0; i < 34; i++) {
       const phi = 0.14 + (i % 5) * 0.12 + 0.03;
-      const theta = (i / 32) * Math.PI * 2;
-      const r = 0.454;
+      const theta = (i / 34) * Math.PI * 2;
+      const r = 0.514;
       const seed = new THREE.Mesh(seedGeo, seedMat);
       seed.position.set(r * Math.sin(phi) * Math.cos(theta), r * Math.cos(phi) * 0.68, r * Math.sin(phi) * Math.sin(theta));
       seed.lookAt(0, 0, 0);
       group.add(seed);
     }
-    height = 0.235;
-    shadowRadius = 0.50;
+    height = 0.26;
+    shadowRadius = 0.56;
   } else if (type === 'patty') {
-    const geo = new THREE.CylinderGeometry(0.46, 0.45, 0.16, 32, 3);
+    const geo = new THREE.CylinderGeometry(0.52, 0.51, 0.18, 32, 3);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -207,19 +369,19 @@ function buildFoodTemplate(type) {
       new THREE.MeshPhysicalMaterial({
         map: tex.pattyMap,
         normalMap: tex.pattyNormal,
-        normalScale: new THREE.Vector2(1.4, 1.4),
-        roughness: 0.40,
-        clearcoat: 0.38,
-        clearcoatRoughness: 0.25
+        normalScale: new THREE.Vector2(1.5, 1.5),
+        roughness: 0.38,
+        clearcoat: 0.42,
+        clearcoatRoughness: 0.24
       })
     );
-    mesh.position.y = 0.08;
+    mesh.position.y = 0.09;
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
-    height = 0.16;
-    shadowRadius = 0.52;
+    height = 0.175;
+    shadowRadius = 0.58;
   } else if (type === 'chicken') {
-    const geo = new THREE.SphereGeometry(0.45, 30, 18);
+    const geo = new THREE.SphereGeometry(0.51, 30, 18);
     geo.scale(1.08, 0.31, 0.94);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -233,45 +395,45 @@ function buildFoodTemplate(type) {
       new THREE.MeshStandardMaterial({
         map: tex.chickenMap,
         normalMap: tex.chickenNormal,
-        normalScale: new THREE.Vector2(1.6, 1.6),
-        roughness: 0.54
+        normalScale: new THREE.Vector2(1.7, 1.7),
+        roughness: 0.52
       })
     );
-    mesh.position.y = 0.09;
+    mesh.position.y = 0.10;
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
-    height = 0.162;
-    shadowRadius = 0.52;
+    height = 0.18;
+    shadowRadius = 0.58;
   } else if (type === 'sausage') {
     const mat = new THREE.MeshPhysicalMaterial({
       map: tex.sausageMap,
-      roughness: 0.26,
-      clearcoat: 0.62,
-      clearcoatRoughness: 0.2
+      roughness: 0.24,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.18
     });
-    [-0.20, 0, 0.20].forEach((offset, idx) => {
-      const link = new THREE.Mesh(new THREE.CapsuleGeometry(0.086, 0.45, 8, 16), mat);
+    [-0.22, 0, 0.22].forEach((offset, idx) => {
+      const link = new THREE.Mesh(new THREE.CapsuleGeometry(0.098, 0.50, 8, 16), mat);
       link.rotation.z = Math.PI / 2;
       link.rotation.y = (idx - 1) * 0.12;
-      link.position.set(0, 0.084, offset);
+      link.position.set(0, 0.095, offset);
       link.castShadow = true;
       group.add(link);
     });
-    height = 0.145;
-    shadowRadius = 0.50;
+    height = 0.165;
+    shadowRadius = 0.56;
   } else if (type === 'fish') {
     const shape = new THREE.Shape();
-    shape.moveTo(-0.46, 0.0);
-    shape.bezierCurveTo(-0.44, 0.32, -0.05, 0.38, 0.26, 0.26);
-    shape.bezierCurveTo(0.46, 0.18, 0.50, 0.06, 0.48, 0.0);
-    shape.bezierCurveTo(0.50, -0.08, 0.44, -0.20, 0.24, -0.27);
-    shape.bezierCurveTo(-0.08, -0.37, -0.44, -0.30, -0.46, 0.0);
+    shape.moveTo(-0.52, 0.0);
+    shape.bezierCurveTo(-0.50, 0.36, -0.06, 0.43, 0.29, 0.29);
+    shape.bezierCurveTo(0.52, 0.20, 0.56, 0.07, 0.54, 0.0);
+    shape.bezierCurveTo(0.56, -0.09, 0.50, -0.22, 0.27, -0.30);
+    shape.bezierCurveTo(-0.09, -0.42, -0.50, -0.34, -0.52, 0.0);
 
     const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.10,
+      depth: 0.11,
       bevelEnabled: true,
-      bevelThickness: 0.032,
-      bevelSize: 0.028,
+      bevelThickness: 0.036,
+      bevelSize: 0.032,
       bevelSegments: 4
     });
     geo.rotateX(-Math.PI / 2);
@@ -282,29 +444,29 @@ function buildFoodTemplate(type) {
       new THREE.MeshStandardMaterial({
         map: tex.fishMap,
         normalMap: tex.fishNormal,
-        normalScale: new THREE.Vector2(1.5, 1.5),
-        roughness: 0.52
+        normalScale: new THREE.Vector2(1.6, 1.6),
+        roughness: 0.50
       })
     );
-    mesh.position.y = 0.082;
+    mesh.position.y = 0.092;
     mesh.rotation.y = 0.15;
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
-    height = 0.152;
-    shadowRadius = 0.52;
+    height = 0.168;
+    shadowRadius = 0.58;
   } else if (type === 'salmon') {
     const shape = new THREE.Shape();
-    shape.moveTo(-0.42, -0.26);
-    shape.quadraticCurveTo(0.0, -0.34, 0.44, -0.22);
-    shape.quadraticCurveTo(0.48, 0.0, 0.42, 0.24);
-    shape.quadraticCurveTo(0.0, 0.34, -0.42, 0.24);
-    shape.quadraticCurveTo(-0.48, 0.0, -0.42, -0.26);
+    shape.moveTo(-0.48, -0.29);
+    shape.quadraticCurveTo(0.0, -0.38, 0.49, -0.25);
+    shape.quadraticCurveTo(0.54, 0.0, 0.48, 0.27);
+    shape.quadraticCurveTo(0.0, 0.38, -0.48, 0.27);
+    shape.quadraticCurveTo(-0.54, 0.0, -0.48, -0.29);
 
     const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.12,
+      depth: 0.135,
       bevelEnabled: true,
-      bevelThickness: 0.025,
-      bevelSize: 0.022,
+      bevelThickness: 0.028,
+      bevelSize: 0.025,
       bevelSegments: 4
     });
     geo.rotateX(-Math.PI / 2);
@@ -315,83 +477,83 @@ function buildFoodTemplate(type) {
       new THREE.MeshPhysicalMaterial({
         map: tex.salmonMap,
         normalMap: tex.salmonNormal,
-        normalScale: new THREE.Vector2(1.1, 1.1),
-        roughness: 0.26,
-        clearcoat: 0.65,
-        clearcoatRoughness: 0.18
+        normalScale: new THREE.Vector2(1.2, 1.2),
+        roughness: 0.24,
+        clearcoat: 0.68,
+        clearcoatRoughness: 0.16
       })
     );
-    mesh.position.y = 0.088;
+    mesh.position.y = 0.098;
     mesh.rotation.y = -0.14;
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
 
     const skin = new THREE.Mesh(
-      new THREE.BoxGeometry(0.76, 0.022, 0.46),
+      new THREE.BoxGeometry(0.84, 0.024, 0.52),
       new THREE.MeshStandardMaterial({ color: 0x3f434a, roughness: 0.45, metalness: 0.25 })
     );
-    skin.position.y = 0.015;
+    skin.position.y = 0.016;
     skin.rotation.y = -0.14;
     group.add(skin);
 
-    height = 0.162;
-    shadowRadius = 0.50;
+    height = 0.178;
+    shadowRadius = 0.56;
   } else if (type === 'cheese' || type === 'swissCheese') {
-    const geo = new THREE.BoxGeometry(0.73, 0.032, 0.73, 14, 1, 14);
+    const geo = new THREE.BoxGeometry(0.82, 0.036, 0.82, 14, 1, 14);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
       const dist = Math.hypot(x, z);
-      const droop = dist > 0.28 ? Math.pow(dist - 0.28, 1.5) * 0.52 : 0;
+      const droop = dist > 0.32 ? Math.pow(dist - 0.32, 1.5) * 0.55 : 0;
       pos.setY(i, y - droop);
     }
     geo.computeVertexNormals();
     const mat = type === 'swissCheese'
-      ? new THREE.MeshPhysicalMaterial({ map: tex.swissCheeseMap, roughness: 0.20, clearcoat: 0.60 })
-      : new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, roughness: 0.16, clearcoat: 0.78 });
+      ? new THREE.MeshPhysicalMaterial({ map: tex.swissCheeseMap, roughness: 0.18, clearcoat: 0.62 })
+      : new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, roughness: 0.14, clearcoat: 0.82 });
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.y = 0.042;
+    mesh.position.y = 0.048;
     mesh.rotation.y = Math.PI / 4;
     mesh.castShadow = true;
     group.add(mesh);
-    height = 0.05;
-    shadowRadius = 0.48;
+    height = 0.056;
+    shadowRadius = 0.54;
   } else if (type === 'halloumi') {
     const mat = new THREE.MeshPhysicalMaterial({
       map: tex.halloumiMap,
       normalMap: tex.halloumiNormal,
-      normalScale: new THREE.Vector2(1.2, 1.2),
-      roughness: 0.28,
-      clearcoat: 0.48
+      normalScale: new THREE.Vector2(1.3, 1.3),
+      roughness: 0.26,
+      clearcoat: 0.52
     });
-    [-0.17, 0.17].forEach((oz, i) => {
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.095, 0.28), mat);
-      slab.position.set((i - 0.5) * 0.04, 0.052, oz);
+    [-0.19, 0.19].forEach((oz, i) => {
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.108, 0.32), mat);
+      slab.position.set((i - 0.5) * 0.045, 0.058, oz);
       slab.rotation.y = (i === 0 ? 1 : -1) * 0.08;
       slab.castShadow = slab.receiveShadow = true;
       group.add(slab);
     });
-    height = 0.105;
-    shadowRadius = 0.48;
+    height = 0.118;
+    shadowRadius = 0.54;
   } else if (type === 'bacon') {
-    const mat = new THREE.MeshPhysicalMaterial({ map: tex.baconMap, roughness: 0.24, clearcoat: 0.72 });
-    [-0.13, 0.13].forEach((oz, idx) => {
-      const geo = new THREE.BoxGeometry(0.78, 0.03, 0.20, 16, 1, 2);
+    const mat = new THREE.MeshPhysicalMaterial({ map: tex.baconMap, roughness: 0.22, clearcoat: 0.76 });
+    [-0.15, 0.15].forEach((oz, idx) => {
+      const geo = new THREE.BoxGeometry(0.88, 0.034, 0.22, 16, 1, 2);
       const pos = geo.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i);
-        pos.setY(i, pos.getY(i) + Math.sin(x * 16 + idx * 1.4) * 0.028);
+        pos.setY(i, pos.getY(i) + Math.sin(x * 15 + idx * 1.4) * 0.032);
       }
       geo.computeVertexNormals();
       const strip = new THREE.Mesh(geo, mat);
-      strip.position.set(0, 0.04, oz);
+      strip.position.set(0, 0.044, oz);
       strip.rotation.y = idx === 0 ? 0.22 : -0.18;
       strip.castShadow = true;
       group.add(strip);
     });
-    height = 0.06;
+    height = 0.068;
   } else if (type === 'friedEgg') {
-    const whiteGeo = new THREE.CylinderGeometry(0.43, 0.44, 0.04, 24);
+    const whiteGeo = new THREE.CylinderGeometry(0.49, 0.50, 0.045, 24);
     const pos = whiteGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
@@ -403,341 +565,341 @@ function buildFoodTemplate(type) {
     whiteGeo.computeVertexNormals();
     const white = new THREE.Mesh(
       whiteGeo,
-      new THREE.MeshPhysicalMaterial({ color: 0xfffef5, roughness: 0.20, clearcoat: 0.72 })
+      new THREE.MeshPhysicalMaterial({ color: 0xfffef5, roughness: 0.18, clearcoat: 0.74 })
     );
-    white.position.y = 0.024;
+    white.position.y = 0.026;
     white.castShadow = true;
 
     const yolk = new THREE.Mesh(
-      new THREE.SphereGeometry(0.17, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55),
-      new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, roughness: 0.06, clearcoat: 1.0 })
+      new THREE.SphereGeometry(0.195, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, roughness: 0.05, clearcoat: 1.0 })
     );
     yolk.scale.y = 0.65;
-    yolk.position.set(0.03, 0.038, -0.02);
+    yolk.position.set(0.03, 0.042, -0.02);
     yolk.castShadow = true;
     group.add(white, yolk);
-    height = 0.095;
+    height = 0.105;
   } else if (type === 'onionRings') {
     const mat = new THREE.MeshStandardMaterial({
       map: tex.chickenMap,
       normalMap: tex.chickenNormal,
-      normalScale: new THREE.Vector2(1.4, 1.4),
-      roughness: 0.58
+      normalScale: new THREE.Vector2(1.5, 1.5),
+      roughness: 0.56
     });
     [
-      [-0.13, 0.052, -0.09, 0.235],
-      [0.15,  0.056,  0.06, 0.215],
-      [-0.02, 0.088,  0.11, 0.185]
+      [-0.15, 0.058, -0.10, 0.265],
+      [0.17,  0.062,  0.07, 0.245],
+      [-0.02, 0.098,  0.12, 0.210]
     ].forEach(([rx, ry, rz, rad]) => {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.052, 12, 24), mat);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.058, 12, 24), mat);
       ring.rotation.x = Math.PI / 2;
       ring.position.set(rx, ry, rz);
       ring.castShadow = true;
       group.add(ring);
     });
-    height = 0.095;
+    height = 0.105;
   } else if (type === 'hashBrown') {
-    const geo = new THREE.CylinderGeometry(0.41, 0.40, 0.118, 24);
+    const geo = new THREE.CylinderGeometry(0.46, 0.45, 0.132, 24);
     geo.scale(1.14, 1.0, 0.78);
     const mesh = new THREE.Mesh(
       geo,
       new THREE.MeshStandardMaterial({
         map: tex.hashBrownMap,
         normalMap: tex.hashBrownNormal,
-        normalScale: new THREE.Vector2(1.5, 1.5),
-        roughness: 0.60
+        normalScale: new THREE.Vector2(1.6, 1.6),
+        roughness: 0.58
       })
     );
-    mesh.position.y = 0.06;
+    mesh.position.y = 0.068;
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
-    height = 0.118;
+    height = 0.132;
   } else if (type === 'caramelizedOnion') {
     const mat = new THREE.MeshPhysicalMaterial({
       map: tex.caramelizedOnionMap,
-      roughness: 0.16,
-      clearcoat: 0.92,
+      roughness: 0.15,
+      clearcoat: 0.94,
       clearcoatRoughness: 0.12
     });
-    const baseMound = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.40, 0.048, 20), mat);
-    baseMound.position.y = 0.028;
+    const baseMound = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.45, 0.055, 20), mat);
+    baseMound.position.y = 0.032;
     group.add(baseMound);
 
     const strandMat = new THREE.MeshPhysicalMaterial({ color: 0x85370f, roughness: 0.14, clearcoat: 0.95 });
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.18 + (i % 2) * 0.07, 0.026, 8, 16, Math.PI * 1.1), strandMat);
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.20 + (i % 2) * 0.08, 0.030, 8, 16, Math.PI * 1.1), strandMat);
       arc.rotation.x = Math.PI / 2 + (i % 2 === 0 ? 0.16 : -0.14);
       arc.rotation.z = a;
-      arc.position.set(Math.cos(a) * 0.08, 0.056 + (i % 3) * 0.008, Math.sin(a) * 0.08);
+      arc.position.set(Math.cos(a) * 0.09, 0.062 + (i % 3) * 0.009, Math.sin(a) * 0.09);
       arc.castShadow = true;
       group.add(arc);
     }
-    height = 0.072;
+    height = 0.082;
   } else if (type === 'mushroom') {
-    const capMat = new THREE.MeshPhysicalMaterial({ color: 0x78553b, roughness: 0.30, clearcoat: 0.48 });
+    const capMat = new THREE.MeshPhysicalMaterial({ color: 0x78553b, roughness: 0.28, clearcoat: 0.50 });
     const gillMat = new THREE.MeshStandardMaterial({ color: 0xd6c3ad, roughness: 0.48 });
-    [[-0.17, -0.10, 0.3], [0.18, -0.06, -0.5], [0.0, 0.17, 1.2]].forEach(([mx, mz, rot]) => {
+    [[-0.19, -0.11, 0.3], [0.20, -0.07, -0.5], [0.0, 0.19, 1.2]].forEach(([mx, mz, rot]) => {
       const slice = new THREE.Group();
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.046, 16, 1, false, 0, Math.PI), capMat);
-      const stem = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.042, 0.14), gillMat);
-      stem.position.z = -0.07;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.052, 16, 1, false, 0, Math.PI), capMat);
+      const stem = new THREE.Mesh(new THREE.BoxGeometry(0.108, 0.048, 0.16), gillMat);
+      stem.position.z = -0.08;
       slice.add(cap, stem);
-      slice.position.set(mx, 0.028, mz);
+      slice.position.set(mx, 0.032, mz);
       slice.rotation.y = rot;
       group.add(slice);
     });
-    height = 0.058;
+    height = 0.066;
   } else if (type === 'avocado') {
-    const fleshMat = new THREE.MeshPhysicalMaterial({ color: 0xa3e635, roughness: 0.25, clearcoat: 0.50 });
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.48 });
-    [-0.16, 0, 0.16].forEach((az, i) => {
-      const wedge = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.048, 0.14), fleshMat);
-      wedge.position.set((i - 1) * 0.048, 0.03, az);
+    const fleshMat = new THREE.MeshPhysicalMaterial({ color: 0xa3e635, roughness: 0.24, clearcoat: 0.54 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.46 });
+    [-0.18, 0, 0.18].forEach((az, i) => {
+      const wedge = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.054, 0.16), fleshMat);
+      wedge.position.set((i - 1) * 0.054, 0.034, az);
       wedge.rotation.y = 0.18 * (i - 1);
-      const rind = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.05, 0.024), skinMat);
-      rind.position.z = 0.065;
+      const rind = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.056, 0.028), skinMat);
+      rind.position.z = 0.074;
       wedge.add(rind);
       wedge.castShadow = true;
       group.add(wedge);
     });
-    height = 0.06;
+    height = 0.068;
   } else if (type === 'lettuce') {
     const mat = new THREE.MeshPhysicalMaterial({
       map: tex.lettuceMap,
-      roughness: 0.26,
-      clearcoat: 0.42,
+      roughness: 0.24,
+      clearcoat: 0.46,
       side: THREE.DoubleSide
     });
-    [0, 0.028].forEach((yOff, idx) => {
-      const geo = new THREE.RingGeometry(0.04, 0.50, 36, 3);
+    [0, 0.032].forEach((yOff, idx) => {
+      const geo = new THREE.RingGeometry(0.05, 0.57, 36, 3);
       geo.rotateX(-Math.PI / 2);
       const pos = geo.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i), z = pos.getZ(i);
         const r = Math.hypot(x, z), a = Math.atan2(z, x);
-        pos.setY(i, 0.036 + yOff + Math.sin(a * 11 + idx * 1.4) * 0.042 * (r / 0.48));
+        pos.setY(i, 0.042 + yOff + Math.sin(a * 11 + idx * 1.4) * 0.048 * (r / 0.54));
       }
       geo.computeVertexNormals();
       const layer = new THREE.Mesh(geo, mat);
       layer.castShadow = true;
       group.add(layer);
     });
-    height = 0.082;
-    shadowRadius = 0.52;
+    height = 0.092;
+    shadowRadius = 0.58;
   } else if (type === 'arugula') {
-    const leafMat = new THREE.MeshPhysicalMaterial({ color: 0x166534, roughness: 0.28, clearcoat: 0.30, side: THREE.DoubleSide });
+    const leafMat = new THREE.MeshPhysicalMaterial({ color: 0x166534, roughness: 0.26, clearcoat: 0.34, side: THREE.DoubleSide });
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
-      const leaf = new THREE.Mesh(new THREE.CircleGeometry(0.17, 7), leafMat);
+      const leaf = new THREE.Mesh(new THREE.CircleGeometry(0.195, 7), leafMat);
       leaf.rotation.x = -Math.PI / 2 + ((i % 3) - 1) * 0.08;
       leaf.scale.set(1.55, 0.65, 1);
-      leaf.position.set(Math.cos(a) * 0.23, 0.038 + (i % 2) * 0.018, Math.sin(a) * 0.23);
+      leaf.position.set(Math.cos(a) * 0.26, 0.042 + (i % 2) * 0.020, Math.sin(a) * 0.26);
       leaf.rotation.z = a;
       leaf.castShadow = true;
       group.add(leaf);
     }
-    height = 0.064;
+    height = 0.072;
   } else if (type === 'spinach') {
     const leafMat = new THREE.MeshPhysicalMaterial({
       color: 0x065f46,
-      roughness: 0.20,
-      clearcoat: 0.58,
+      roughness: 0.18,
+      clearcoat: 0.62,
       side: THREE.DoubleSide
     });
     const stemMat = new THREE.MeshStandardMaterial({ color: 0x34d399, roughness: 0.38 });
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
       const leafGrp = new THREE.Group();
-      const blade = new THREE.Mesh(new THREE.CircleGeometry(0.20, 14), leafMat);
+      const blade = new THREE.Mesh(new THREE.CircleGeometry(0.225, 14), leafMat);
       blade.rotation.x = -Math.PI / 2;
       blade.scale.set(1.22, 0.92, 1);
-      const stem = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.013, 0.024), stemMat);
-      stem.position.x = -0.15;
+      const stem = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.015, 0.028), stemMat);
+      stem.position.x = -0.17;
       leafGrp.add(blade, stem);
-      leafGrp.position.set(Math.cos(a) * 0.21, 0.034 + (i % 2) * 0.022, Math.sin(a) * 0.21);
+      leafGrp.position.set(Math.cos(a) * 0.24, 0.038 + (i % 2) * 0.024, Math.sin(a) * 0.24);
       leafGrp.rotation.y = -a;
       leafGrp.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.08;
       group.add(leafGrp);
     }
-    height = 0.064;
+    height = 0.072;
   } else if (type === 'pickles') {
-    const mat = new THREE.MeshPhysicalMaterial({ map: tex.pickleMap, roughness: 0.18, clearcoat: 0.72 });
-    [[-0.17, -0.11], [0.18, -0.08], [-0.05, 0.17], [0.16, 0.16]].forEach(([ox, oz], idx) => {
-      const chip = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 20), mat);
-      chip.position.set(ox, 0.024 + idx * 0.005, oz);
+    const mat = new THREE.MeshPhysicalMaterial({ map: tex.pickleMap, roughness: 0.16, clearcoat: 0.76 });
+    [[-0.19, -0.12], [0.20, -0.09], [-0.06, 0.19], [0.18, 0.18]].forEach(([ox, oz], idx) => {
+      const chip = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.045, 20), mat);
+      chip.position.set(ox, 0.028 + idx * 0.006, oz);
       chip.castShadow = true;
       group.add(chip);
     });
-    height = 0.05;
+    height = 0.056;
   } else if (type === 'jalapeno') {
-    const ringMat = new THREE.MeshPhysicalMaterial({ color: 0x15803d, roughness: 0.18, clearcoat: 0.75 });
-    const seedMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.38 });
-    [[-0.16, -0.11], [0.17, -0.07], [0.02, 0.16]].forEach(([jx, jz]) => {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.128, 0.036, 10, 18), ringMat);
+    const ringMat = new THREE.MeshPhysicalMaterial({ color: 0x15803d, roughness: 0.16, clearcoat: 0.78 });
+    const seedMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.36 });
+    [[-0.18, -0.12], [0.19, -0.08], [0.02, 0.18]].forEach(([jx, jz]) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.042, 10, 18), ringMat);
       ring.rotation.x = Math.PI / 2;
-      ring.position.set(jx, 0.036, jz);
-      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.024, 10), seedMat);
-      core.position.set(jx, 0.034, jz);
+      ring.position.set(jx, 0.040, jz);
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.028, 10), seedMat);
+      core.position.set(jx, 0.038, jz);
       ring.castShadow = true;
       group.add(ring, core);
     });
-    height = 0.052;
+    height = 0.058;
   } else if (type === 'roastedPepper') {
-    const pepperMat = new THREE.MeshPhysicalMaterial({ color: 0xe11d48, roughness: 0.14, clearcoat: 0.94 });
+    const pepperMat = new THREE.MeshPhysicalMaterial({ color: 0xe11d48, roughness: 0.12, clearcoat: 0.96 });
     const charMat = new THREE.MeshStandardMaterial({ color: 0x29150b, roughness: 0.9 });
-    [-0.17, 0, 0.17].forEach((pz, i) => {
-      const strip = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.045, 10, 18, Math.PI * 0.85), pepperMat);
+    [-0.19, 0, 0.19].forEach((pz, i) => {
+      const strip = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.052, 10, 18, Math.PI * 0.85), pepperMat);
       strip.rotation.x = Math.PI / 2;
       strip.rotation.z = (i - 1) * 0.9 + 0.3;
-      strip.position.set((i - 1) * 0.05, 0.044 + (i % 2) * 0.012, pz * 0.45);
+      strip.position.set((i - 1) * 0.055, 0.050 + (i % 2) * 0.014, pz * 0.45);
       strip.castShadow = true;
-      const charDot = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), charMat);
-      charDot.position.set(0.19, 0.046, 0.05);
+      const charDot = new THREE.Mesh(new THREE.SphereGeometry(0.034, 6, 6), charMat);
+      charDot.position.set(0.21, 0.052, 0.055);
       strip.add(charDot);
       group.add(strip);
     });
-    height = 0.06;
+    height = 0.068;
   } else if (type === 'tomato') {
     const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.39, 0.39, 0.06, 28),
-      new THREE.MeshPhysicalMaterial({ map: tex.tomatoMap, roughness: 0.10, clearcoat: 0.95 })
+      new THREE.CylinderGeometry(0.44, 0.44, 0.068, 28),
+      new THREE.MeshPhysicalMaterial({ map: tex.tomatoMap, roughness: 0.08, clearcoat: 0.96 })
     );
-    mesh.position.y = 0.032;
+    mesh.position.y = 0.036;
     mesh.castShadow = true;
     group.add(mesh);
-    height = 0.062;
+    height = 0.070;
   } else if (type === 'lemon') {
-    const lemonTopMat = new THREE.MeshPhysicalMaterial({ map: tex.lemonMap, roughness: 0.10, clearcoat: 0.96 });
-    const zestSideMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.35 });
+    const lemonTopMat = new THREE.MeshPhysicalMaterial({ map: tex.lemonMap, roughness: 0.08, clearcoat: 0.96 });
+    const zestSideMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.34 });
     const mats = [zestSideMat, lemonTopMat, lemonTopMat];
-    [[-0.14, 0.026, -0.05, 0.24], [0.16, 0.036, 0.07, 0.22]].forEach(([lx, ly, lz, rad]) => {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, 0.042, 24), mats);
+    [[-0.16, 0.030, -0.06, 0.27], [0.18, 0.042, 0.08, 0.25]].forEach(([lx, ly, lz, rad]) => {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, 0.048, 24), mats);
       wheel.position.set(lx, ly, lz);
       wheel.castShadow = true;
       group.add(wheel);
     });
-    height = 0.052;
-    shadowRadius = 0.44;
+    height = 0.058;
+    shadowRadius = 0.50;
   } else if (type === 'onion') {
-    const purpleMat = new THREE.MeshPhysicalMaterial({ color: 0x9333ea, roughness: 0.16, clearcoat: 0.55 });
-    const whiteMat = new THREE.MeshPhysicalMaterial({ color: 0xfaf5ff, roughness: 0.20, clearcoat: 0.42 });
-    const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.038, 12, 28), purpleMat);
+    const purpleMat = new THREE.MeshPhysicalMaterial({ color: 0x9333ea, roughness: 0.14, clearcoat: 0.58 });
+    const whiteMat = new THREE.MeshPhysicalMaterial({ color: 0xfaf5ff, roughness: 0.18, clearcoat: 0.45 });
+    const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.044, 12, 28), purpleMat);
     r1.rotation.x = Math.PI / 2;
-    r1.position.set(-0.02, 0.04, 0.02);
-    const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.032, 12, 24), whiteMat);
+    r1.position.set(-0.02, 0.045, 0.02);
+    const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.036, 12, 24), whiteMat);
     r2.rotation.x = Math.PI / 2;
-    r2.position.set(0.05, 0.046, -0.03);
+    r2.position.set(0.055, 0.052, -0.035);
     r1.castShadow = r2.castShadow = true;
     group.add(r1, r2);
-    height = 0.06;
+    height = 0.068;
   } else if (type === 'mayo') {
     group.add(createSauceSwirl(new THREE.MeshPhysicalMaterial({ color: 0xfffbeb, roughness: 0.08, clearcoat: 1.0 })));
-    height = 0.046;
+    height = 0.052;
   } else if (type === 'ketchup') {
     group.add(createSauceSwirl(new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.06, clearcoat: 1.0 })));
-    height = 0.046;
+    height = 0.052;
   } else if (type === 'mustard') {
     group.add(createSauceSwirl(new THREE.MeshPhysicalMaterial({ color: 0xeab308, roughness: 0.08, clearcoat: 0.96 })));
-    height = 0.046;
+    height = 0.052;
   } else if (type === 'ranch') {
     group.add(createSauceSwirl(new THREE.MeshPhysicalMaterial({ map: tex.ranchMap, roughness: 0.10, clearcoat: 0.92 })));
-    height = 0.046;
+    height = 0.052;
   } else if (type === 'bbq') {
     group.add(createSauceSwirl(new THREE.MeshPhysicalMaterial({ color: 0x5c1d06, roughness: 0.06, clearcoat: 1.0 })));
-    height = 0.046;
+    height = 0.052;
   } else if (type === 'sriracha') {
     group.add(createSauceSwirl(new THREE.MeshPhysicalMaterial({ color: 0xf97316, emissive: 0x7c1d06, emissiveIntensity: 0.25, roughness: 0.06, clearcoat: 1.0 })));
-    height = 0.046;
+    height = 0.052;
   } else if (type === 'garlicMayo') {
     group.add(createSauceSwirl(new THREE.MeshPhysicalMaterial({ map: tex.garlicMayoMap, roughness: 0.10, clearcoat: 0.94 })));
-    height = 0.046;
+    height = 0.052;
   } else if (type === 'honeyMustard') {
     group.add(createSauceSwirl(new THREE.MeshPhysicalMaterial({ color: 0xd97706, roughness: 0.06, clearcoat: 1.0 })));
-    height = 0.046;
+    height = 0.052;
   } else if (type === 'tartar') {
     group.add(createSauceSwirl(new THREE.MeshPhysicalMaterial({ map: tex.tartarMap, roughness: 0.10, clearcoat: 0.94 })));
-    height = 0.046;
+    height = 0.052;
   } else if (type === 'truffleMayo') {
     group.add(createSauceSwirl(new THREE.MeshPhysicalMaterial({ map: tex.truffleMayoMap, roughness: 0.09, clearcoat: 0.96 })));
-    height = 0.046;
+    height = 0.052;
   } else if (type === 'burntPatty') {
     const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.42, 0.41, 0.14, 20),
+      new THREE.CylinderGeometry(0.48, 0.47, 0.16, 20),
       new THREE.MeshStandardMaterial({ map: tex.burntMap, normalMap: tex.pattyNormal, normalScale: new THREE.Vector2(1.5, 1.5), roughness: 0.96 })
     );
-    mesh.position.y = 0.07;
+    mesh.position.y = 0.08;
     mesh.castShadow = true;
     group.add(mesh);
     addSpoiledAura(group, 0x262626, false);
-    height = 0.14;
+    height = 0.16;
   } else if (type === 'burntBread') {
     const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(0.43, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      new THREE.SphereGeometry(0.49, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.52),
       new THREE.MeshStandardMaterial({ map: tex.burntMap, normalMap: tex.bunNormal, roughness: 0.98 })
     );
     dome.scale.y = 0.65;
     dome.castShadow = true;
     group.add(dome);
     addSpoiledAura(group, 0x3f3f46, false);
-    height = 0.20;
+    height = 0.22;
   } else if (type === 'burntSausage') {
     const mat = new THREE.MeshStandardMaterial({ map: tex.burntMap, roughness: 0.95 });
-    [-0.17, 0.02, 0.18].forEach((oz, i) => {
-      const link = new THREE.Mesh(new THREE.CapsuleGeometry(0.066, 0.39, 6, 12), mat);
+    [-0.19, 0.02, 0.20].forEach((oz, i) => {
+      const link = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.44, 6, 12), mat);
       link.rotation.z = Math.PI / 2;
       link.rotation.y = (i - 1) * 0.25;
-      link.position.set(0, 0.064, oz);
+      link.position.set(0, 0.072, oz);
       link.castShadow = true;
       group.add(link);
     });
     addSpoiledAura(group, 0x1c1917, false);
-    height = 0.12;
+    height = 0.135;
   } else if (type === 'spoiledTomato') {
     const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.36, 0.38, 0.06, 18),
+      new THREE.CylinderGeometry(0.41, 0.43, 0.068, 18),
       new THREE.MeshStandardMaterial({ map: tex.spoiledTomatoMap, roughness: 0.86 })
     );
-    mesh.position.y = 0.032;
+    mesh.position.y = 0.036;
     mesh.castShadow = true;
     group.add(mesh);
     addSpoiledAura(group, 0x84cc16, true);
-    height = 0.062;
+    height = 0.070;
   } else if (type === 'rottenLettuce') {
     const mesh = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.29, 1),
+      new THREE.DodecahedronGeometry(0.33, 1),
       new THREE.MeshStandardMaterial({ color: 0x4b5320, roughness: 0.92 })
     );
     mesh.scale.set(1.3, 0.35, 1.2);
-    mesh.position.y = 0.062;
+    mesh.position.y = 0.070;
     mesh.castShadow = true;
     group.add(mesh);
     addSpoiledAura(group, 0x84cc16, true);
-    height = 0.072;
+    height = 0.082;
   } else if (type === 'moldyCheese') {
     const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.64, 0.036, 0.64),
+      new THREE.BoxGeometry(0.73, 0.042, 0.73),
       new THREE.MeshStandardMaterial({ map: tex.moldyCheeseMap, roughness: 0.85 })
     );
-    mesh.position.y = 0.028;
+    mesh.position.y = 0.032;
     mesh.rotation.y = Math.PI / 4;
     mesh.castShadow = true;
     group.add(mesh);
     addSpoiledAura(group, 0x22c55e, true);
-    height = 0.052;
+    height = 0.058;
   } else if (type === 'rottenOnion') {
     const rotMat = new THREE.MeshStandardMaterial({ color: 0x574c2c, roughness: 0.88 });
     const moldMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.9 });
-    const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.038, 10, 22), rotMat);
+    const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.044, 10, 22), rotMat);
     r1.rotation.x = Math.PI / 2 + 0.08;
-    r1.position.set(-0.02, 0.044, 0.02);
-    const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.032, 10, 18), moldMat);
+    r1.position.set(-0.02, 0.050, 0.02);
+    const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.036, 10, 18), moldMat);
     r2.rotation.x = Math.PI / 2 - 0.1;
-    r2.position.set(0.06, 0.048, -0.04);
+    r2.position.set(0.068, 0.054, -0.045);
     r1.castShadow = r2.castShadow = true;
     group.add(r1, r2);
     addSpoiledAura(group, 0x84cc16, true);
-    height = 0.062;
+    height = 0.070;
   } else if (type === 'spoiledSauce') {
     group.add(
       createSauceSwirl(
@@ -746,20 +908,20 @@ function buildFoodTemplate(type) {
       )
     );
     addSpoiledAura(group, 0x84cc16, true);
-    height = 0.054;
+    height = 0.062;
   } else if (type === 'spoiledFish') {
     const shape = new THREE.Shape();
-    shape.moveTo(-0.44, 0.0);
-    shape.bezierCurveTo(-0.42, 0.28, -0.05, 0.34, 0.24, 0.24);
-    shape.bezierCurveTo(0.42, 0.16, 0.46, 0.04, 0.44, 0.0);
-    shape.bezierCurveTo(0.45, -0.08, 0.40, -0.18, 0.22, -0.25);
-    shape.bezierCurveTo(-0.06, -0.34, -0.42, -0.26, -0.44, 0.0);
+    shape.moveTo(-0.50, 0.0);
+    shape.bezierCurveTo(-0.48, 0.32, -0.06, 0.38, 0.27, 0.27);
+    shape.bezierCurveTo(0.48, 0.18, 0.52, 0.05, 0.50, 0.0);
+    shape.bezierCurveTo(0.51, -0.09, 0.45, -0.20, 0.25, -0.28);
+    shape.bezierCurveTo(-0.07, -0.38, -0.48, -0.30, -0.50, 0.0);
 
     const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.09,
+      depth: 0.10,
       bevelEnabled: true,
-      bevelThickness: 0.024,
-      bevelSize: 0.022,
+      bevelThickness: 0.028,
+      bevelSize: 0.025,
       bevelSegments: 3
     });
     geo.rotateX(-Math.PI / 2);
@@ -773,11 +935,11 @@ function buildFoodTemplate(type) {
         roughness: 0.86
       })
     );
-    mesh.position.y = 0.075;
+    mesh.position.y = 0.085;
     mesh.castShadow = true;
     group.add(mesh);
     addSpoiledAura(group, 0x84cc16, true);
-    height = 0.14;
+    height = 0.158;
   }
 
   group.userData.layerHeight = height;
@@ -787,7 +949,7 @@ function buildFoodTemplate(type) {
 
 /**
  * Clones from the per-item PBR template cache (zero geometry/material re-allocations
- * during gameplay) and wires up cloned spoiled puffs, flies, and grounded contact shadow.
+ * during gameplay) and wires up cloned spoiled puffs, flies, joker spin root, and contact shadow.
  */
 export function createFoodMesh(type, options = {}) {
   const withShadow = options.withShadow !== false;
@@ -801,9 +963,9 @@ export function createFoodMesh(type, options = {}) {
 
   const clone = template.clone(true);
   clone.userData.layerHeight = template.userData.layerHeight;
-  clone.userData.shadowRadius = template.userData.shadowRadius || 0.48;
+  clone.userData.shadowRadius = template.userData.shadowRadius || 0.54;
+  clone.userData.isJoker = Boolean(template.userData.isJoker);
 
-  // Bind cloned animation children so moving puffs/flies never mutate the cached template
   const puffs = [];
   const flies = [];
   clone.traverse((child) => {
@@ -811,6 +973,10 @@ export function createFoodMesh(type, options = {}) {
       puffs.push(child);
     } else if (child.name && child.name.startsWith('spoiledFly_')) {
       flies.push(child);
+    } else if (child.name === 'jokerSpinRoot') {
+      clone.userData.jokerSpinRoot = child;
+    } else if (child.name === 'jokerHaloRing') {
+      clone.userData.jokerHaloRing = child;
     }
   });
   if (puffs.length > 0) clone.userData.spoiledPuffs = puffs;
@@ -821,7 +987,7 @@ export function createFoodMesh(type, options = {}) {
     const disc = new THREE.Mesh(contactShadowGeo, getContactShadowMat(stacked));
     disc.scale.set(r * 2, r * 2, 1);
     disc.rotation.x = -Math.PI / 2;
-    disc.position.y = 0.008;
+    disc.position.y = 0.009;
     clone.add(disc);
     clone.userData.contactShadow = disc;
   }
@@ -833,563 +999,595 @@ export function clearFoodTemplateCache() {
   foodTemplateCache.clear();
 }
 
-/**
- * Creates a crisp floating label sprite mounted above a conveyor ingredient
- * so players can identify sauces (Tartar, Ranch, Garlic Mayo, Truffle Mayo) at a glance.
- */
-export function createBeltCalloutSprite(label, style = 'normal') {
-  const tex = createBeltCalloutTexture(label, style);
-  const mat = new THREE.SpriteMaterial({
-    map: tex,
-    transparent: true,
-    depthTest: false,
-    depthWrite: false
-  });
-  const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(0.92, 0.26, 1);
-  sprite.position.set(0, 0.42, 0);
-  sprite.renderOrder = 10;
-  return sprite;
-}
+// =========================================================================
+// 10 COMPLETELY DIFFERENT 3D KITCHEN ARCHITECTURES (1 per 20-level chapter)
+// =========================================================================
 
-/**
- * Builds the player's equipped Chef Shop Cosmetic Serving Plate:
- * 'classic' | 'skillet' | 'marble' | 'neon' | 'michelin'
- * Auto-loads public/models/plate_<id>.glb if present.
- */
-export function createServingPlateMesh(plateId = 'classic') {
-  const custom = getCustomModelClone(`plate_${plateId}`);
-  if (custom) return custom;
-
+function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMap) {
   const grp = new THREE.Group();
+  const backZ = -14.35;
+  const animParts = [];
 
-  if (plateId === 'skillet') {
-    // Matte Seasoned Cast-Iron Skillet with Side Handle
-    const ironMat = new THREE.MeshStandardMaterial({
-      color: 0x1c1917,
-      roughness: 0.62,
-      metalness: 0.72
+  const warmBulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.90, roughness: 0.18 });
+  const woodDarkMat = new THREE.MeshStandardMaterial({ color: 0x5c3419, roughness: 0.65 });
+  const woodLightMat = new THREE.MeshStandardMaterial({ color: 0xc99c66, roughness: 0.58 });
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xdbeafe,
+    roughness: 0.08,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.36,
+    clearcoat: 1.0
+  });
+
+  if (arch === 'foodTruck') {
+    // 1. STREET FOOD TRUCK: Open serving hatch, striped street awning, corrugated metal shell, hanging chalkboard menu
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
+    backWall.position.set(0, 4.0, backZ);
+    grp.add(backWall);
+
+    [-6.6, 6.6].forEach((sx, idx) => {
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
+      side.position.set(sx, 4.0, -3.0);
+      side.rotation.y = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
+      grp.add(side);
     });
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.48, 0.09, 32), ironMat);
-    base.castShadow = base.receiveShadow = true;
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.53, 0.036, 10, 32), ironMat);
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.04;
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.13), ironMat);
-    handle.position.set(0.68, 0.02, 0.14);
-    handle.rotation.y = -0.22;
-    handle.castShadow = true;
-    grp.add(base, rim, handle);
-  } else if (plateId === 'marble') {
-    // Polished White Carrara Marble Slab with Gold Accent Rim
-    const marbleMat = new THREE.MeshPhysicalMaterial({
-      map: createMarblePlateTexture(),
-      roughness: 0.10,
-      clearcoat: 0.95,
-      clearcoatRoughness: 0.08
+
+    // Open serving hatch window showing warm street sky
+    const skyBackdrop = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.6, 2.3),
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc })
+    );
+    skyBackdrop.position.set(0, 3.05, backZ + 0.08);
+    grp.add(skyBackdrop);
+
+    const hatchFrameTop = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.24, 0.35), steelMat);
+    hatchFrameTop.position.set(0, 4.25, backZ + 0.20);
+    const hatchSill = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.20, 0.85), steelMat);
+    hatchSill.position.set(0, 1.85, backZ + 0.45);
+    grp.add(hatchFrameTop, hatchSill);
+
+    // Classic angled red-and-cream striped food-truck awning over the hatch
+    const awning = new THREE.Mesh(
+      new THREE.BoxGeometry(6.4, 0.14, 2.2),
+      new THREE.MeshStandardMaterial({ map: checkerMap, roughness: 0.65 })
+    );
+    awning.position.set(0, 4.75, backZ + 1.25);
+    awning.rotation.x = 0.30;
+    grp.add(awning);
+
+    // Hanging street chalkboard menu on left + drink crates on right
+    const menuBoard = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.6, 1.35),
+      new THREE.MeshStandardMaterial({ map: createMenuBoardTexture(), roughness: 0.5 })
+    );
+    menuBoard.position.set(-4.35, 3.65, backZ + 0.14);
+    grp.add(menuBoard);
+
+    const crateMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6 });
+    [0, 1].forEach((cIdx) => {
+      const crate = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.72, 0.9), crateMat);
+      crate.position.set(4.5, 0.55 + cIdx * 0.74, backZ + 0.9);
+      crate.rotation.y = cIdx * 0.15;
+      grp.add(crate);
     });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.92, roughness: 0.16 });
-    const slab = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.52, 0.085, 36), marbleMat);
-    slab.castShadow = slab.receiveShadow = true;
-    const goldRim = new THREE.Mesh(new THREE.TorusGeometry(0.555, 0.018, 10, 36), goldMat);
-    goldRim.rotation.x = Math.PI / 2;
-    goldRim.position.y = 0.036;
-    grp.add(slab, goldRim);
-  } else if (plateId === 'neon') {
-    // Dark Carbon Cyber Tray with Glowing Cyan Neon Rim
-    const carbonMat = new THREE.MeshPhysicalMaterial({
-      color: 0x0f172a,
-      roughness: 0.22,
-      metalness: 0.65,
-      clearcoat: 0.85
+
+    // Warm festoon bulbs across truck roof
+    [-3.4, -1.7, 0, 1.7, 3.4].forEach((bx) => {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), warmBulbMat);
+      b.position.set(bx, 5.15, -7.2);
+      grp.add(b);
     });
-    const neonMat = new THREE.MeshStandardMaterial({
-      color: 0x67e8f9,
-      emissive: 0x06b6d4,
-      emissiveIntensity: 2.2,
-      roughness: 0.15
+  } else if (arch === 'retroDiner') {
+    // 2. 50s CHROME DINER: Checkered tile room, turquoise vinyl booths, glowing pink/cyan neon tubes, chrome jukebox
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
+    backWall.position.set(0, 4.0, backZ);
+    grp.add(backWall);
+
+    [-6.6, 6.6].forEach((sx, idx) => {
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
+      side.position.set(sx, 4.0, -3.0);
+      side.rotation.y = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
+      grp.add(side);
     });
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.48, 0.085, 24), carbonMat);
-    base.castShadow = base.receiveShadow = true;
-    const glowRing = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.026, 12, 32), neonMat);
-    glowRing.rotation.x = Math.PI / 2;
-    glowRing.position.y = 0.035;
-    grp.add(base, glowRing);
-  } else if (plateId === 'michelin') {
-    // Mirror-Brushed Solid Gold Michelin Platter
-    const goldMat = new THREE.MeshPhysicalMaterial({
-      color: 0xfbbf24,
-      metalness: 0.95,
-      roughness: 0.12,
-      clearcoat: 0.85
+
+    // Dual glowing horizontal neon tubes across the back wall
+    const pinkNeon = new THREE.MeshStandardMaterial({ color: 0xffc0e3, emissive: 0xf43f5e, emissiveIntensity: 2.2 });
+    const cyanNeon = new THREE.MeshStandardMaterial({ color: 0xccfbf1, emissive: 0x14b8a6, emissiveIntensity: 2.2 });
+    const n1 = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 13.0, 12), pinkNeon);
+    n1.rotation.z = Math.PI / 2;
+    n1.position.set(0, 5.25, backZ + 0.25);
+    const n2 = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 13.0, 12), cyanNeon);
+    n2.rotation.z = Math.PI / 2;
+    n2.position.set(0, 4.95, backZ + 0.25);
+    grp.add(n1, n2);
+
+    // Classic turquoise padded diner booth bench + chrome rail
+    const boothMat = new THREE.MeshPhysicalMaterial({ map: createDinerBoothTexture(), roughness: 0.25, clearcoat: 0.7 });
+    [-4.1, 4.1].forEach((bx) => {
+      const seatBack = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.55, 0.42), boothMat);
+      seatBack.position.set(bx, 1.65, backZ + 0.55);
+      const chromeTop = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.45, 12), steelMat);
+      chromeTop.rotation.z = Math.PI / 2;
+      chromeTop.position.set(bx, 2.46, backZ + 0.55);
+      grp.add(seatBack, chromeTop);
     });
-    const innerMat = new THREE.MeshPhysicalMaterial({
-      color: 0xfffbeb,
-      roughness: 0.14,
-      clearcoat: 0.9
+
+    // Iconic Chrome Jukebox arch on the far left
+    const jukeBody = new THREE.Mesh(
+      new THREE.BoxGeometry(1.45, 2.2, 0.9),
+      new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.18, clearcoat: 0.9 })
+    );
+    jukeBody.position.set(-4.6, 1.3, -9.8);
+    const jukeArch = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.12, 12, 24, Math.PI), pinkNeon);
+    jukeArch.position.set(-4.6, 2.38, -9.35);
+    grp.add(jukeBody, jukeArch);
+
+    // Chrome diner stools on right
+    const redVinyl = new THREE.MeshPhysicalMaterial({ color: 0xef4444, roughness: 0.22, clearcoat: 0.8 });
+    [-10.2, -7.8, -5.4].forEach((sz) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.22, 1.05, 12), steelMat);
+      leg.position.set(4.5, 0.55, sz);
+      const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.18, 20), redVinyl);
+      cushion.position.set(4.5, 1.15, sz);
+      grp.add(leg, cushion);
     });
-    const platter = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.48, 0.088, 36), goldMat);
-    platter.castShadow = platter.receiveShadow = true;
-    const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.012, 32), innerMat);
-    inner.position.y = 0.044;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.024, 12, 36), goldMat);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.036;
-    grp.add(platter, inner, ring);
+  } else if (arch === 'coastalPier') {
+    // 3. OPEN-AIR COASTAL PIER GRILL: Panoramic turquoise ocean & sky, weathered pier pilings, rope rails & life buoys
+    const oceanBackdrop = new THREE.Mesh(
+      new THREE.PlaneGeometry(26, 14),
+      new THREE.MeshBasicMaterial({ map: createOceanHorizonTexture() })
+    );
+    oceanBackdrop.position.set(0, 4.2, backZ - 1.2);
+    grp.add(oceanBackdrop);
+
+    // Timber pier pilings + braided rope railing along the ocean edge
+    const ropeMat = new THREE.MeshStandardMaterial({ color: 0xe7d3a7, roughness: 0.9 });
+    [-5.4, -3.2, -1.0, 1.0, 3.2, 5.4].forEach((px) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 3.8, 12), woodDarkMat);
+      post.position.set(px, 1.6, backZ + 0.3);
+      grp.add(post);
+    });
+    const topRope = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 11.4, 10), ropeMat);
+    topRope.rotation.z = Math.PI / 2;
+    topRope.position.set(0, 2.75, backZ + 0.35);
+    grp.add(topRope);
+
+    // Overhead weathered timber pergola beams spanning the boardwalk
+    [-11.5, -7.5, -3.5].forEach((bz) => {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(12.5, 0.28, 0.32), woodLightMat);
+      beam.position.set(0, 5.85, bz);
+      grp.add(beam);
+    });
+
+    // Red-and-white nautical life buoys mounted on left & right pier posts
+    const buoyMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+    [-4.6, 4.6].forEach((bx) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 6.2, 12), woodDarkMat);
+      post.position.set(bx, 3.0, -7.8);
+      const buoy = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.13, 12, 24), buoyMat);
+      buoy.position.set(bx, 2.85, -7.45);
+      const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.135, 10, 8, 0.55), whiteMat);
+      stripe.position.set(bx, 2.85, -7.45);
+      grp.add(post, buoy, stripe);
+    });
+  } else if (arch === 'smokehouse') {
+    // 4. WOOD-FIRED SMOKEHOUSE: Deep brick room, giant arched stone/brick wood-fired oven with glowing fire, stacked logs, iron beams
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
+    backWall.position.set(0, 4.0, backZ);
+    grp.add(backWall);
+
+    [-6.6, 6.6].forEach((sx, idx) => {
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
+      side.position.set(sx, 4.0, -3.0);
+      side.rotation.y = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
+      grp.add(side);
+    });
+
+    // Massive arched brick wood-fired oven behind the conveyor
+    const ovenMound = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.6, 2.9, 3.2, 24, 1, false, 0, Math.PI),
+      wallMat
+    );
+    ovenMound.rotation.y = -Math.PI / 2;
+    ovenMound.position.set(0, 2.4, backZ + 0.1);
+    grp.add(ovenMound);
+
+    const fireGlowMat = new THREE.MeshBasicMaterial({ map: createOvenFireTexture() });
+    const fireMouth = new THREE.Mesh(new THREE.CircleGeometry(1.45, 24, 0, Math.PI), fireGlowMat);
+    fireMouth.position.set(0, 1.85, backZ + 0.65);
+    grp.add(fireMouth);
+    animParts.push({ kind: 'firePulse', mesh: fireMouth });
+
+    const ovenArchRing = new THREE.Mesh(new THREE.TorusGeometry(1.52, 0.24, 12, 24, Math.PI), darkSteelMat);
+    ovenArchRing.position.set(0, 1.85, backZ + 0.68);
+    grp.add(ovenArchRing);
+
+    // Stacked firewood logs flanking the oven
+    const logMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.92 });
+    [-4.3, 4.3].forEach((lx) => {
+      for (let row = 0; row < 3; row++) {
+        for (let col = 0; col < 3 - (row % 2); col++) {
+          const log = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 1.25, 10), logMat);
+          log.rotation.x = Math.PI / 2;
+          log.position.set(lx + (col - 1) * 0.42 + (row % 2) * 0.21, 0.45 + row * 0.36, backZ + 0.85);
+          grp.add(log);
+        }
+      }
+    });
+
+    // Heavy cast-iron ceiling beams & wrought-iron warm ember lanterns
+    const emberMat = new THREE.MeshBasicMaterial({ color: 0xfb923c });
+    [-10.5, -6.2, -1.8].forEach((bz) => {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(13.0, 0.34, 0.34), darkSteelMat);
+      beam.position.set(0, 5.75, bz);
+      grp.add(beam);
+
+      [-2.8, 2.8].forEach((px) => {
+        const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.20, 0.46, 8), emberMat);
+        cage.position.set(px, 5.15, bz);
+        grp.add(cage);
+      });
+    });
+  } else if (arch === 'tokyoIzakaya') {
+    // 5. TOKYO NIGHT IZAKAYA: Dark cedar slats, glowing vertical Kanji neon signs, red/amber hanging paper lanterns (chochin)
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
+    backWall.position.set(0, 4.0, backZ);
+    grp.add(backWall);
+
+    [-6.6, 6.6].forEach((sx, idx) => {
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
+      side.position.set(sx, 4.0, -3.0);
+      side.rotation.y = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
+      grp.add(side);
+    });
+
+    // Dual glowing vertical neon Kanji signs flanking the back
+    const kanjiMat = new THREE.MeshBasicMaterial({ map: createTokyoAlleySignTexture() });
+    [-4.4, 4.4].forEach((kx) => {
+      const signBox = new THREE.Mesh(new THREE.BoxGeometry(1.45, 3.1, 0.16), kanjiMat);
+      signBox.position.set(kx, 3.3, backZ + 0.35);
+      grp.add(signBox);
+    });
+
+    // Traditional wooden noren curtain valance across the top
+    const norenMat = new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.75 });
+    for (let i = -2; i <= 2; i++) {
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.92, 0.06), norenMat);
+      panel.position.set(i * 1.32, 4.95, backZ + 0.95);
+      grp.add(panel);
+    }
+
+    // Swaying glowing red & warm-amber paper lanterns overhead
+    const redLanternMat = new THREE.MeshStandardMaterial({
+      color: 0xef4444,
+      emissive: 0xdc2626,
+      emissiveIntensity: 1.35,
+      roughness: 0.45
+    });
+    const amberLanternMat = new THREE.MeshStandardMaterial({
+      color: 0xfde047,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 1.25,
+      roughness: 0.45
+    });
+
+    [-10.8, -7.0, -3.2].forEach((lz, rowIdx) => {
+      [-3.1, 0, 3.1].forEach((lx, colIdx) => {
+        const lanGrp = new THREE.Group();
+        lanGrp.position.set(lx, 5.25, lz);
+        const body = new THREE.Mesh(
+          new THREE.SphereGeometry(0.36, 16, 14),
+          (rowIdx + colIdx) % 2 === 0 ? redLanternMat : amberLanternMat
+        );
+        body.scale.set(0.88, 1.32, 0.88);
+        const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 0.08, 12), darkSteelMat);
+        capTop.position.y = 0.45;
+        const capBot = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 0.08, 12), darkSteelMat);
+        capBot.position.y = -0.45;
+        lanGrp.add(body, capTop, capBot);
+        grp.add(lanGrp);
+        animParts.push({ kind: 'lanternSway', mesh: lanGrp, phase: rowIdx * 1.3 + colIdx * 0.9 });
+      });
+    });
+  } else if (arch === 'industrialLoft') {
+    // 6. INDUSTRIAL LOFT KITCHEN: Exposed brushed-steel HVAC ductwork, steel-frame factory windows, hanging copper pot rack, Edison cages
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
+    backWall.position.set(0, 4.0, backZ);
+    grp.add(backWall);
+
+    [-6.6, 6.6].forEach((sx, idx) => {
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
+      side.position.set(sx, 4.0, -3.0);
+      side.rotation.y = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
+      grp.add(side);
+    });
+
+    // Massive overhead exposed HVAC cylindrical air ducts
+    [-3.6, 3.6].forEach((dx) => {
+      const duct = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 18, 18), steelMat);
+      duct.rotation.x = Math.PI / 2;
+      duct.position.set(dx, 6.0, -5.5);
+      grp.add(duct);
+    });
+
+    // Black steel-mullion factory windows on back wall
+    [-4.1, 4.1].forEach((wx) => {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.2, 0.14), darkSteelMat);
+      frame.position.set(wx, 3.4, backZ + 0.12);
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.9), glassMat);
+      pane.position.set(wx, 3.4, backZ + 0.20);
+      grp.add(frame, pane);
+    });
+
+    // Hanging wrought-iron copper pot rack centered above the back belt
+    const rackBar = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.10, 0.85), darkSteelMat);
+    rackBar.position.set(0, 5.25, -9.0);
+    grp.add(rackBar);
+
+    const copperMat = new THREE.MeshStandardMaterial({ color: 0xd97736, metalness: 0.90, roughness: 0.18 });
+    [-2.0, -1.0, 0, 1.0, 2.0].forEach((px, idx) => {
+      const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.28 + (idx % 2) * 0.06, 0.24, 0.14, 18), copperMat);
+      pan.rotation.x = Math.PI / 2;
+      pan.position.set(px, 4.72, -9.0);
+      grp.add(pan);
+    });
+  } else if (arch === 'parisianBistro') {
+    // 7. PARISIAN BISTRO: Emerald subway tiles, tall brass-arched French windows, backlit brass wine shelves, glowing globe sconces
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
+    backWall.position.set(0, 4.0, backZ);
+    grp.add(backWall);
+
+    [-6.6, 6.6].forEach((sx, idx) => {
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
+      side.position.set(sx, 4.0, -3.0);
+      side.rotation.y = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
+      grp.add(side);
+    });
+
+    // Tall brass-trimmed arched mirrors / French windows
+    [-4.1, 0, 4.1].forEach((ax) => {
+      const archRing = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.10, 12, 24, Math.PI), brassMat);
+      archRing.position.set(ax, 3.85, backZ + 0.18);
+      const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.7, 0.14), brassMat);
+      pillarL.position.set(ax - 1.15, 2.5, backZ + 0.18);
+      const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.7, 0.14), brassMat);
+      pillarR.position.set(ax + 1.15, 2.5, backZ + 0.18);
+      const mirror = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 2.65), glassMat);
+      mirror.position.set(ax, 2.55, backZ + 0.14);
+      grp.add(archRing, pillarL, pillarR, mirror);
+    });
+
+    // Brass wall shelves lined with glowing bistro wine bottles
+    const bottleGreen = new THREE.MeshPhysicalMaterial({ color: 0x15803d, roughness: 0.1, clearcoat: 1.0 });
+    const bottleAmber = new THREE.MeshPhysicalMaterial({ color: 0xd97706, roughness: 0.1, clearcoat: 1.0 });
+    [-4.1, 4.1].forEach((sx) => {
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 0.55), brassMat);
+      shelf.position.set(sx, 2.0, backZ + 0.45);
+      grp.add(shelf);
+      for (let b = -3; b <= 3; b++) {
+        const bottle = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.06, 0.075, 0.42, 10),
+          b % 2 === 0 ? bottleGreen : bottleAmber
+        );
+        bottle.position.set(sx + b * 0.27, 2.25, backZ + 0.48);
+        grp.add(bottle);
+      }
+    });
+
+    // Warm Parisian milk-glass globe pendants
+    const globeMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfde68a, emissiveIntensity: 1.2 });
+    [-9.5, -5.0].forEach((gz) => {
+      [-2.8, 0, 2.8].forEach((gx) => {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.8, 8), brassMat);
+        rod.position.set(gx, 6.0, gz);
+        const globe = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 14), globeMat);
+        globe.position.set(gx, 5.05, gz);
+        grp.add(rod, globe);
+      });
+    });
+  } else if (arch === 'sunsetRooftop') {
+    // 8. SUNSET ROOFTOP LOUNGE: Open-air panoramic sunset city skyline, glass balustrade railing, wooden pergola & golden string lights
+    const skylineBackdrop = new THREE.Mesh(
+      new THREE.PlaneGeometry(26, 14),
+      new THREE.MeshBasicMaterial({ map: createSunsetSkylineTexture() })
+    );
+    skylineBackdrop.position.set(0, 4.3, backZ - 1.2);
+    grp.add(skylineBackdrop);
+
+    // Sleek rooftop glass safety balustrade & metallic posts
+    const glassRail = new THREE.Mesh(new THREE.BoxGeometry(13.5, 1.85, 0.08), glassMat);
+    glassRail.position.set(0, 1.55, backZ + 0.35);
+    const railCap = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.10, 0.16), steelMat);
+    railCap.position.set(0, 2.52, backZ + 0.35);
+    grp.add(glassRail, railCap);
+
+    [-5.6, -2.8, 0, 2.8, 5.6].forEach((px) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.95, 0.14), darkSteelMat);
+      post.position.set(px, 1.55, backZ + 0.36);
+      grp.add(post);
+    });
+
+    // Potted rooftop terracotta planters & cypress foliage flanking the terrace
+    const planterMat = new THREE.MeshStandardMaterial({ color: 0xc25938, roughness: 0.65 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.5 });
+    [-4.8, 4.8].forEach((px) => {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.34, 0.85, 14), planterMat);
+      pot.position.set(px, 0.65, -8.5);
+      const tree = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.1, 12), leafMat);
+      tree.position.set(px, 2.05, -8.5);
+      grp.add(pot, tree);
+    });
+
+    // Overhead pergola slats + twinkling warm string lights
+    [-11.2, -7.4, -3.6].forEach((bz) => {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(13.0, 0.20, 0.24), woodDarkMat);
+      slat.position.set(0, 5.85, bz);
+      grp.add(slat);
+      for (let bx = -4.2; bx <= 4.2; bx += 1.4) {
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), warmBulbMat);
+        bulb.position.set(bx, 5.55 - Math.cos((bx / 4.2) * 1.2) * 0.25, bz + 0.15);
+        grp.add(bulb);
+      }
+    });
+  } else if (arch === 'obsidianSteakhouse') {
+    // 9. OBSIDIAN & GOLD STEAKHOUSE: Dark marble hall, towering fluted obsidian & gold pillars, backlit amber wine cellar displays
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
+    backWall.position.set(0, 4.0, backZ);
+    grp.add(backWall);
+
+    [-6.6, 6.6].forEach((sx, idx) => {
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
+      side.position.set(sx, 4.0, -3.0);
+      side.rotation.y = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
+      grp.add(side);
+    });
+
+    // Towering fluted dark-obsidian architectural columns with gleaming gold rings
+    const pillarMat = new THREE.MeshPhysicalMaterial({ color: 0x18181b, roughness: 0.18, metalness: 0.35, clearcoat: 0.85 });
+    [-4.8, 4.8].forEach((cx) => {
+      [-12.2, -7.2, -2.2].forEach((cz) => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 7.6, 16), pillarMat);
+        col.position.set(cx, 3.6, cz);
+        const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.44, 0.26, 16), brassMat);
+        capTop.position.set(cx, 5.9, cz);
+        const midBand = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.045, 8, 20), brassMat);
+        midBand.rotation.x = Math.PI / 2;
+        midBand.position.set(cx, 2.8, cz);
+        grp.add(col, capTop, midBand);
+      });
+    });
+
+    // Dramatic backlit gold-framed glass wine vaults on back wall
+    const vaultGlow = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.28 });
+    [-3.6, 3.6].forEach((vx) => {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.6, 0.24), brassMat);
+      frame.position.set(vx, 3.1, backZ + 0.20);
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 3.35), vaultGlow);
+      glow.position.set(vx, 3.1, backZ + 0.34);
+      grp.add(frame, glow);
+    });
   } else {
-    // Classic Glossy Bistro Porcelain Plate
-    const plateMat = new THREE.MeshPhysicalMaterial({
-      color: 0xfefce8,
-      roughness: 0.12,
-      clearcoat: 0.90
+    // 10. GRAND MICHELIN HALL: High white-marble fluted columns with gold capitals, multi-tier glowing crystal chandelier, golden chef's pass
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
+    backWall.position.set(0, 4.0, backZ);
+    grp.add(backWall);
+
+    [-6.6, 6.6].forEach((sx, idx) => {
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
+      side.position.set(sx, 4.0, -3.0);
+      side.rotation.y = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
+      grp.add(side);
     });
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.72, roughness: 0.25 });
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.44, 0.085, 32), plateMat);
-    base.castShadow = base.receiveShadow = true;
-    const trim = new THREE.Mesh(new THREE.TorusGeometry(0.525, 0.012, 8, 32), rimMat);
-    trim.rotation.x = Math.PI / 2;
-    trim.position.y = 0.04;
-    grp.add(base, trim);
+
+    // Classical white marble columns with solid gold capitals
+    const whiteMarbleMat = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.14, clearcoat: 0.92 });
+    [-4.8, 4.8].forEach((cx) => {
+      [-12.2, -7.2, -2.2].forEach((cz) => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 7.6, 20), whiteMarbleMat);
+        col.position.set(cx, 3.6, cz);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.30, 1.15), brassMat);
+        cap.position.set(cx, 6.0, cz);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.05, 10, 20), brassMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(cx, 5.75, cz);
+        grp.add(col, cap, ring);
+      });
+    });
+
+    // Multi-tiered glowing crystal & gold chandelier centerpiece above the conveyor
+    const chandelier = new THREE.Group();
+    chandelier.position.set(0, 5.35, -7.6);
+    const crystalMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xfef08a,
+      emissiveIntensity: 1.45,
+      roughness: 0.05
+    });
+    [
+      { r: 1.45, y: 0.25, count: 12 },
+      { r: 0.92, y: -0.25, count: 8 }
+    ].forEach(({ r, y, count }) => {
+      const hoop = new THREE.Mesh(new THREE.TorusGeometry(r, 0.055, 10, 32), brassMat);
+      hoop.rotation.x = Math.PI / 2;
+      hoop.position.y = y;
+      chandelier.add(hoop);
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2;
+        const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), crystalMat);
+        drop.scale.set(0.75, 1.45, 0.75);
+        drop.position.set(Math.cos(a) * r, y - 0.16, Math.sin(a) * r);
+        chandelier.add(drop);
+      }
+    });
+    grp.add(chandelier);
+    animParts.push({ kind: 'chandelierSpin', mesh: chandelier });
+
+    // Golden Michelin Chef's Pass archway framing the back chutes
+    const passArch = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.18, 12, 32, Math.PI), brassMat);
+    passArch.position.set(0, 2.75, backZ + 0.65);
+    grp.add(passArch);
   }
 
+  grp.userData.animParts = animParts;
   return grp;
 }
 
 /**
- * Builds the WIDER (4.44) & LONGER (16.2) 4-lane commercial kitchen with live 10-chapter theming
- * and glowing accent rails for Neon Night (Ch. 6) and Luxury Gold/Michelin (Ch. 9-10).
+ * Builds the FULL-WIDTH (5.20 units) 4-lane slatted 3D conveyor platform and
+ * dynamically swaps between all 10 completely different 3D kitchen architectures.
+ * - Static trash can, brass bell, and front prep board are intentionally removed
+ *   so the platform fills ~92-95% of portrait screen width.
  */
-export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null) {
+export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initialArch = 'foodTruck') {
   const tex = createKitchenTextures(initialTheme);
 
   const steelMat = new THREE.MeshStandardMaterial({
     color: initialTheme?.metalColor ?? 0xdbe3ec,
     normalMap: tex.steelNormal,
-    normalScale: new THREE.Vector2(0.35, 0.35),
-    metalness: initialTheme?.metalMetalness ?? 0.78,
+    normalScale: new THREE.Vector2(0.4, 0.4),
+    metalness: initialTheme?.metalMetalness ?? 0.80,
     roughness: initialTheme?.metalRoughness ?? 0.24
   });
   const darkSteelMat = new THREE.MeshStandardMaterial({
-    color: 0x242c3a,
-    metalness: 0.82,
-    roughness: 0.30
-  });
-  const cabinetMat = new THREE.MeshStandardMaterial({
-    color: initialTheme?.cabinetColor ?? 0x0f766e,
-    roughness: 0.32,
-    metalness: 0.08
-  });
-  const warmCreamMat = new THREE.MeshStandardMaterial({
-    color: 0xfef3c7,
-    roughness: 0.26
-  });
-  const brassMat = new THREE.MeshStandardMaterial({
-    color: 0xf59e0b,
-    metalness: 0.88,
-    roughness: 0.20
-  });
-  const copperMat = new THREE.MeshStandardMaterial({
-    color: 0xd97736,
+    color: 0x1f2633,
     metalness: 0.84,
-    roughness: 0.22
-  });
-  const counterMat = new THREE.MeshPhysicalMaterial({
-    map: tex.woodMap,
-    normalMap: tex.woodNormal,
-    normalScale: new THREE.Vector2(0.8, 0.8),
-    roughness: 0.44,
-    metalness: 0.04,
-    clearcoat: 0.18
+    roughness: 0.28
   });
   const wallMat = new THREE.MeshPhysicalMaterial({
     map: tex.tileMap,
     normalMap: tex.tileNormal,
-    normalScale: new THREE.Vector2(1.0, 1.0),
-    roughness: 0.24,
-    clearcoat: 0.38
+    normalScale: new THREE.Vector2(1.1, 1.1),
+    roughness: 0.28,
+    clearcoat: 0.34
   });
 
-  // --- 1. Deep Enclosed Kitchen Room ---
-  const backWallZ = -14.35;
-  const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
-  backWall.position.set(0, 4.0, backWallZ);
-  backWall.receiveShadow = true;
-  scene.add(backWall);
+  // --- 1. FULL-WIDTH (5.20) & LONG (16.4) 4-LANE 3D SLATTED CONVEYOR PLATFORM ---
+  const beltWidth = 5.20;
+  const beltLength = 16.4;
+  const beltStartZ = -13.70;
+  const beltEndZ = 2.70;
+  const beltCenterZ = (beltStartZ + beltEndZ) * 0.5;
 
-  const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
-  leftWall.position.set(-6.2, 4.0, -3.0);
-  leftWall.rotation.y = Math.PI / 2;
-  scene.add(leftWall);
-
-  const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
-  rightWall.position.set(6.2, 4.0, -3.0);
-  rightWall.rotation.y = -Math.PI / 2;
-  scene.add(rightWall);
-
-  const ceilingBeam = new THREE.Mesh(new THREE.BoxGeometry(15, 0.55, 0.9), counterMat);
-  ceilingBeam.position.set(0, 7.0, backWallZ + 0.45);
-  scene.add(ceilingBeam);
-
-  // --- 2. Back Kitchen Counter, Built-In Oven & Cabinets ---
-  const backCounterBase = new THREE.Mesh(new THREE.BoxGeometry(12.6, 1.55, 1.3), cabinetMat);
-  backCounterBase.position.set(0, 0.78, backWallZ + 0.68);
-  scene.add(backCounterBase);
-
-  const backCounterTop = new THREE.Mesh(new THREE.BoxGeometry(12.7, 0.12, 1.38), warmCreamMat);
-  backCounterTop.position.set(0, 1.58, backWallZ + 0.70);
-  scene.add(backCounterTop);
-
-  const ovenFace = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.35, 1.24),
-    new THREE.MeshStandardMaterial({ map: createOvenFrontTexture(), roughness: 0.3 })
+  // Solid lower industrial conveyor chassis
+  const chassis = new THREE.Mesh(
+    new THREE.BoxGeometry(beltWidth + 0.56, 1.35, beltLength + 0.25),
+    darkSteelMat
   );
-  ovenFace.position.set(-3.55, 0.78, backWallZ + 1.34);
-  scene.add(ovenFace);
+  chassis.position.set(0, -0.72, beltCenterZ);
+  chassis.receiveShadow = true;
+  scene.add(chassis);
 
-  [-5.05, 3.20].forEach((cx) => {
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.98, 1.12, 0.05), cabinetMat);
-    door.position.set(cx, 0.78, backWallZ + 1.34);
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 10), brassMat);
-    knob.position.set(cx + 0.32, 0.98, backWallZ + 1.39);
-    scene.add(door, knob);
-  });
-
-  // --- 3. Sunlit Window + Valance + Knife Strip + Wall Clock ---
-  const winFrame = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.60, 0.12), warmCreamMat);
-  winFrame.position.set(-3.95, 3.95, backWallZ + 0.10);
-  const winGlass = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.94, 1.38),
-    new THREE.MeshBasicMaterial({ map: createWindowTexture() })
-  );
-  winGlass.position.set(-3.95, 3.95, backWallZ + 0.17);
-  const valance = new THREE.Mesh(
-    new THREE.BoxGeometry(2.28, 0.35, 0.24),
-    new THREE.MeshStandardMaterial({ map: tex.checkerMap, roughness: 0.72 })
-  );
-  valance.position.set(-3.95, 4.64, backWallZ + 0.22);
-  scene.add(winFrame, winGlass, valance);
-
-  const knifeBar = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.08, 0.05), darkSteelMat);
-  knifeBar.position.set(-3.90, 2.70, backWallZ + 0.08);
-  scene.add(knifeBar);
-  [-4.24, -3.90, -3.56].forEach((kx, i) => {
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34 - i * 0.03, 0.016), steelMat);
-    blade.position.set(kx, 2.66, backWallZ + 0.12);
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.18, 0.032), darkSteelMat);
-    grip.position.set(kx, 2.42, backWallZ + 0.12);
-    scene.add(blade, grip);
-  });
-
-  const clockDisc = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.40, 0.40, 0.06, 24),
-    new THREE.MeshStandardMaterial({ map: createClockTexture(), roughness: 0.25 })
-  );
-  clockDisc.rotation.x = Math.PI / 2;
-  clockDisc.position.set(3.35, 5.05, backWallZ + 0.10);
-  scene.add(clockDisc);
-
-  // --- 4. Wide 4-Chute Commercial Range Hood + Chapter-Themed Backlit Sign ---
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(5.35, 1.25, 1.65), steelMat);
-  hood.position.set(0, 4.05, backWallZ + 0.88);
-  hood.castShadow = true;
-  scene.add(hood);
-
-  const hoodChimney = new THREE.Mesh(new THREE.BoxGeometry(1.65, 2.4, 0.95), steelMat);
-  hoodChimney.position.set(0, 5.7, backWallZ + 0.50);
-  scene.add(hoodChimney);
-
-  const ledMat = new THREE.MeshStandardMaterial({
-    color: 0xfffbeb,
-    emissive: initialTheme?.ledColor ?? 0xffc864,
-    emissiveIntensity: 2.0
-  });
-  const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(4.95, 0.07, 0.16), ledMat);
-  ledStrip.position.set(0, 3.40, backWallZ + 1.60);
-  scene.add(ledStrip);
-
-  const brandSignMat = new THREE.MeshStandardMaterial({
-    map: createBrandSignTexture('MAHALLE BÜFESİ', initialTheme),
-    emissive: 0xd97706,
-    emissiveIntensity: 0.22,
-    roughness: 0.28
-  });
-  const brandSign = new THREE.Mesh(new THREE.PlaneGeometry(3.45, 0.86), brandSignMat);
-  brandSign.position.set(0, 4.05, backWallZ + 1.72);
-  scene.add(brandSign);
-
-  // --- 5. Four Rows of Theme-Synced Enamel Pendant Lamps ---
-  const lampShadeMats = [0, 1, 2].map((idx) =>
-    new THREE.MeshPhysicalMaterial({
-      color: initialTheme?.lampColors?.[idx] ?? [0xdc2626, 0xeab308, 0x0d9488][idx],
-      roughness: 0.20,
-      clearcoat: 0.65,
-      side: THREE.DoubleSide
-    })
-  );
-
-  [-10.8, -7.2, -3.6, 0.0].forEach((pz, rowIdx) => {
-    [-2.55, 0.0, 2.55].forEach((lx, colIdx) => {
-      const matIdx = (colIdx + (rowIdx % 2 === 1 && colIdx !== 1 ? 2 : 0)) % 3;
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 2.1, 8), darkSteelMat);
-      cord.position.set(lx, 6.0, pz);
-      const shade = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.29, 20, 1, true), lampShadeMats[matIdx]);
-      shade.position.set(lx, 4.92, pz);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 12), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-      bulb.position.set(lx, 4.84, pz);
-      scene.add(cord, shade, bulb);
-    });
-  });
-
-  // --- 6. Back-Counter Appliances ---
-  const espressoBody = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.60, 0.42), cabinetMat);
-  espressoBody.position.set(-3.30, 1.94, backWallZ + 0.82);
-  const espressoTray = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.06, 0.50), steelMat);
-  espressoTray.position.set(-3.30, 1.66, backWallZ + 0.86);
-  const coffeeMug = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.07, 0.06, 0.14, 14),
-    new THREE.MeshPhysicalMaterial({ color: 0xfacc15, roughness: 0.18, clearcoat: 0.7 })
-  );
-  coffeeMug.position.set(-3.30, 1.76, backWallZ + 0.98);
-  scene.add(espressoBody, espressoTray, coffeeMug);
-
-  const toaster = new THREE.Mesh(
-    new THREE.BoxGeometry(0.50, 0.34, 0.32),
-    new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.2, clearcoat: 0.8 })
-  );
-  toaster.position.set(-4.22, 1.78, backWallZ + 0.82);
-  const toast = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.058), new THREE.MeshStandardMaterial({ color: 0xc26919, roughness: 0.8 }));
-  toast.position.set(-4.22, 1.98, backWallZ + 0.82);
-  scene.add(toaster, toast);
-
-  [-3.12, 3.12].forEach((px, idx) => {
-    const pan = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.30, 0.26, 0.06, 20),
-      idx === 0 ? copperMat : new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.25, clearcoat: 0.6 })
-    );
-    pan.rotation.x = Math.PI / 2;
-    pan.position.set(px, 2.90, backWallZ + 0.60);
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.42, 0.032), darkSteelMat);
-    handle.position.set(px, 3.22, backWallZ + 0.60);
-    scene.add(pan, handle);
-  });
-
-  const rightShelf = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.08, 0.60), counterMat);
-  rightShelf.position.set(4.15, 3.60, backWallZ + 0.38);
-  scene.add(rightShelf);
-
-  [0xdc2626, 0xeab308, 0x16a34a, 0x0284c7].forEach((col, i) => {
-    const jar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08, 0.08, 0.23, 12),
-      new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.2, clearcoat: 0.8 })
-    );
-    jar.position.set(3.48 + i * 0.22, 3.76, backWallZ + 0.44);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.086, 0.05, 12), brassMat);
-    cap.position.set(3.48 + i * 0.22, 3.89, backWallZ + 0.44);
-    scene.add(jar, cap);
-  });
-
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.24, 14), new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.65 }));
-  pot.position.set(4.68, 3.76, backWallZ + 0.44);
-  const basil = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 1), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.42 }));
-  basil.position.set(4.68, 3.98, backWallZ + 0.44);
-  scene.add(pot, basil);
-
-  const fridgeBody = new THREE.Mesh(
-    new THREE.BoxGeometry(1.55, 3.20, 1.15),
-    new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.20, clearcoat: 0.85 })
-  );
-  fridgeBody.position.set(4.50, 1.62, backWallZ + 0.88);
-  const fridgeHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.80, 10), steelMat);
-  fridgeHandle.position.set(3.86, 2.08, backWallZ + 1.48);
-  scene.add(fridgeBody, fridgeHandle);
-
-  // --- 7. SPLIT ISLAND COUNTER + REAL 3D RECESSED DROP-CHUTE PIT ---
-  const mainCounterBase = new THREE.Mesh(new THREE.BoxGeometry(11.8, 1.45, 16.4), counterMat);
-  mainCounterBase.position.set(0, -0.72, -5.60);
-  mainCounterBase.receiveShadow = true;
-  scene.add(mainCounterBase);
-
-  const mainCounterTrim = new THREE.Mesh(new THREE.BoxGeometry(11.84, 0.08, 16.44), steelMat);
-  mainCounterTrim.position.set(0, -0.02, -5.60);
-  scene.add(mainCounterTrim);
-
-  const dropPitBottom = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.74, 1.04),
-    new THREE.MeshStandardMaterial({ map: createDropGapTexture(), roughness: 0.75 })
-  );
-  dropPitBottom.rotation.x = -Math.PI / 2;
-  dropPitBottom.position.set(0, -0.62, 3.11);
-  scene.add(dropPitBottom);
-
-  const pitWallMat = new THREE.MeshStandardMaterial({ color: 0x161b22, roughness: 0.7, metalness: 0.35 });
-  const pitBackWall = new THREE.Mesh(new THREE.PlaneGeometry(4.74, 0.68), pitWallMat);
-  pitBackWall.position.set(0, -0.30, 2.60);
-  scene.add(pitBackWall);
-
-  [-4.12, 4.12].forEach((bx) => {
-    const sideBridge = new THREE.Mesh(new THREE.BoxGeometry(3.55, 1.45, 1.04), counterMat);
-    sideBridge.position.set(bx, -0.72, 3.11);
-    scene.add(sideBridge);
-  });
-
-  const frontLedgeBase = new THREE.Mesh(new THREE.BoxGeometry(11.8, 1.45, 2.0), counterMat);
-  frontLedgeBase.position.set(0, -0.72, 4.62);
-  frontLedgeBase.receiveShadow = true;
-  scene.add(frontLedgeBase);
-
-  const frontLedgeTrim = new THREE.Mesh(new THREE.BoxGeometry(11.84, 0.08, 2.04), steelMat);
-  frontLedgeTrim.position.set(0, -0.02, 4.62);
-  scene.add(frontLedgeTrim);
-
-  const pitFrontRim = new THREE.Mesh(new THREE.BoxGeometry(4.78, 0.09, 0.09), steelMat);
-  pitFrontRim.position.set(0, 0.01, 3.62);
-  scene.add(pitFrontRim);
-
-  // --- 8. LEFT SIDE KITCHEN EQUIPMENT ---
-  const fryerBody = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.76, 1.38), steelMat);
-  fryerBody.position.set(-3.12, 0.38, -9.0);
-  const fryerFront = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.06, 0.66),
-    new THREE.MeshStandardMaterial({ map: createFryerFrontTexture(), roughness: 0.3 })
-  );
-  fryerFront.position.set(-3.12, 0.38, -8.30);
-  scene.add(fryerBody, fryerFront);
-
-  const fryMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.52 });
-  [-3.36, -2.88].forEach((bx) => {
-    const basket = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.72), darkSteelMat);
-    basket.position.set(bx, 0.82, -9.04);
-    const bHandle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.38), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 }));
-    bHandle.position.set(bx, 0.88, -8.52);
-    scene.add(basket, bHandle);
-
-    for (let f = 0; f < 5; f++) {
-      const fry = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.15, 0.048), fryMat);
-      fry.position.set(bx + (f - 2) * 0.056, 0.92, -9.0 + (f % 2) * 0.12);
-      fry.rotation.z = (f - 2) * 0.12;
-      scene.add(fry);
-    }
-  });
-
-  const grillFrame = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.26, 2.35), steelMat);
-  grillFrame.position.set(-3.12, 0.13, -3.60);
-  const grillPlate = new THREE.Mesh(
-    new THREE.BoxGeometry(0.96, 0.04, 2.12),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.35 })
-  );
-  grillPlate.position.set(-3.12, 0.27, -3.60);
-  scene.add(grillFrame, grillPlate);
-
-  [-3.38, -3.12, -2.86].forEach((kx) => {
-    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 12), new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.3 }));
-    knob.rotation.x = Math.PI / 2;
-    knob.position.set(kx, 0.14, -2.41);
-    scene.add(knob);
-  });
-
-  [-4.25, -3.55, -2.90].forEach((gz) => {
-    const gp = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.07, 16), new THREE.MeshStandardMaterial({ color: 0x4e1f0e, roughness: 0.52 }));
-    gp.position.set(-3.12, 0.31, gz);
-    scene.add(gp);
-  });
-
-  const steamParticles = [];
-  const steamGeo = new THREE.SphereGeometry(0.092, 8, 8);
-  const steamMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.28 });
-  for (let s = 0; s < 9; s++) {
-    const puff = new THREE.Mesh(steamGeo, steamMat.clone());
-    puff.position.set(
-      -3.12 + (Math.random() - 0.5) * 0.45,
-      0.38 + Math.random() * 1.3,
-      -3.60 + (Math.random() - 0.5) * 1.3
-    );
-    puff.userData.speed = 0.38 + Math.random() * 0.24;
-    scene.add(puff);
-    steamParticles.push(puff);
-  }
-
-  [
-    { z: -0.15, col: 0x22c55e },
-    { z:  0.65, col: 0xdc2626 },
-    { z:  1.45, col: 0xfacc15 }
-  ].forEach(({ z, col }) => {
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.20, 0.15, 16), steelMat);
-    bowl.position.set(-3.02, 0.08, z);
-    const fill = new THREE.Mesh(
-      new THREE.SphereGeometry(0.22, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
-      new THREE.MeshStandardMaterial({ color: col, roughness: 0.48 })
-    );
-    fill.position.set(-3.02, 0.11, z);
-    scene.add(bowl, fill);
-  });
-
-  // --- 9. RIGHT SIDE KITCHEN EQUIPMENT ---
-  const dispBase = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.34, 1.55), steelMat);
-  dispBase.position.set(3.12, 0.17, -8.6);
-  scene.add(dispBase);
-
-  [
-    { z: -9.05, col: 0xf97316 },
-    { z: -8.60, col: 0xef4444 },
-    { z: -8.15, col: 0xfacc15 }
-  ].forEach(({ z, col }) => {
-    const tank = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.18, 0.64, 16),
-      new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.12, clearcoat: 0.9, transparent: true, opacity: 0.88 })
-    );
-    tank.position.set(3.10, 0.66, z);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.195, 0.06, 16), darkSteelMat);
-    cap.position.set(3.10, 1.00, z);
-    scene.add(tank, cap);
-  });
-
-  const sideCutBoard = new THREE.Mesh(
-    new THREE.BoxGeometry(0.84, 0.05, 1.35),
-    new THREE.MeshStandardMaterial({ color: 0xd99b52, roughness: 0.55 })
-  );
-  sideCutBoard.position.set(3.04, 0.03, -1.35);
-  scene.add(sideCutBoard);
-
-  [
-    { x: 2.88, z: -4.45, col: 0xdc2626 },
-    { x: 3.18, z: -4.32, col: 0xeab308 },
-    { x: 2.88, z: -4.02, col: 0xfffbeb },
-    { x: 3.18, z: -3.88, col: 0x22c55e },
-    { x: 2.88, z: -3.55, col: 0x6b2108 },
-    { x: 3.18, z: -3.42, col: 0xf97316 }
-  ].forEach(({ x, z, col }) => {
-    const bMat = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.24, clearcoat: 0.55 });
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.32, 14), bMat);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.12, 12), bMat);
-    body.position.set(x, 0.17, z);
-    tip.position.set(x, 0.39, z);
-    body.castShadow = true;
-    scene.add(body, tip);
-  });
-
-  const boxMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.72 });
-  const stripeMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.65 });
-  for (let b = 0; b < 4; b++) {
-    const box = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.15, 0.58), boxMat);
-    box.position.set(3.06, 0.08 + b * 0.152, 1.05);
-    box.rotation.y = (b % 2 === 0 ? 1 : -1) * 0.08;
-    const band = new THREE.Mesh(new THREE.BoxGeometry(0.59, 0.038, 0.59), stripeMat);
-    band.position.set(3.06, 0.08 + b * 0.152, 1.05);
-    band.rotation.y = box.rotation.y;
-    scene.add(box, band);
-  }
-
-  // --- 10. WIDER (4.44) & LONGER (16.2) 4-LANE Commercial Conveyor Belt ---
-  const beltWidth = 4.44;
-  const beltLength = 16.2;
-  const beltCenterZ = -5.50;
-
+  // High-res 1024x1024 PBR rubber belt surface (Albedo + Normal + Roughness)
   const beltMat = new THREE.MeshStandardMaterial({
     map: tex.beltMap,
     normalMap: tex.beltNormal,
-    normalScale: new THREE.Vector2(1.1, 1.1),
-    roughness: 0.48,
-    metalness: 0.18
+    normalScale: new THREE.Vector2(1.3, 1.3),
+    roughnessMap: tex.beltRoughness,
+    roughness: 0.85,
+    metalness: 0.22
   });
 
   const beltMesh = new THREE.Mesh(new THREE.BoxGeometry(beltWidth, 0.14, beltLength), beltMat);
@@ -1397,31 +1595,63 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
   beltMesh.receiveShadow = true;
   scene.add(beltMesh);
 
+  // REAL MOVING 3D BELT SLATS scrolling seamlessly down the conveyor!
+  const slatCount = 26;
+  const slatSpacing = beltLength / slatCount;
+  const slatGeo = new THREE.BoxGeometry(beltWidth - 0.10, 0.022, 0.11);
+  const slatMat = new THREE.MeshStandardMaterial({
+    color: initialTheme?.beltSlatColor ?? 0x2c3340,
+    metalness: 0.55,
+    roughness: 0.32
+  });
+  const beltSlats = [];
+  for (let i = 0; i < slatCount; i++) {
+    const slat = new THREE.Mesh(slatGeo, slatMat);
+    slat.position.set(0, 0.144, beltStartZ + i * slatSpacing);
+    slat.receiveShadow = true;
+    scene.add(slat);
+    beltSlats.push(slat);
+  }
+
+  // Heavy ribbed front steel roller
   const frontRoller = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.095, 0.095, beltWidth + 0.08, 20),
+    new THREE.CylinderGeometry(0.115, 0.115, beltWidth + 0.14, 24),
     steelMat
   );
   frontRoller.rotation.z = Math.PI / 2;
-  frontRoller.position.set(0, 0.075, 2.62);
+  frontRoller.position.set(0, 0.075, beltEndZ + 0.02);
   scene.add(frontRoller);
 
-  // Side Rails + Emissive Accent Glow Strips (lights up Chapter 6 Neon & Chapters 9-10 Gold/Michelin)
+  // Recessed dark drop-pit right in front of the roller
+  const dropPitBottom = new THREE.Mesh(
+    new THREE.PlaneGeometry(beltWidth + 0.45, 1.25),
+    new THREE.MeshStandardMaterial({ map: createDropGapTexture(), roughness: 0.78 })
+  );
+  dropPitBottom.rotation.x = -Math.PI / 2;
+  dropPitBottom.position.set(0, -0.64, beltEndZ + 0.62);
+  scene.add(dropPitBottom);
+
+  // Sculpted beveled side rails + glowing chapter accent strips
   const railGlowMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    emissive: initialTheme?.railGlowColor ?? 0x000000,
-    emissiveIntensity: initialTheme?.railGlowIntensity ?? 0,
-    roughness: 0.18
+    emissive: initialTheme?.railGlowColor ?? 0xf59e0b,
+    emissiveIntensity: initialTheme?.railGlowIntensity ?? 0.25,
+    roughness: 0.16
   });
   const railGlowStrips = [];
 
-  [-2.28, 2.28].forEach((x) => {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.28, beltLength + 0.18), steelMat);
-    rail.position.set(x, 0.14, beltCenterZ);
+  [-(beltWidth * 0.5 + 0.09), beltWidth * 0.5 + 0.09].forEach((x) => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.30, beltLength + 0.24), steelMat);
+    rail.position.set(x, 0.15, beltCenterZ);
     rail.castShadow = true;
     scene.add(rail);
 
-    const glowStrip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.036, beltLength + 0.12), railGlowMat);
-    glowStrip.position.set(x, 0.292, beltCenterZ);
+    const bumper = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, beltLength + 0.26), darkSteelMat);
+    bumper.position.set(x, 0.03, beltCenterZ);
+    scene.add(bumper);
+
+    const glowStrip = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.042, beltLength + 0.16), railGlowMat);
+    glowStrip.position.set(x, 0.315, beltCenterZ);
     glowStrip.visible = (initialTheme?.railGlowIntensity ?? 0) > 0.01;
     scene.add(glowStrip);
     railGlowStrips.push(glowStrip);
@@ -1429,109 +1659,116 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
 
   // Glowing Lane Alignment Strip (visible in Slide Mode)
   const laneHighlightMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.02, 1.70),
+    new THREE.PlaneGeometry(1.16, 1.85),
     new THREE.MeshBasicMaterial({
       color: 0xfbbf24,
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.26,
       depthWrite: false
     })
   );
   laneHighlightMesh.rotation.x = -Math.PI / 2;
-  laneHighlightMesh.position.set(0, 0.154, 1.72);
+  laneHighlightMesh.position.set(0, 0.162, 1.75);
   laneHighlightMesh.visible = false;
   scene.add(laneHighlightMesh);
 
-  // --- 11. 4 Wide Overhead Stainless Food Chutes ---
+  // --- 2. 4 Wide Overhead Stainless Chutes + Chapter Backlit Overhead Sign ---
   lanes.forEach((laneX) => {
-    const chute = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.38, 1.40, 22), steelMat);
-    chute.position.set(laneX, 2.35, -13.45);
+    const chute = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.44, 1.45, 22), steelMat);
+    chute.position.set(laneX, 2.38, -13.50);
     chute.rotation.x = 0.28;
     chute.castShadow = true;
     scene.add(chute);
 
-    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.035, 10, 22), darkSteelMat);
-    lip.position.set(laneX, 1.68, -13.25);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.04, 10, 22), darkSteelMat);
+    lip.position.set(laneX, 1.70, -13.28);
     lip.rotation.x = Math.PI / 2 + 0.28;
     scene.add(lip);
   });
 
-  // --- 12. Front Maple Prep Board ---
-  const prepBoardMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(1.62, 0.085, 1.12),
-    new THREE.MeshStandardMaterial({ map: createPrepBoardTexture(), roughness: 0.44 })
-  );
-  prepBoardMesh.position.set(0, 0.05, handZ);
-  prepBoardMesh.receiveShadow = true;
-  scene.add(prepBoardMesh);
+  const brandSignMat = new THREE.MeshStandardMaterial({
+    map: createBrandSignTexture('SOKAK YEMEK KAMYONU', initialTheme),
+    emissive: 0xd97706,
+    emissiveIntensity: 0.24,
+    roughness: 0.26
+  });
+  const brandSign = new THREE.Mesh(new THREE.PlaneGeometry(3.85, 0.92), brandSignMat);
+  brandSign.position.set(0, 4.15, -12.60);
+  scene.add(brandSign);
 
-  // --- 13. Front-Left Brass Service Bell ---
-  const servePos = new THREE.Vector3(-2.72, 0.14, 4.30);
-  const bellBase = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.25, 0.06, 20), darkSteelMat);
-  bellBase.position.set(-2.68, 0.04, 4.10);
-  const bellDome = new THREE.Mesh(
-    new THREE.SphereGeometry(0.19, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
-    brassMat
-  );
-  bellDome.position.set(-2.68, 0.07, 4.10);
-  const bellPin = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.06, 12), darkSteelMat);
-  bellPin.position.set(-2.68, 0.26, 4.10);
-  scene.add(bellBase, bellDome, bellPin);
+  // --- 3. Lazy-Cached Container for All 10 Completely Different 3D Kitchen Architectures ---
+  const archCache = new Map();
+  let activeArchGroup = null;
 
-  // --- 14. Right-Edge Peeking Bright-Red Step Trash Can ---
-  const trashPos = new THREE.Vector3(2.78, 0.0, 4.25);
-  const trashBinGroup = new THREE.Group();
-  trashBinGroup.position.copy(trashPos);
+  function ensureArchVisible(archKey) {
+    const key = archKey || 'foodTruck';
+    if (activeArchGroup && activeArchGroup.userData.archKey === key) return;
 
-  const customTrash = getCustomModelClone('trashCan');
-  const trashLidPivot = new THREE.Group();
-  trashLidPivot.position.set(0, 0.86, -0.32);
-
-  if (customTrash) {
-    trashBinGroup.add(customTrash);
-  } else {
-    const trashBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.36, 0.31, 0.84, 24),
-      new THREE.MeshPhysicalMaterial({ map: createTrashLabelTexture(), roughness: 0.24, clearcoat: 0.68 })
-    );
-    trashBody.rotation.y = -Math.PI / 2;
-    trashBody.position.y = 0.42;
-    trashBody.castShadow = true;
-    trashBinGroup.add(trashBody);
-
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.028, 10, 24), steelMat);
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.84;
-    const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.16), darkSteelMat);
-    pedal.position.set(0, 0.04, 0.32);
-    trashBinGroup.add(rim, pedal);
-
-    const trashLid = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.068, 24), steelMat);
-    trashLid.position.set(0, 0, 0.32);
-    const lidHandle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.046, 0.046), darkSteelMat);
-    lidHandle.position.set(0, 0.046, 0.32);
-    trashLidPivot.add(trashLid, lidHandle);
+    if (activeArchGroup) activeArchGroup.visible = false;
+    let grp = archCache.get(key);
+    if (!grp) {
+      grp = buildArchitectureGroup(key, wallMat, steelMat, darkSteelMat, tex.checkerMap);
+      grp.userData.archKey = key;
+      scene.add(grp);
+      archCache.set(key, grp);
+    }
+    grp.visible = true;
+    activeArchGroup = grp;
   }
 
-  trashBinGroup.add(trashLidPivot);
-  scene.add(trashBinGroup);
+  ensureArchVisible(initialArch);
 
   const kitchenObj = {
     beltTexture: tex.beltMap,
     beltNormal: tex.beltNormal,
-    brandSignMat,
+    beltRoughness: tex.beltRoughness,
     frontRoller,
     laneHighlightMesh,
-    trashLidPivot,
-    trashTargetPos: new THREE.Vector3(trashPos.x, 0.74, trashPos.z),
-    serveTargetPos: servePos,
-    prepBoardMesh,
-    steamParticles,
+    // Off-screen fling arcs (right side = trash toss + clatter SFX, left side = served!)
+    trashTargetPos: new THREE.Vector3(4.15, 0.45, 4.10),
+    serveTargetPos: new THREE.Vector3(-4.15, 0.35, 4.25),
     activeThemeId: -1,
     activeSignTitle: '',
 
-    applyTheme(chapterId, theme, signTitle, targetScene, lights) {
+    updateBelt(dt, speed, elapsed) {
+      // Scroll high-res PBR belt maps + rotate front steel roller
+      const uvStep = dt * speed * 0.44;
+      this.beltTexture.offset.y -= uvStep;
+      if (this.beltNormal) this.beltNormal.offset.y -= uvStep;
+      if (this.beltRoughness) this.beltRoughness.offset.y -= uvStep;
+      frontRoller.rotation.x += dt * speed * 3.8;
+
+      // Advance physical 3D belt slats and wrap seamlessly back to top
+      const zStep = dt * speed;
+      for (let i = 0; i < beltSlats.length; i++) {
+        const s = beltSlats[i];
+        s.position.z += zStep;
+        if (s.position.z > beltEndZ) {
+          s.position.z -= beltLength;
+        }
+      }
+
+      // Animate active architecture hero props (fire pulse, swaying Tokyo lanterns, rotating Michelin chandelier)
+      const animParts = activeArchGroup?.userData?.animParts;
+      if (animParts && animParts.length > 0) {
+        for (let i = 0; i < animParts.length; i++) {
+          const a = animParts[i];
+          if (a.kind === 'firePulse') {
+            const flicker = 0.96 + Math.sin(elapsed * 14) * 0.04 + Math.cos(elapsed * 23) * 0.03;
+            a.mesh.scale.setScalar(flicker);
+          } else if (a.kind === 'lanternSway') {
+            a.mesh.rotation.z = Math.sin(elapsed * 1.9 + a.phase) * 0.09;
+          } else if (a.kind === 'chandelierSpin') {
+            a.mesh.rotation.y = elapsed * 0.25;
+          }
+        }
+      }
+    },
+
+    applyTheme(chapterId, archKey, theme, signTitle, targetScene, lights) {
       if (!theme) return;
+
+      ensureArchVisible(archKey);
 
       if (this.activeThemeId !== chapterId) {
         this.activeThemeId = chapterId;
@@ -1540,43 +1777,40 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
         const prevOffY = this.beltTexture ? this.beltTexture.offset.y : 0;
         tPack.beltMap.offset.y = prevOffY;
         tPack.beltNormal.offset.y = prevOffY;
+        tPack.beltRoughness.offset.y = prevOffY;
 
         wallMat.map = tPack.wallMap;
         wallMat.normalMap = tPack.wallNormal;
-        wallMat.roughness = theme.wallStyle === 'brick' ? 0.72 : (theme.wallStyle.includes('Marble') ? 0.14 : 0.24);
-        wallMat.clearcoat = theme.wallStyle === 'brick' ? 0.05 : (theme.wallStyle.includes('Marble') ? 0.80 : 0.38);
+        wallMat.roughness = theme.wallStyle === 'brick'
+          ? 0.76
+          : theme.wallStyle.includes('Marble')
+            ? 0.14
+            : 0.28;
+        wallMat.clearcoat = theme.wallStyle === 'brick'
+          ? 0.04
+          : theme.wallStyle.includes('Marble')
+            ? 0.85
+            : 0.34;
         wallMat.needsUpdate = true;
-
-        counterMat.map = tPack.counterMap;
-        counterMat.normalMap = tPack.counterNormal;
-        const isMarble = theme.counterStyle === 'marble' || theme.counterStyle === 'darkMarble';
-        counterMat.roughness = isMarble ? 0.16 : (theme.counterStyle === 'stone' ? 0.30 : 0.44);
-        counterMat.clearcoat = isMarble ? 0.85 : (theme.counterStyle === 'stone' ? 0.40 : 0.18);
-        counterMat.needsUpdate = true;
 
         beltMat.map = tPack.beltMap;
         beltMat.normalMap = tPack.beltNormal;
+        beltMat.roughnessMap = tPack.beltRoughness;
         beltMat.needsUpdate = true;
         this.beltTexture = tPack.beltMap;
         this.beltNormal = tPack.beltNormal;
+        this.beltRoughness = tPack.beltRoughness;
+
+        slatMat.color.setHex(theme.beltSlatColor ?? 0x2c3340);
 
         steelMat.color.setHex(theme.metalColor ?? 0xdbe3ec);
-        steelMat.metalness = theme.metalMetalness ?? 0.78;
+        steelMat.metalness = theme.metalMetalness ?? 0.80;
         steelMat.roughness = theme.metalRoughness ?? 0.24;
-
-        cabinetMat.color.setHex(theme.cabinetColor ?? 0x0f766e);
-        ledMat.emissive.setHex(theme.ledColor ?? 0xffc864);
 
         const glowInt = theme.railGlowIntensity ?? 0;
         railGlowMat.emissive.setHex(theme.railGlowColor ?? 0x000000);
         railGlowMat.emissiveIntensity = glowInt;
         railGlowStrips.forEach((s) => { s.visible = glowInt > 0.01; });
-
-        if (Array.isArray(theme.lampColors)) {
-          lampShadeMats.forEach((mat, i) => {
-            mat.color.setHex(theme.lampColors[i % theme.lampColors.length]);
-          });
-        }
 
         if (targetScene && theme.bgHex !== undefined) {
           targetScene.background.setHex(theme.bgHex);
@@ -1589,7 +1823,7 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
           }
           if (lights.sun) {
             lights.sun.color.setHex(theme.sunColor ?? 0xffe7b8);
-            lights.sun.intensity = theme.sunIntensity ?? 1.18;
+            lights.sun.intensity = theme.sunIntensity ?? 1.22;
           }
           if (Array.isArray(lights.points)) {
             lights.points.forEach((pt) => pt.color.setHex(theme.pointColor ?? 0xffbe5c));
