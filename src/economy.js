@@ -1,73 +1,85 @@
+import { t, tIngredient, tOrderTitle } from './i18n.js';
+
 export const INGREDIENTS = {
-  bottomBun: { name: 'Bottom Bun',      short: 'Bottom Bun',   category: 'bun' },
-  topBun:    { name: 'Top Bun',         short: 'Top Bun',      category: 'bun' },
+  bottomBun: { category: 'bun' },
+  topBun:    { category: 'bun' },
 
-  // Proteins
-  patty:     { name: 'Beef Patty',      short: 'Beef',         category: 'protein' },
-  chicken:   { name: 'Crispy Chicken',  short: 'Chicken',      category: 'protein' },
-  sausage:   { name: 'Grilled Sausage', short: 'Sausage',      category: 'protein' },
+  // Proteins (5)
+  patty:   { category: 'protein' },
+  chicken: { category: 'protein' },
+  sausage: { category: 'protein' },
+  fish:    { category: 'protein', seafood: true },
+  salmon:  { category: 'protein', seafood: true },
 
-  // Cheeses & Rich Extras
-  cheese:      { name: 'Cheddar',          short: 'Cheddar',      category: 'extra' },
-  swissCheese: { name: 'Swiss Cheese',     short: 'Swiss',        category: 'extra' },
-  bacon:       { name: 'Crispy Bacon',     short: 'Bacon',        category: 'extra' },
-  friedEgg:    { name: 'Fried Egg',        short: 'Fried Egg',    category: 'extra' },
-  onionRings:  { name: 'Onion Rings',      short: 'Onion Rings',  category: 'extra' },
-  hashBrown:   { name: 'Hash Brown',       short: 'Hash Brown',   category: 'extra' },
-  mushroom:    { name: 'Mushrooms',        short: 'Mushroom',     category: 'extra' },
-  avocado:     { name: 'Avocado',          short: 'Avocado',      category: 'extra' },
+  // Cheeses & Rich Extras (10)
+  cheese:           { category: 'extra' },
+  swissCheese:      { category: 'extra' },
+  halloumi:         { category: 'extra' },
+  bacon:            { category: 'extra' },
+  friedEgg:         { category: 'extra' },
+  onionRings:       { category: 'extra' },
+  hashBrown:        { category: 'extra' },
+  mushroom:         { category: 'extra' },
+  avocado:          { category: 'extra' },
+  caramelizedOnion: { category: 'extra' },
 
-  // Greens & Fresh Veggies
-  lettuce:       { name: 'Lettuce',           short: 'Lettuce',    category: 'veg' },
-  arugula:       { name: 'Arugula',           short: 'Arugula',    category: 'veg' },
-  spinach:       { name: 'Fresh Spinach',     short: 'Spinach',    category: 'veg' },
-  pickles:       { name: 'Pickles',           short: 'Pickles',    category: 'veg' },
-  tomato:        { name: 'Tomato',            short: 'Tomato',     category: 'veg' },
-  onion:         { name: 'Red Onion',         short: 'Onion',      category: 'veg' },
-  jalapeno:      { name: 'Jalapeño',          short: 'Jalapeño',   category: 'veg' },
-  roastedPepper: { name: 'Roasted Pepper',    short: 'Red Pepper', category: 'veg' },
+  // Greens & Fresh Veggies (9)
+  lettuce:       { category: 'veg' },
+  arugula:       { category: 'veg' },
+  spinach:       { category: 'veg' },
+  pickles:       { category: 'veg' },
+  tomato:        { category: 'veg' },
+  onion:         { category: 'veg' },
+  jalapeno:      { category: 'veg' },
+  roastedPepper: { category: 'veg' },
+  lemon:         { category: 'veg' },
 
-  // 8 Distinct Sauces
-  mayo:         { name: 'Mayonnaise',       short: 'Mayo',          category: 'sauce' },
-  ketchup:      { name: 'Ketchup',          short: 'Ketchup',       category: 'sauce' },
-  mustard:      { name: 'Mustard',          short: 'Mustard',       category: 'sauce' },
-  ranch:        { name: 'Ranch Sauce',      short: 'Ranch',         category: 'sauce' },
-  bbq:          { name: 'BBQ Sauce',        short: 'BBQ',           category: 'sauce' },
-  sriracha:     { name: 'Spicy Sriracha',   short: 'Sriracha',      category: 'sauce' },
-  garlicMayo:   { name: 'Garlic Herb Mayo', short: 'Garlic Mayo',   category: 'sauce' },
-  honeyMustard: { name: 'Honey Mustard',    short: 'Honey Mustard', category: 'sauce' },
+  // Sauces (10)
+  mayo:         { category: 'sauce' },
+  ketchup:      { category: 'sauce' },
+  mustard:      { category: 'sauce' },
+  ranch:        { category: 'sauce' },
+  bbq:          { category: 'sauce' },
+  sriracha:     { category: 'sauce' },
+  garlicMayo:   { category: 'sauce' },
+  honeyMustard: { category: 'sauce' },
+  tartar:       { category: 'sauce' },
+  truffleMayo:  { category: 'sauce' },
 
-  // 8 Distinct Spoiled / Burnt Hazards (instant trash + level fail)
-  burntPatty:    { name: 'Burnt Meat',     short: 'Burnt Meat',     category: 'spoiled' },
-  burntBread:    { name: 'Burnt Bread',    short: 'Burnt Bread',    category: 'spoiled' },
-  burntSausage:  { name: 'Burnt Sausage',  short: 'Burnt Sausage',  category: 'spoiled' },
-  spoiledTomato: { name: 'Spoiled Tomato', short: 'Spoiled Tomato', category: 'spoiled' },
-  rottenLettuce: { name: 'Rotten Lettuce', short: 'Rotten Lettuce', category: 'spoiled' },
-  moldyCheese:   { name: 'Moldy Cheese',   short: 'Moldy Cheese',   category: 'spoiled' },
-  rottenOnion:   { name: 'Rotten Onion',   short: 'Rotten Onion',   category: 'spoiled' },
-  spoiledSauce:  { name: 'Spoiled Sauce',  short: 'Spoiled Sauce',  category: 'spoiled' }
+  // Spoiled / Burnt Hazards (9)
+  burntPatty:    { category: 'spoiled' },
+  burntBread:    { category: 'spoiled' },
+  burntSausage:  { category: 'spoiled' },
+  spoiledTomato: { category: 'spoiled' },
+  rottenLettuce: { category: 'spoiled' },
+  moldyCheese:   { category: 'spoiled' },
+  rottenOnion:   { category: 'spoiled' },
+  spoiledSauce:  { category: 'spoiled' },
+  spoiledFish:   { category: 'spoiled', seafood: true }
 };
 
-export const PROTEIN_KEYS = ['patty', 'chicken', 'sausage'];
+export const LAND_PROTEIN_KEYS = ['patty', 'chicken', 'sausage'];
+export const SEAFOOD_PROTEIN_KEYS = ['fish', 'salmon'];
+export const PROTEIN_KEYS = [...LAND_PROTEIN_KEYS, ...SEAFOOD_PROTEIN_KEYS];
 
 export const EXTRA_KEYS = [
-  'cheese', 'swissCheese', 'bacon', 'friedEgg',
-  'onionRings', 'hashBrown', 'mushroom', 'avocado'
+  'cheese', 'swissCheese', 'halloumi', 'bacon', 'friedEgg',
+  'onionRings', 'hashBrown', 'mushroom', 'avocado', 'caramelizedOnion'
 ];
 
 export const VEG_KEYS = [
   'lettuce', 'arugula', 'spinach', 'pickles',
-  'tomato', 'onion', 'jalapeno', 'roastedPepper'
+  'tomato', 'onion', 'jalapeno', 'roastedPepper', 'lemon'
 ];
 
 export const SAUCE_KEYS = [
-  'mayo', 'ketchup', 'mustard', 'ranch',
-  'bbq', 'sriracha', 'garlicMayo', 'honeyMustard'
+  'mayo', 'ketchup', 'mustard', 'ranch', 'bbq',
+  'sriracha', 'garlicMayo', 'honeyMustard', 'tartar', 'truffleMayo'
 ];
 
 export const SPOILED_KEYS = [
   'burntPatty', 'burntBread', 'burntSausage', 'spoiledTomato',
-  'rottenLettuce', 'moldyCheese', 'rottenOnion', 'spoiledSauce'
+  'rottenLettuce', 'moldyCheese', 'rottenOnion', 'spoiledSauce', 'spoiledFish'
 ];
 
 export const EDIBLE_POOL = [
@@ -78,29 +90,78 @@ export const EDIBLE_POOL = [
   'topBun'
 ];
 
-const SINGLE_PROTEINS = [
-  { title: 'Beef Burger',    reqs: [{ key: 'patty',   target: 1 }] },
-  { title: 'Chicken Burger', reqs: [{ key: 'chicken', target: 1 }] },
-  { title: 'Sausage Burger', reqs: [{ key: 'sausage', target: 1 }] }
+/**
+ * Culinary pairing map ("related" extras per protein family).
+ * Related toppings pay higher arcade points (+60 -> +40 -> +25 -> +10 -> 0)
+ * than neutral toppings (+30 -> +20 -> +10 -> +5 -> 0).
+ */
+const PROTEIN_PAIRINGS = {
+  patty: [
+    'cheese', 'swissCheese', 'halloumi', 'bacon', 'friedEgg', 'onionRings',
+    'caramelizedOnion', 'mushroom', 'hashBrown', 'pickles', 'jalapeno',
+    'tomato', 'onion', 'bbq', 'ketchup', 'mustard', 'truffleMayo', 'sriracha'
+  ],
+  sausage: [
+    'cheese', 'halloumi', 'friedEgg', 'caramelizedOnion', 'roastedPepper',
+    'mushroom', 'pickles', 'jalapeno', 'onion', 'ketchup', 'mustard',
+    'bbq', 'sriracha', 'garlicMayo'
+  ],
+  chicken: [
+    'swissCheese', 'cheese', 'bacon', 'avocado', 'hashBrown', 'onionRings',
+    'lettuce', 'pickles', 'tomato', 'mayo', 'garlicMayo', 'ranch',
+    'honeyMustard', 'sriracha'
+  ],
+  fish: [
+    'tartar', 'lemon', 'lettuce', 'arugula', 'spinach', 'pickles',
+    'onion', 'avocado', 'mayo', 'garlicMayo', 'roastedPepper'
+  ],
+  salmon: [
+    'tartar', 'truffleMayo', 'lemon', 'avocado', 'arugula', 'spinach',
+    'lettuce', 'onion', 'roastedPepper', 'swissCheese', 'garlicMayo'
+  ]
+};
+
+// Diminishing-returns arcade score tables (indexed by prior occurrences on burger)
+const REQ_HIT_POINTS = 150;
+const RELATED_EXTRA_POINTS = [60, 40, 25, 10, 0];
+const NEUTRAL_EXTRA_POINTS = [30, 20, 10, 5, 0];
+const SERVE_BASE_BONUS = 300;
+const SERVE_PER_SEC_BONUS = 15;
+
+const LAND_SINGLES = [
+  { titleKey: 'beef_burger',    reqs: [{ key: 'patty',   target: 1 }] },
+  { titleKey: 'chicken_burger', reqs: [{ key: 'chicken', target: 1 }] },
+  { titleKey: 'sausage_burger', reqs: [{ key: 'sausage', target: 1 }] }
 ];
 
-const COMBO_PROTEINS = [
-  { title: 'Beef + Sausage',  reqs: [{ key: 'patty',   target: 1 }, { key: 'sausage', target: 1 }] },
-  { title: 'Chicken + Bacon', reqs: [{ key: 'chicken', target: 1 }, { key: 'bacon',   target: 1 }] },
-  { title: 'Double Beef',     reqs: [{ key: 'patty',   target: 2 }] },
-  { title: 'Beef + Chicken',  reqs: [{ key: 'patty',   target: 1 }, { key: 'chicken', target: 1 }] },
-  { title: 'Double Sausage',  reqs: [{ key: 'sausage', target: 2 }] },
-  { title: 'Beef + Bacon',    reqs: [{ key: 'patty',   target: 1 }, { key: 'bacon',   target: 1 }] }
+const SEAFOOD_SINGLES = [
+  { titleKey: 'fish_burger',   reqs: [{ key: 'fish',   target: 1 }] },
+  { titleKey: 'salmon_burger', reqs: [{ key: 'salmon', target: 1 }] }
+];
+
+const LAND_COMBOS = [
+  { titleKey: 'beef_sausage',   reqs: [{ key: 'patty',   target: 1 }, { key: 'sausage', target: 1 }] },
+  { titleKey: 'chicken_bacon',  reqs: [{ key: 'chicken', target: 1 }, { key: 'bacon',   target: 1 }] },
+  { titleKey: 'double_beef',    reqs: [{ key: 'patty',   target: 2 }] },
+  { titleKey: 'beef_chicken',   reqs: [{ key: 'patty',   target: 1 }, { key: 'chicken', target: 1 }] },
+  { titleKey: 'double_sausage', reqs: [{ key: 'sausage', target: 2 }] },
+  { titleKey: 'beef_bacon',     reqs: [{ key: 'patty',   target: 1 }, { key: 'bacon',   target: 1 }] }
+];
+
+const SEAFOOD_COMBOS = [
+  { titleKey: 'double_fish',    reqs: [{ key: 'fish',   target: 2 }] },
+  { titleKey: 'surf_turf',      reqs: [{ key: 'patty',  target: 1 }, { key: 'fish',    target: 1 }] },
+  { titleKey: 'salmon_avocado', reqs: [{ key: 'salmon', target: 1 }, { key: 'avocado', target: 1 }] }
 ];
 
 const DOUBLE_QTY_POOL = [
-  'mushroom', 'cheese', 'swissCheese', 'bacon',
-  'pickles', 'tomato', 'jalapeno', 'onionRings'
+  'mushroom', 'cheese', 'swissCheese', 'halloumi', 'bacon',
+  'pickles', 'tomato', 'jalapeno', 'onionRings', 'caramelizedOnion'
 ];
 
 const FORBIDDEN_POOL = [
-  'mayo', 'ketchup', 'mustard', 'ranch', 'bbq', 'sriracha',
-  'onion', 'pickles', 'jalapeno', 'mushroom', 'tomato', 'roastedPepper'
+  'mayo', 'ketchup', 'mustard', 'ranch', 'bbq', 'sriracha', 'tartar',
+  'onion', 'pickles', 'jalapeno', 'mushroom', 'tomato', 'roastedPepper', 'lemon'
 ];
 
 function shuffle(arr) {
@@ -117,35 +178,70 @@ function pickRandom(arr) {
 }
 
 /**
- * Generates the single signature burger order for a level (1..100).
+ * Builds the set of culinary-paired ("related") extra keys for a generated order.
+ */
+function buildRelatedSet(requirements) {
+  const related = new Set();
+  for (const r of requirements) {
+    const list = PROTEIN_PAIRINGS[r.key];
+    if (list) {
+      list.forEach((k) => related.add(k));
+    }
+  }
+  if (related.size === 0) {
+    PROTEIN_PAIRINGS.patty.forEach((k) => related.add(k));
+  }
+  return Array.from(related);
+}
+
+/**
+ * Generates the signature 1-burger order for a given level (1..100).
+ * Stores language-neutral keys so live TR <-> EN switching updates UI immediately.
  */
 export function generateLevelOrder(levelConfig) {
   const useCombo = levelConfig.allowComboProtein && (levelConfig.level >= 70 || Math.random() < 0.65);
-  const base = useCombo ? pickRandom(COMBO_PROTEINS) : pickRandom(SINGLE_PROTEINS);
+
+  let base;
+  if (levelConfig.seafoodSpotlight) {
+    // Chapter 3 (Coastal Seafood Grill) spotlights Fish & Salmon burgers
+    const pool = useCombo ? SEAFOOD_COMBOS : SEAFOOD_SINGLES;
+    base = Math.random() < 0.78 ? pickRandom(pool) : pickRandom(LAND_SINGLES);
+  } else if (levelConfig.allowSeafood) {
+    const pool = useCombo
+      ? [...LAND_COMBOS, ...SEAFOOD_COMBOS]
+      : [...LAND_SINGLES, ...SEAFOOD_SINGLES];
+    base = pickRandom(pool);
+  } else {
+    base = pickRandom(useCombo ? LAND_COMBOS : LAND_SINGLES);
+  }
 
   const requirements = base.reqs.map((r) => ({
     key: r.key,
-    label: INGREDIENTS[r.key].short,
     target: r.target
   }));
 
   const usedKeys = new Set(requirements.map((r) => r.key));
+  const relatedKeys = buildRelatedSet(requirements);
   let remainingTags = levelConfig.requiredTags || 0;
 
-  // Guarantee a sauce requirement in sauce-enabled chapters so sauces shine
+  // Prefer a culinary-paired sauce when sauce requirement is active
   if (levelConfig.requireSauce && remainingTags > 0) {
-    const sauceKey = pickRandom(SAUCE_KEYS);
+    const pairedSauces = SAUCE_KEYS.filter((k) => relatedKeys.includes(k) && !usedKeys.has(k));
+    const saucePool = pairedSauces.length > 0 ? pairedSauces : SAUCE_KEYS.filter((k) => !usedKeys.has(k));
+    const sauceKey = pickRandom(saucePool);
     usedKeys.add(sauceKey);
-    requirements.push({
-      key: sauceKey,
-      label: INGREDIENTS[sauceKey].short,
-      target: 1
-    });
+    requirements.push({ key: sauceKey, target: 1 });
     remainingTags -= 1;
   }
 
-  // Add remaining required toppings (with 2x extra quantities in mid/late chapters)
-  const toppingCandidates = shuffle([...EXTRA_KEYS, ...VEG_KEYS].filter((k) => !usedKeys.has(k)));
+  // Pick additional required toppings (favoring culinary pairings so recipes feel authentic)
+  const pairedToppings = shuffle(
+    [...EXTRA_KEYS, ...VEG_KEYS].filter((k) => relatedKeys.includes(k) && !usedKeys.has(k))
+  );
+  const otherToppings = shuffle(
+    [...EXTRA_KEYS, ...VEG_KEYS].filter((k) => !relatedKeys.includes(k) && !usedKeys.has(k))
+  );
+  const toppingCandidates = [...pairedToppings, ...otherToppings];
   let doubleApplied = false;
 
   for (let i = 0; i < remainingTags && i < toppingCandidates.length; i++) {
@@ -161,35 +257,29 @@ export function generateLevelOrder(levelConfig) {
     const target = canDouble ? 2 : 1;
     if (canDouble) doubleApplied = true;
 
-    requirements.push({
-      key,
-      label: INGREDIENTS[key].short,
-      target
-    });
+    requirements.push({ key, target });
   }
 
-  // Add forbidden ("✕ No X") rules that never conflict with required items
+  // Forbidden ("✕ No X") rules that never conflict with required ingredients
   const numForbidden = levelConfig.maxForbidden || 0;
   const forbiddenCandidates = shuffle(FORBIDDEN_POOL.filter((k) => !usedKeys.has(k)));
-  const forbidden = forbiddenCandidates.slice(0, numForbidden).map((key) => ({
-    key,
-    label: INGREDIENTS[key].short
-  }));
+  const forbidden = forbiddenCandidates.slice(0, numForbidden).map((key) => ({ key }));
 
   const totalRequiredItems = requirements.reduce((sum, r) => sum + r.target, 0);
   const minFillings = Math.max(levelConfig.minFillings || 2, totalRequiredItems);
 
   return {
-    title: base.title,
+    titleKey: base.titleKey,
     requirements,
     forbidden,
+    relatedKeys,
     minFillings,
     totalRequiredItems
   };
 }
 
 /**
- * Computes live check-off progress for the top ORDER bar and smart spawner.
+ * Computes live check-off status with dynamically localized labels (TR / EN).
  */
 export function getOrderProgress(order, addedKeys) {
   const fillings = addedKeys.filter((k) => k !== 'bottomBun' && k !== 'topBun');
@@ -211,16 +301,27 @@ export function getOrderProgress(order, addedKeys) {
       allReqsDone = false;
       neededKeys.push(req.key);
     }
-    return { ...req, current, done };
+    return {
+      ...req,
+      label: tIngredient(req.key, true),
+      current,
+      done
+    };
   });
+
+  const forbidden = order.forbidden.map((f) => ({
+    ...f,
+    label: tIngredient(f.key, true)
+  }));
 
   const fillingsCount = fillings.length;
   const minFillingsMet = fillingsCount >= order.minFillings;
   const allRequirementsMet = allReqsDone && minFillingsMet;
 
   return {
+    title: tOrderTitle(order.titleKey),
     requirements,
-    forbidden: order.forbidden,
+    forbidden,
     fillingsCount,
     minFillings: order.minFillings,
     showFillingsTag: order.minFillings > order.totalRequiredItems,
@@ -232,36 +333,55 @@ export function getOrderProgress(order, addedKeys) {
 }
 
 /**
- * Evaluates catching/tapping a single ingredient under the 1-Heart rule.
+ * Calculates Top Bun serve completion bonus (base + time remaining bonus * x2 turbo multiplier).
  */
-export function evaluateIngredientAction(order, addedKeysBefore, tappedKey) {
+export function calculateServeBonus(secondsRemaining, scoreMultiplier = 1) {
+  const base = SERVE_BASE_BONUS + Math.max(0, Math.floor(secondsRemaining)) * SERVE_PER_SEC_BONUS;
+  return Math.round(base * scoreMultiplier);
+}
+
+/**
+ * Evaluates catching/tapping a single ingredient with:
+ * - 1-Heart instant fail for spoiled/forbidden/premature Top Bun
+ * - Full arcade points (+150) for order requirements
+ * - Culinary pairing bonus (+60 -> +40 -> +25 -> +10 -> 0) for related toppings
+ * - Diminishing returns (+30 -> +20 -> +10 -> +5 -> 0) for neutral & repeated toppings
+ */
+export function evaluateIngredientAction(order, addedKeysBefore, tappedKey, options = {}) {
+  const scoreMultiplier = options.scoreMultiplier || 1;
   const ing = INGREDIENTS[tappedKey];
   if (!ing) {
-    return { status: 'extra_ok', label: '', becameReady: false, completedReqCount: 0 };
+    return { status: 'extra_ok', points: 0, label: '', becameReady: false, completedReqCount: 0 };
   }
 
+  // 1. Spoiled / burnt hazard -> instant fail
   if (ing.category === 'spoiled') {
     return {
       status: 'spoiled_fail',
-      reason: `Yuck! ${ing.name} ruined the burger!`
+      points: 0,
+      reason: t('failSpoiled', { item: tIngredient(tappedKey, false) })
     };
   }
 
+  // 2. Forbidden topping -> instant fail
   const forbiddenMatch = order.forbidden.find((f) => f.key === tappedKey);
   if (forbiddenMatch) {
     return {
       status: 'forbidden_fail',
-      reason: `Customer asked for NO ${forbiddenMatch.label}!`
+      points: 0,
+      reason: t('failForbidden', { item: tIngredient(tappedKey, true) })
     };
   }
 
   const before = getOrderProgress(order, addedKeysBefore);
 
+  // 3. Top Bun -> complete burger or fail if incomplete
   if (tappedKey === 'topBun') {
     if (before.allRequirementsMet) {
       return {
         status: 'top_bun_win',
-        quote: `Thanks! Delicious ${order.title}!`
+        points: 0, // Serve bonus calculated in main.js with live timer
+        quote: t('winQuote', { title: tOrderTitle(order.titleKey) })
       };
     }
 
@@ -269,18 +389,20 @@ export function evaluateIngredientAction(order, addedKeysBefore, tappedKey) {
     if (missingReq) {
       const remaining = missingReq.target - missingReq.current;
       const reason = missingReq.target > 1
-        ? `Needed ${remaining} more ${missingReq.label}!`
-        : `Missing ${missingReq.label}!`;
-      return { status: 'top_bun_fail', reason };
+        ? t('failMissingMore', { count: remaining, item: missingReq.label })
+        : t('failMissingOne', { item: missingReq.label });
+      return { status: 'top_bun_fail', points: 0, reason };
     }
 
     const needMore = order.minFillings - before.fillingsCount;
     return {
       status: 'top_bun_fail',
-      reason: `Too empty! Needed ${needMore} more topping${needMore > 1 ? 's' : ''}!`
+      points: 0,
+      reason: t('failTooEmpty', { count: needMore })
     };
   }
 
+  // 4. Valid edible ingredient -> evaluate requirement hit vs. paired/diminishing extra
   const afterKeys = [...addedKeysBefore, tappedKey];
   const after = getOrderProgress(order, afterKeys);
 
@@ -290,39 +412,88 @@ export function evaluateIngredientAction(order, addedKeysBefore, tappedKey) {
   const becameReady = !before.allRequirementsMet && after.allRequirementsMet;
 
   if (advancedExplicitReq) {
-    const label = reqAfter.target > 1
-      ? `${reqAfter.label} ${reqAfter.current}/${reqAfter.target}!`
-      : `✓ ${reqAfter.label}!`;
+    const pts = Math.round(REQ_HIT_POINTS * scoreMultiplier);
+    const shortName = tIngredient(tappedKey, true);
+    const baseLabel = reqAfter.target > 1
+      ? `${shortName} ${reqAfter.current}/${reqAfter.target}`
+      : `✓ ${shortName}`;
     return {
       status: 'requirement_hit',
-      label,
+      points: pts,
+      basePoints: REQ_HIT_POINTS,
+      isRelated: true,
+      isRepeat: false,
+      label: `${baseLabel} +${pts}`,
       becameReady,
       completedReqCount: after.completedReqCount
     };
   }
 
+  // Count how many times this exact extra was already stacked (excluding required slots)
+  const priorTotal = addedKeysBefore.filter((k) => k === tappedKey).length;
+  const reqTarget = reqBefore ? reqBefore.target : 0;
+  const priorExtraRepeats = Math.max(0, priorTotal - reqTarget);
+
+  const isRelated = Boolean(order.relatedKeys && order.relatedKeys.includes(tappedKey));
+  const table = isRelated ? RELATED_EXTRA_POINTS : NEUTRAL_EXTRA_POINTS;
+  const basePoints = table[Math.min(priorExtraRepeats, table.length - 1)];
+  const points = Math.round(basePoints * scoreMultiplier);
+  const isRepeat = priorExtraRepeats > 0;
+  const shortName = tIngredient(tappedKey, true);
+
+  let label;
+  if (points <= 0) {
+    label = `${shortName} (${t('zeroPtsLabel')})`;
+  } else if (isRepeat) {
+    label = `+${points} (${t('repeatLabel')})`;
+  } else if (isRelated) {
+    label = `${shortName} +${points} ★`;
+  } else {
+    label = `${shortName} +${points}`;
+  }
+
   return {
     status: 'extra_ok',
-    label: `+${ing.short}`,
+    points,
+    basePoints,
+    isRelated,
+    isRepeat,
+    repeatCount: priorExtraRepeats + 1,
+    label,
     becameReady,
     completedReqCount: after.completedReqCount
   };
 }
 
 /**
- * Anti-clumping, category-balanced conveyor spawner:
- * - Blocks back-to-back identical items and stops multiple beefs/sausages from spawning together.
- * - Reserves ~25% of general edible spawns for Sauces so all 8 sauces appear frequently.
- * - Smoothly assists with needed order items and Top Buns without spamming them.
+ * Checks whether an ingredient is hazardous for the current order
+ * (used by the 15s 'Temizle' joker to zap both spoiled & forbidden items off the belt).
+ */
+export function isBadForOrder(order, key) {
+  const ing = INGREDIENTS[key];
+  if (!ing) return false;
+  if (ing.category === 'spoiled') return true;
+  if (order && order.forbidden && order.forbidden.some((f) => f.key === key)) return true;
+  return false;
+}
+
+/**
+ * Anti-clumping, category-balanced, Temizle-aware conveyor spawner:
+ * - During 'Temizle' (cleanActive = true): ZERO spoiled/forbidden items; sends strictly
+ *   needed order ingredients (or Top Buns + safe related toppings once order goals are met).
+ * - Normal mode: prevents protein clustering, reserves ~25% of general edible drops for sauces,
+ *   and introduces Fish & Salmon smoothly once seafood is unlocked.
  */
 export function pickNextSpawnIngredient({
   levelConfig,
   order,
   addedKeys,
   recentHistory = [],
-  activeNearTopKeys = []
+  activeNearTopKeys = [],
+  cleanActive = false
 }) {
   const prog = getOrderProgress(order, addedKeys);
+  const forbiddenSet = new Set((order.forbidden || []).map((f) => f.key));
   const last4 = recentHistory.slice(-4);
   const last2 = recentHistory.slice(-2);
 
@@ -331,8 +502,35 @@ export function pickNextSpawnIngredient({
     nearCounts[k] = (nearCounts[k] || 0) + 1;
   }
 
+  // --- TEMİZLE JOKER MODE (15 seconds of pure needed/safe spawns) ---
+  if (cleanActive) {
+    if (prog.neededKeys.length > 0) {
+      // 80% directly needed order ingredients, 20% safe related bonus toppings
+      if (Math.random() < 0.80) {
+        const freshNeeded = prog.neededKeys.filter((k) => k !== recentHistory[recentHistory.length - 1]);
+        return pickRandom(freshNeeded.length > 0 ? freshNeeded : prog.neededKeys);
+      }
+    } else {
+      // Order requirements complete -> generously supply Top Bun + safe related extras
+      if (!last2.includes('topBun') && Math.random() < 0.56) {
+        return 'topBun';
+      }
+    }
+
+    const safeRelated = (order.relatedKeys || []).filter((k) => !forbiddenSet.has(k));
+    const freshSafe = safeRelated.filter((k) => !last2.includes(k));
+    if (freshSafe.length > 0) return pickRandom(freshSafe);
+    if (safeRelated.length > 0) return pickRandom(safeRelated);
+    return 'topBun';
+  }
+
+  // --- NORMAL ANTI-CLUMPING MODE ---
+  const activeProteins = levelConfig.allowSeafood ? PROTEIN_KEYS : LAND_PROTEIN_KEYS;
+  const activeSpoiled = levelConfig.allowSeafood
+    ? SPOILED_KEYS
+    : SPOILED_KEYS.filter((k) => k !== 'spoiledFish');
+
   const isCoolingDown = (key) => {
-    // Proteins get stricter anti-clump cooldown so you never see beef/sausage clusters
     if (PROTEIN_KEYS.includes(key)) {
       if (last4.includes(key)) return true;
       if ((nearCounts[key] || 0) >= 1) return true;
@@ -355,38 +553,37 @@ export function pickNextSpawnIngredient({
 
   const roll = Math.random();
 
-  // 1. Spoiled hazard chance (never two identical spoiled items in a row)
+  // 1. Spoiled hazard chance
   if (roll < levelConfig.spoiledChance) {
-    return pickFreshFrom(SPOILED_KEYS);
+    return pickFreshFrom(activeSpoiled);
   }
 
-  // 2. Top Bun boost once all requirements are green (respects cooldown)
-  if (prog.allRequirementsMet && !isCoolingDown('topBun') && Math.random() < 0.34) {
+  // 2. Top Bun boost once all order goals are satisfied
+  if (prog.allRequirementsMet && !isCoolingDown('topBun') && Math.random() < 0.35) {
     return 'topBun';
   }
 
-  // 3. Fair needed-ingredient assist (only picks items not currently clumping near the top)
-  if (prog.neededKeys.length > 0 && Math.random() < 0.30) {
+  // 3. Fair needed-ingredient assist
+  if (prog.neededKeys.length > 0 && Math.random() < 0.32) {
     const readyNeeded = prog.neededKeys.filter((k) => !isCoolingDown(k));
     if (readyNeeded.length > 0) {
       return pickRandom(readyNeeded);
     }
   }
 
-  // 4. Category-balanced random draw (guarantees rich variety + ~25% sauces!)
+  // 4. Category-balanced draw (guarantees rich variety + ~25% sauces)
   const catRoll = Math.random();
   if (catRoll < 0.25) {
     return pickFreshFrom(SAUCE_KEYS);
   }
-  if (catRoll < 0.43) {
-    // Only spawn an extra protein if fewer than 2 proteins are already near the top of the belt
+  if (catRoll < 0.44) {
     const activeProteinsNearTop = activeNearTopKeys.filter((k) => PROTEIN_KEYS.includes(k)).length;
     if (activeProteinsNearTop < 2) {
-      return pickFreshFrom(PROTEIN_KEYS);
+      return pickFreshFrom(activeProteins);
     }
     return pickFreshFrom(EXTRA_KEYS);
   }
-  if (catRoll < 0.68) {
+  if (catRoll < 0.69) {
     return pickFreshFrom(EXTRA_KEYS);
   }
   if (catRoll < 0.93) {
