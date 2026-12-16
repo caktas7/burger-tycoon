@@ -12,7 +12,7 @@
   <!-- Subtle Full-Screen Joker Edge Glow Overlay (Turbo Gold / Cleanse Cyan) -->
   <div id="effect-overlay"></div>
 
-  <!-- 1. Animated Loading / Splash Screen -->
+  <!-- 1. Warm Arcade Splash Screen -->
   <div id="splash-screen">
     <div class="splash-inner">
       <div class="splash-emblem">🍔</div>
@@ -21,7 +21,7 @@
       <div class="splash-bar-track">
         <div id="splash-bar-fill" class="splash-bar-fill"></div>
       </div>
-      <div id="splash-status" class="splash-status">Mutfak ve tezgah hazırlanıyor...</div>
+      <div id="splash-status" class="splash-status">Mutfak ve bant hazırlanıyor...</div>
     </div>
   </div>
 
@@ -29,14 +29,14 @@
   <div id="modal-onboarding" class="modal-overlay hidden">
     <div class="modal-card onboarding-card">
       <div class="onb-top-row">
-        <div id="onb-badge" class="modal-badge">İLK KURULUM</div>
+        <div id="onb-badge" class="modal-badge">HIZLI KURULUM</div>
         <div class="mini-lang-switch">
           <button id="btn-onb-lang-tr" class="mini-lang-btn active">🇹🇷 TR</button>
           <button id="btn-onb-lang-en" class="mini-lang-btn">🇬🇧 EN</button>
         </div>
       </div>
 
-      <h2 id="onb-title">Nasıl Oynamak İstersin?</h2>
+      <h2 id="onb-title">Kontrol Şeklini Seç</h2>
       <p id="onb-subtitle" class="menu-subtitle">
         Kontrol şeklini istediğin zaman Ayarlar menüsünden değiştirebilirsin.
       </p>
@@ -45,39 +45,38 @@
         <button id="btn-onb-select" class="onb-choice-card active">
           <div id="onb-select-title" class="onb-choice-title">👆 Dokunarak Seç</div>
           <div id="onb-select-desc" class="onb-choice-desc">
-            Banttan geçen malzemelere dokun, doğrudan burgerine uçsun.
+            Banttan geçen malzemelere ve jokerlere dokun, doğrudan burgerine uçsun.
           </div>
         </button>
 
         <button id="btn-onb-slide" class="onb-choice-card">
           <div id="onb-slide-title" class="onb-choice-title">↔️ Kaydırarak Yakala</div>
           <div id="onb-slide-desc" class="onb-choice-desc">
-            Parmağını sağa sola kaydırarak burgeri 4 şeritte gezdir.
+            Parmağını sağa sola kaydırarak 4 şeritten malzeme ve joker yakala.
           </div>
         </button>
       </div>
 
-      <button id="btn-onb-start" class="primary-btn">BAŞLA ▶</button>
+      <button id="btn-onb-start" class="primary-btn">MUTFAĞA GİR ▶</button>
     </div>
   </div>
 
-  <!-- 3. Clean Mobile Home Screen (Live 3D Kitchen Visible Behind) -->
+  <!-- 3. Bright Unobstructed Home Screen (Live Self-Building 3D Burger Visible in Center) -->
   <div id="home-screen" class="hidden">
     <div class="home-top-bar">
-      <div class="home-pills-col">
-        <div class="home-pills-row">
-          <div id="home-progress-pill" class="home-pill">🏆 SVY 1 / 100</div>
-          <div id="home-stars-pill" class="home-pill star-pill">⭐ 0 / 300</div>
-        </div>
-        <div id="home-wallet-pill" class="home-pill wallet-pill">🪙 0</div>
+      <div class="home-pills-row">
+        <div id="home-progress-pill" class="home-pill">🏆 SVY 1 / 200</div>
+        <div id="home-stars-pill" class="home-pill star-pill">⭐ 0 / 600</div>
       </div>
       <button id="btn-home-settings" class="corner-btn" aria-label="Settings">⚙️</button>
     </div>
 
     <div class="home-logo-wrap">
-      <div id="home-chapter-tag" class="home-chapter-tag">BÖLÜM 1 • MAHALLE BÜFESİ</div>
+      <div id="home-chapter-tag" class="home-chapter-tag">BÖLÜM 1 • SOKAK YEMEK KAMYONU</div>
       <h1 id="home-title" class="home-title">BURGER<br /><span>MUTFAĞI</span></h1>
     </div>
+
+    <!-- Open Center Stage: Live 3D burger assembles itself here; tapping it bounces! -->
 
     <div class="home-bottom-actions">
       <button id="btn-home-play" class="hero-play-btn">▶ SEVİYE 1 OYNA</button>
@@ -86,12 +85,10 @@
         <button id="btn-home-levels" class="home-sub-btn">☰ SEVİYELER</button>
         <button id="btn-home-endless" class="home-sub-btn endless-btn">♾️ SONSUZ MOD</button>
       </div>
-
-      <button id="btn-home-shop" class="home-shop-btn">🛒 MAĞAZA</button>
     </div>
   </div>
 
-  <!-- 4. In-Game HUD (Top Score + Top ORDER Card + 3 Tactical Joker Buttons) -->
+  <!-- 4. Clean Compact In-Game HUD (Jokers Roll Directly on the Conveyor Belt!) -->
   <div id="hud" class="hidden">
     <div class="hud-top-stack">
       <div class="hud-bar">
@@ -113,7 +110,7 @@
         </div>
       </div>
 
-      <!-- Top-Screen Compact ORDER Card (Live Check-Off + Boss/Endless Badge) -->
+      <!-- Warm Parchment ORDER Ticket (Live Check-Off) -->
       <div id="order-card">
         <div class="order-row-top">
           <span id="order-badge" class="order-word-badge">SİPARİŞ</span>
@@ -123,24 +120,10 @@
         <div id="order-tags" class="order-row-tags"></div>
       </div>
 
-      <!-- 3 One-Use-Per-Level Tactical Joker Buttons -->
-      <div id="joker-bar" class="joker-bar">
-        <button id="btn-joker-time" class="joker-btn joker-time">
-          <span class="joker-ico">⏱️</span>
-          <span id="lbl-joker-time" class="joker-lbl">+10sn</span>
-        </button>
-
-        <button id="btn-joker-turbo" class="joker-btn joker-turbo">
-          <span class="joker-ico">⚡</span>
-          <span id="lbl-joker-turbo" class="joker-lbl">x2 Hız</span>
-          <span id="cd-joker-turbo" class="joker-cd hidden">10s</span>
-        </button>
-
-        <button id="btn-joker-clean" class="joker-btn joker-clean">
-          <span class="joker-ico">🧹</span>
-          <span id="lbl-joker-clean" class="joker-lbl">Temizle</span>
-          <span id="cd-joker-clean" class="joker-cd hidden">15s</span>
-        </button>
+      <!-- Active Platform Joker Status Pills (only visible while x2 or Temizle is running) -->
+      <div id="joker-status-bar" class="joker-status-bar">
+        <div id="pill-joker-turbo" class="buff-pill turbo hidden">⚡ x2 • 10s</div>
+        <div id="pill-joker-clean" class="buff-pill clean hidden">🧹 TEMİZ • 15s</div>
       </div>
 
       <!-- Customer Reaction Speech Bubble -->
@@ -148,55 +131,34 @@
     </div>
 
     <!-- Subtle Bottom Control Hint -->
-    <div id="control-hint" class="control-hint">BİR MALZEMEYE DOKUNARAK BURGERİNE EKLE</div>
+    <div id="control-hint" class="control-hint">MALZEMELERE & BANT JOKERLERİNE DOKUN</div>
   </div>
 
-  <!-- Floating Ingredient, Score & Joker Feedback -->
+  <!-- Floating Ingredient, Score & Joker Pickup Feedback -->
   <div id="floating-layer"></div>
 
-  <!-- 5. 1–100 Level Select Modal (10 Themed Chapters × 10 Levels + Stars + VIP Boss) -->
+  <!-- 5. 1–200 Level Select Modal (10 Distinct 3D Kitchens × 20 Levels Each) -->
   <div id="modal-levels" class="modal-overlay hidden">
     <div class="modal-card levels-card">
       <div class="modal-header-row">
         <div>
-          <div id="levels-badge" class="modal-badge">100 SEVİYE • 10 MUTFAK TEMASI</div>
+          <div id="levels-badge" class="modal-badge">200 SEVİYE • 10 FARKLI MUTFAK</div>
           <h2 id="levels-title">Seviye Seç</h2>
-          <p id="levels-summary" class="menu-subtitle">Açık: 100/100 • ⭐ 0/300</p>
+          <p id="levels-summary" class="menu-subtitle">Açık: 200/200 • ⭐ 0/600</p>
         </div>
-        <button id="btn-close-levels" class="icon-btn" aria-label="Close">✕</button>
+        <button id="btn-close-levels" class="wood-close-btn" aria-label="Close">✕</button>
       </div>
 
       <div id="chapter-tabs" class="chapter-tabs"></div>
-      <div id="chapter-name-label" class="chapter-name-label">Bölüm 1: Mahalle Büfesi</div>
+      <div id="chapter-name-label" class="chapter-name-label">Bölüm 1: Sokak Yemek Kamyonu</div>
       <div id="level-grid" class="level-grid"></div>
     </div>
   </div>
 
-  <!-- 6. Chef Shop Modal (Cosmetic Serving Plates + Multi-Tier Joker Upgrades) -->
-  <div id="modal-shop" class="modal-overlay hidden">
-    <div class="modal-card shop-card">
-      <div class="modal-header-row">
-        <div>
-          <div id="shop-badge" class="modal-badge">MUTFAK MAĞAZASI</div>
-          <h2 id="shop-title">Ekipman & Yükseltmeler</h2>
-          <p id="shop-wallet-label" class="shop-wallet-line">Bakiye: 🪙 0 Puan</p>
-        </div>
-        <button id="btn-close-shop" class="icon-btn" aria-label="Close">✕</button>
-      </div>
-
-      <div class="shop-tabs">
-        <button id="btn-shop-tab-plates" class="shop-tab-btn active">🍽️ Tabaklar</button>
-        <button id="btn-shop-tab-jokers" class="shop-tab-btn">⚡ Jokerler</button>
-      </div>
-
-      <div id="shop-items-list" class="shop-items-list"></div>
-    </div>
-  </div>
-
-  <!-- 7. Pause Modal -->
+  <!-- 6. Pause Modal -->
   <div id="modal-pause" class="modal-overlay hidden">
     <div class="modal-card">
-      <div id="pause-level-badge" class="modal-badge">SEVİYE 1 • MAHALLE BÜFESİ</div>
+      <div id="pause-level-badge" class="modal-badge">SEVİYE 1 • SOKAK YEMEK KAMYONU</div>
       <h2 id="pause-title" style="margin-bottom: 14px;">Oyun Duraklatıldı</h2>
 
       <div class="btn-stack">
@@ -208,7 +170,7 @@
     </div>
   </div>
 
-  <!-- 8. Settings Modal (TR/EN, Music, SFX, Controls, Haptics, Belt Labels, Remove Ads) -->
+  <!-- 7. Settings Modal (TR/EN, Music, SFX, Controls, Haptics, Remove Ads) -->
   <div id="modal-settings" class="modal-overlay hidden">
     <div class="modal-card">
       <div class="modal-header-row">
@@ -253,19 +215,14 @@
           <button id="btn-ctrl-slide" class="ctrl-btn">↔️ Kaydırarak Yakala</button>
         </div>
         <p id="control-desc" class="setting-help">
-          Banttan geçen malzemelere dokun, doğrudan burgerine uçsun.
+          Banttan geçen malzemelere ve jokerlere dokun, doğrudan burgerine uçsun.
         </p>
       </div>
 
-      <!-- Haptics & Belt Item Callouts Switches -->
-      <div class="setting-group toggle-list-group">
+      <div class="setting-group">
         <div class="switch-row">
           <span id="lbl-setting-haptics">📳 Titreşim</span>
           <button id="btn-toggle-haptics" class="pill-toggle-btn on">AÇIK</button>
-        </div>
-        <div class="switch-row">
-          <span id="lbl-setting-callouts">🏷️ Bant Malzeme İsimleri</span>
-          <button id="btn-toggle-callouts" class="pill-toggle-btn on">AÇIK</button>
         </div>
       </div>
 
@@ -277,11 +234,11 @@
       </div>
 
       <button id="btn-close-settings" class="primary-btn">TAMAM</button>
-      <button id="btn-reset-progress" class="danger-link-btn">İlerlemeyi, Mağazayı ve Skorları Sıfırla</button>
+      <button id="btn-reset-progress" class="danger-link-btn">İlerlemeyi ve Skorları Sıfırla</button>
     </div>
   </div>
 
-  <!-- 9. Level Cleared / Failed / Endless Result Modal (with 3-Star Reveal) -->
+  <!-- 8. Level Cleared / Failed / Endless Result Modal (with 3-Star Reveal) -->
   <div id="modal-result" class="modal-overlay hidden">
     <div class="modal-card result-card">
       <div id="result-badge" class="modal-badge">SEVİYE 1</div>
