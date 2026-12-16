@@ -55,7 +55,12 @@ export const INGREDIENTS = {
   moldyCheese:   { category: 'spoiled' },
   rottenOnion:   { category: 'spoiled' },
   spoiledSauce:  { category: 'spoiled' },
-  spoiledFish:   { category: 'spoiled', seafood: true }
+  spoiledFish:   { category: 'spoiled', seafood: true },
+
+  // Platform 3D Joker Pickups (3) — roll directly down the conveyor lanes
+  jokerTime:  { category: 'joker' },
+  jokerTurbo: { category: 'joker' },
+  jokerClean: { category: 'joker' }
 };
 
 export const LAND_PROTEIN_KEYS = ['patty', 'chicken', 'sausage'];
@@ -82,6 +87,8 @@ export const SPOILED_KEYS = [
   'rottenLettuce', 'moldyCheese', 'rottenOnion', 'spoiledSauce', 'spoiledFish'
 ];
 
+export const JOKER_KEYS = ['jokerTime', 'jokerTurbo', 'jokerClean'];
+
 export const EDIBLE_POOL = [
   ...PROTEIN_KEYS,
   ...EXTRA_KEYS,
@@ -89,6 +96,10 @@ export const EDIBLE_POOL = [
   ...SAUCE_KEYS,
   'topBun'
 ];
+
+export function isJokerKey(key) {
+  return key === 'jokerTime' || key === 'jokerTurbo' || key === 'jokerClean';
+}
 
 /**
  * Culinary pairing map ("related" extras per protein family).
@@ -127,7 +138,6 @@ const RELATED_EXTRA_POINTS = [60, 40, 25, 10, 0];
 const NEUTRAL_EXTRA_POINTS = [30, 20, 10, 5, 0];
 const SERVE_BASE_BONUS = 300;
 const SERVE_PER_SEC_BONUS = 15;
-const BOSS_INTERMEDIATE_BONUS = 420;
 const ENDLESS_BASE_BONUS = 350;
 const ENDLESS_WAVE_STEP_BONUS = 45;
 
@@ -201,18 +211,12 @@ function buildRelatedSet(requirements) {
 }
 
 /**
- * Generates a burger order for standard levels, VIP Boss waves, or Endless Rush.
- * Pass { avoidTitleKey } so Boss Burger #2 and consecutive Endless orders never repeat back-to-back.
+ * Generates a 1-burger signature order for Campaign (Levels 1..200) or Endless Rush.
+ * Pass { avoidTitleKey } in Endless mode so consecutive burgers never repeat back-to-back.
  */
 export function generateLevelOrder(levelConfig, options = {}) {
   const avoidTitleKey = options.avoidTitleKey || null;
-  const isSecondBossBurger = Boolean(options.isSecondBossBurger);
-
-  const useCombo = levelConfig.allowComboProtein && (
-    isSecondBossBurger ||
-    levelConfig.level >= 70 ||
-    Math.random() < 0.65
-  );
+  const useCombo = levelConfig.allowComboProtein && (levelConfig.level >= 140 || Math.random() < 0.65);
 
   let base;
   if (levelConfig.seafoodSpotlight) {
@@ -238,7 +242,6 @@ export function generateLevelOrder(levelConfig, options = {}) {
   const relatedKeys = buildRelatedSet(requirements);
   let remainingTags = levelConfig.requiredTags || 0;
 
-  // Prefer a culinary-paired sauce when sauce requirement is active
   if (levelConfig.requireSauce && remainingTags > 0) {
     const pairedSauces = SAUCE_KEYS.filter((k) => relatedKeys.includes(k) && !usedKeys.has(k));
     const saucePool = pairedSauces.length > 0 ? pairedSauces : SAUCE_KEYS.filter((k) => !usedKeys.has(k));
@@ -248,7 +251,6 @@ export function generateLevelOrder(levelConfig, options = {}) {
     remainingTags -= 1;
   }
 
-  // Pick additional required toppings (favoring culinary pairings)
   const pairedToppings = shuffle(
     [...EXTRA_KEYS, ...VEG_KEYS].filter((k) => relatedKeys.includes(k) && !usedKeys.has(k))
   );
@@ -274,7 +276,6 @@ export function generateLevelOrder(levelConfig, options = {}) {
     requirements.push({ key, target });
   }
 
-  // Forbidden ("✕ No X") rules that never conflict with required ingredients
   const numForbidden = levelConfig.maxForbidden || 0;
   const forbiddenCandidates = shuffle(FORBIDDEN_POOL.filter((k) => !usedKeys.has(k)));
   const forbidden = forbiddenCandidates.slice(0, numForbidden).map((key) => ({ key }));
@@ -347,10 +348,7 @@ export function getOrderProgress(order, addedKeys) {
 }
 
 /**
- * Calculates serve completion bonus:
- * - Standard / Boss Final Burger: base + (remaining seconds * 15) * multiplier
- * - Boss Intermediate Burger (#1 of 2): flat VIP stage bonus * multiplier (saves time bonus for finish)
- * - Endless Mode Burger: wave-escalating bonus * multiplier
+ * Calculates serve completion bonus for Campaign (base + time remaining) or Endless waves.
  */
 export function calculateServeBonus(secondsRemaining, scoreMultiplier = 1, options = {}) {
   if (options.isEndless) {
@@ -358,24 +356,21 @@ export function calculateServeBonus(secondsRemaining, scoreMultiplier = 1, optio
     const base = ENDLESS_BASE_BONUS + (wave - 1) * ENDLESS_WAVE_STEP_BONUS;
     return Math.round(base * scoreMultiplier);
   }
-  if (options.isIntermediateBoss) {
-    return Math.round(BOSS_INTERMEDIATE_BONUS * scoreMultiplier);
-  }
   const base = SERVE_BASE_BONUS + Math.max(0, Math.floor(secondsRemaining)) * SERVE_PER_SEC_BONUS;
   return Math.round(base * scoreMultiplier);
 }
 
 /**
- * Evaluates catching/tapping a single ingredient with:
- * - 1-Heart instant fail for spoiled/forbidden/premature Top Bun
- * - Full arcade points (+150) for order requirements
- * - Culinary pairing bonus (+60 -> +40 -> +25 -> +10 -> 0) for related toppings
- * - Diminishing returns (+30 -> +20 -> +10 -> +5 -> 0) for neutral & repeated toppings
+ * Evaluates catching/tapping a single food ingredient with:
+ * - 1-Heart instant fail for spoiled / forbidden / premature Top Bun
+ * - +150 pts on order requirements
+ * - +60 -> +40 -> +25 -> +10 -> 0 on culinary-paired extras
+ * - +30 -> +20 -> +10 -> +5 -> 0 on neutral & repeated extras
  */
 export function evaluateIngredientAction(order, addedKeysBefore, tappedKey, options = {}) {
   const scoreMultiplier = options.scoreMultiplier || 1;
   const ing = INGREDIENTS[tappedKey];
-  if (!ing) {
+  if (!ing || ing.category === 'joker') {
     return { status: 'extra_ok', points: 0, label: '', becameReady: false, completedReqCount: 0 };
   }
 
@@ -487,18 +482,21 @@ export function evaluateIngredientAction(order, addedKeysBefore, tappedKey, opti
 
 /**
  * Checks whether an ingredient is hazardous for the current order
- * (used by the 'Temizle' joker to zap both spoiled & forbidden items).
+ * (used by the 'Temizle' pickup to zap spoiled & forbidden items off the belt).
  */
 export function isBadForOrder(order, key) {
   const ing = INGREDIENTS[key];
-  if (!ing) return false;
+  if (!ing || ing.category === 'joker') return false;
   if (ing.category === 'spoiled') return true;
   if (order && order.forbidden && order.forbidden.some((f) => f.key === key)) return true;
   return false;
 }
 
 /**
- * Anti-clumping, category-balanced, Temizle-aware conveyor spawner.
+ * Anti-clumping, category-balanced, Platform-Joker & Temizle-aware conveyor spawner:
+ * - Spawns glowing 3D Joker pickups ('jokerTime', 'jokerTurbo', 'jokerClean') directly
+ *   on the conveyor belt when cooldown allows (boosts +10sn odds when clock <= 22s).
+ * - Never stacks multiple jokers simultaneously or spawns an already-active buff.
  */
 export function pickNextSpawnIngredient({
   levelConfig,
@@ -506,8 +504,28 @@ export function pickNextSpawnIngredient({
   addedKeys,
   recentHistory = [],
   activeNearTopKeys = [],
-  cleanActive = false
+  activeBeltKeys = [],
+  cleanActive = false,
+  turboActive = false,
+  levelTimer = 60,
+  jokerSpawnAllowed = false
 }) {
+  // --- 0. PLATFORM 3D JOKER PICKUPS (+10sn, x2, Temizle) ---
+  const hasJokerOnBelt = activeBeltKeys.some((k) => isJokerKey(k));
+  if (jokerSpawnAllowed && !hasJokerOnBelt) {
+    const lowTime = levelTimer <= 22;
+    const jokerChance = lowTime ? 0.11 : 0.06;
+    if (Math.random() < jokerChance) {
+      const candidates = [];
+      // Always eligible for +10sn (weighted higher when clock is running low)
+      candidates.push('jokerTime');
+      if (lowTime) candidates.push('jokerTime', 'jokerTime');
+      if (!turboActive) candidates.push('jokerTurbo');
+      if (!cleanActive) candidates.push('jokerClean');
+      return pickRandom(candidates);
+    }
+  }
+
   const prog = getOrderProgress(order, addedKeys);
   const forbiddenSet = new Set((order.forbidden || []).map((f) => f.key));
   const last4 = recentHistory.slice(-4);
@@ -518,7 +536,7 @@ export function pickNextSpawnIngredient({
     nearCounts[k] = (nearCounts[k] || 0) + 1;
   }
 
-  // --- TEMİZLE JOKER MODE ---
+  // --- TEMİZLE SAFE-BELT MODE (15 seconds of zero spoiled/forbidden spawns) ---
   if (cleanActive) {
     if (prog.neededKeys.length > 0) {
       if (Math.random() < 0.80) {
