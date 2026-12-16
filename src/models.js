@@ -3,6 +3,8 @@ import {
   createKitchenTextures,
   createThemeTextures,
   createContactShadowTexture,
+  createMarblePlateTexture,
+  createBeltCalloutTexture,
   createFoodTextures,
   createBrandSignTexture,
   createWindowTexture,
@@ -17,9 +19,33 @@ import { getCustomModelClone } from './modelLoader.js';
 
 let foodTexCache = null;
 
+// Template cache eliminates per-spawn BufferGeometry & Material GC stutters on Android!
+const foodTemplateCache = new Map();
+const contactShadowGeo = new THREE.PlaneGeometry(1, 1);
+let sharedShadowMatBelt = null;
+let sharedShadowMatStack = null;
+
 function getFoodTex() {
   if (!foodTexCache) foodTexCache = createFoodTextures();
   return foodTexCache;
+}
+
+function getContactShadowMat(stacked) {
+  if (!sharedShadowMatBelt) {
+    sharedShadowMatBelt = new THREE.MeshBasicMaterial({
+      map: createContactShadowTexture(),
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false
+    });
+    sharedShadowMatStack = new THREE.MeshBasicMaterial({
+      map: createContactShadowTexture(),
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false
+    });
+  }
+  return stacked ? sharedShadowMatStack : sharedShadowMatBelt;
 }
 
 function createSauceSwirl(material, withBubbles = false) {
@@ -59,53 +85,27 @@ function createSauceSwirl(material, withBubbles = false) {
 
 function addSpoiledAura(group, colorHex, withFlies = false) {
   const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.72 });
-  const puffs = [];
   for (let i = 0; i < 4; i++) {
     const s = new THREE.Mesh(new THREE.SphereGeometry(0.062 + i * 0.01, 8, 8), mat);
+    s.name = `spoiledPuff_${i}`;
     s.position.set((Math.random() - 0.5) * 0.34, 0.18 + i * 0.12, (Math.random() - 0.5) * 0.34);
     group.add(s);
-    puffs.push(s);
   }
   if (withFlies) {
     const flyMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
-    const flies = [];
     for (let f = 0; f < 3; f++) {
       const fly = new THREE.Mesh(new THREE.SphereGeometry(0.027, 6, 6), flyMat);
+      fly.name = `spoiledFly_${f}`;
       fly.userData.phase = f * 2.1;
       group.add(fly);
-      flies.push(fly);
     }
-    group.userData.flies = flies;
   }
-  group.userData.spoiledPuffs = puffs;
 }
 
 /**
- * Adds a soft grounded contact shadow disc beneath every item
- * so rolling ingredients sit physically on the conveyor belt and stack layers look anchored.
+ * Builds and caches a single reusable PBR template per food type (45 items).
  */
-function attachContactShadow(group, radius = 0.46, opacity = 0.58) {
-  const shadowMat = new THREE.MeshBasicMaterial({
-    map: createContactShadowTexture(),
-    transparent: true,
-    opacity,
-    depthWrite: false
-  });
-  const disc = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), shadowMat);
-  disc.rotation.x = -Math.PI / 2;
-  disc.position.y = 0.008;
-  group.add(disc);
-  group.userData.contactShadow = disc;
-}
-
-/**
- * Loads custom artist .glb from public/models/<type>.glb if present;
- * otherwise builds chunky, normal-mapped clearcoat PBR meshes for all 45 items.
- */
-export function createFoodMesh(type, options = {}) {
-  const withShadow = options.withShadow !== false;
-  const shadowOpacity = options.stacked ? 0.34 : 0.62;
-
+function buildFoodTemplate(type) {
   const customGlb = getCustomModelClone(type);
   if (customGlb) {
     if (type.startsWith('burnt')) addSpoiledAura(customGlb, 0x262626, false);
@@ -119,7 +119,7 @@ export function createFoodMesh(type, options = {}) {
     ) {
       addSpoiledAura(customGlb, 0x84cc16, true);
     }
-    if (withShadow) attachContactShadow(customGlb, 0.48, shadowOpacity);
+    customGlb.userData.shadowRadius = 0.48;
     return customGlb;
   }
 
@@ -178,13 +178,12 @@ export function createFoodMesh(type, options = {}) {
     dome.castShadow = dome.receiveShadow = true;
     group.add(dome);
 
-    // Glossy toasted sesame seeds
     const seedGeo = new THREE.SphereGeometry(0.019, 6, 6);
     seedGeo.scale(1.65, 0.5, 0.9);
     const seedMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.32 });
     for (let i = 0; i < 32; i++) {
-      const phi = 0.14 + Math.random() * 0.62;
-      const theta = (i / 32) * Math.PI * 2 + Math.random() * 0.2;
+      const phi = 0.14 + (i % 5) * 0.12 + 0.03;
+      const theta = (i / 32) * Math.PI * 2;
       const r = 0.454;
       const seed = new THREE.Mesh(seedGeo, seedMat);
       seed.position.set(r * Math.sin(phi) * Math.cos(theta), r * Math.cos(phi) * 0.68, r * Math.sin(phi) * Math.sin(theta));
@@ -261,7 +260,6 @@ export function createFoodMesh(type, options = {}) {
     height = 0.145;
     shadowRadius = 0.50;
   } else if (type === 'fish') {
-    // Crispy Golden Breaded Fish Fillet (Distinct Sculpted Tapered Fillet Shape)
     const shape = new THREE.Shape();
     shape.moveTo(-0.46, 0.0);
     shape.bezierCurveTo(-0.44, 0.32, -0.05, 0.38, 0.26, 0.26);
@@ -295,7 +293,6 @@ export function createFoodMesh(type, options = {}) {
     height = 0.152;
     shadowRadius = 0.52;
   } else if (type === 'salmon') {
-    // Glossy Flame-Grilled Atlantic Salmon Fillet with White Striations & Skin Rim
     const shape = new THREE.Shape();
     shape.moveTo(-0.42, -0.26);
     shape.quadraticCurveTo(0.0, -0.34, 0.44, -0.22);
@@ -329,7 +326,6 @@ export function createFoodMesh(type, options = {}) {
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
 
-    // Subtle crisp dark silver-brown seared skin base
     const skin = new THREE.Mesh(
       new THREE.BoxGeometry(0.76, 0.022, 0.46),
       new THREE.MeshStandardMaterial({ color: 0x3f434a, roughness: 0.45, metalness: 0.25 })
@@ -361,7 +357,6 @@ export function createFoodMesh(type, options = {}) {
     height = 0.05;
     shadowRadius = 0.48;
   } else if (type === 'halloumi') {
-    // 2 Thick Grilled Creamy Halloumi Slabs with Dark Golden Grill Lines
     const mat = new THREE.MeshPhysicalMaterial({
       map: tex.halloumiMap,
       normalMap: tex.halloumiNormal,
@@ -458,7 +453,6 @@ export function createFoodMesh(type, options = {}) {
     group.add(mesh);
     height = 0.118;
   } else if (type === 'caramelizedOnion') {
-    // Glossy Mound of Sweet Amber Caramelized Onion Strands
     const mat = new THREE.MeshPhysicalMaterial({
       map: tex.caramelizedOnionMap,
       roughness: 0.16,
@@ -536,7 +530,7 @@ export function createFoodMesh(type, options = {}) {
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
       const leaf = new THREE.Mesh(new THREE.CircleGeometry(0.17, 7), leafMat);
-      leaf.rotation.x = -Math.PI / 2 + (Math.random() - 0.5) * 0.25;
+      leaf.rotation.x = -Math.PI / 2 + ((i % 3) - 1) * 0.08;
       leaf.scale.set(1.55, 0.65, 1);
       leaf.position.set(Math.cos(a) * 0.23, 0.038 + (i % 2) * 0.018, Math.sin(a) * 0.23);
       leaf.rotation.z = a;
@@ -614,7 +608,6 @@ export function createFoodMesh(type, options = {}) {
     group.add(mesh);
     height = 0.062;
   } else if (type === 'lemon') {
-    // 2 Bright Juicy Fresh Lemon Wheels (Signature Seafood Topping!)
     const lemonTopMat = new THREE.MeshPhysicalMaterial({ map: tex.lemonMap, roughness: 0.10, clearcoat: 0.96 });
     const zestSideMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.35 });
     const mats = [zestSideMat, lemonTopMat, lemonTopMat];
@@ -755,7 +748,6 @@ export function createFoodMesh(type, options = {}) {
     addSpoiledAura(group, 0x84cc16, true);
     height = 0.054;
   } else if (type === 'spoiledFish') {
-    // Grey-Green Spoiled Fish Fillet with Stink Cloud & Flies
     const shape = new THREE.Shape();
     shape.moveTo(-0.44, 0.0);
     shape.bezierCurveTo(-0.42, 0.28, -0.05, 0.34, 0.24, 0.24);
@@ -788,20 +780,184 @@ export function createFoodMesh(type, options = {}) {
     height = 0.14;
   }
 
-  if (withShadow) {
-    attachContactShadow(group, shadowRadius, shadowOpacity);
-  }
   group.userData.layerHeight = height;
+  group.userData.shadowRadius = shadowRadius;
   return group;
 }
 
 /**
- * Builds the WIDER (4.44) & LONGER (16.2) 4-lane commercial kitchen with live 10-chapter theming:
- * - Conveyor spans z = -13.60 to z = +2.60 (width = 4.44 across 4 chunky tappable lanes)
- * - Real 3D Recessed Drop-Chute Pit (z = +2.60 to +3.62) separating belt from front prep ledge
- * - Dedicated Front Prep Ledge (z = +3.62 to +5.60) with Maple Prep Board at handZ = 4.46
- * - Peeking Red Step Trash Can at right edge (x = +2.78) & Brass Service Bell on left (x = -2.68)
- * - Exposes kitchen.applyTheme(chapterId, theme, signTitle, scene, lights) to transform all 10 chapters live!
+ * Clones from the per-item PBR template cache (zero geometry/material re-allocations
+ * during gameplay) and wires up cloned spoiled puffs, flies, and grounded contact shadow.
+ */
+export function createFoodMesh(type, options = {}) {
+  const withShadow = options.withShadow !== false;
+  const stacked = Boolean(options.stacked);
+
+  let template = foodTemplateCache.get(type);
+  if (!template) {
+    template = buildFoodTemplate(type);
+    foodTemplateCache.set(type, template);
+  }
+
+  const clone = template.clone(true);
+  clone.userData.layerHeight = template.userData.layerHeight;
+  clone.userData.shadowRadius = template.userData.shadowRadius || 0.48;
+
+  // Bind cloned animation children so moving puffs/flies never mutate the cached template
+  const puffs = [];
+  const flies = [];
+  clone.traverse((child) => {
+    if (child.name && child.name.startsWith('spoiledPuff_')) {
+      puffs.push(child);
+    } else if (child.name && child.name.startsWith('spoiledFly_')) {
+      flies.push(child);
+    }
+  });
+  if (puffs.length > 0) clone.userData.spoiledPuffs = puffs;
+  if (flies.length > 0) clone.userData.flies = flies;
+
+  if (withShadow) {
+    const r = clone.userData.shadowRadius;
+    const disc = new THREE.Mesh(contactShadowGeo, getContactShadowMat(stacked));
+    disc.scale.set(r * 2, r * 2, 1);
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = 0.008;
+    clone.add(disc);
+    clone.userData.contactShadow = disc;
+  }
+
+  return clone;
+}
+
+export function clearFoodTemplateCache() {
+  foodTemplateCache.clear();
+}
+
+/**
+ * Creates a crisp floating label sprite mounted above a conveyor ingredient
+ * so players can identify sauces (Tartar, Ranch, Garlic Mayo, Truffle Mayo) at a glance.
+ */
+export function createBeltCalloutSprite(label, style = 'normal') {
+  const tex = createBeltCalloutTexture(label, style);
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(0.92, 0.26, 1);
+  sprite.position.set(0, 0.42, 0);
+  sprite.renderOrder = 10;
+  return sprite;
+}
+
+/**
+ * Builds the player's equipped Chef Shop Cosmetic Serving Plate:
+ * 'classic' | 'skillet' | 'marble' | 'neon' | 'michelin'
+ * Auto-loads public/models/plate_<id>.glb if present.
+ */
+export function createServingPlateMesh(plateId = 'classic') {
+  const custom = getCustomModelClone(`plate_${plateId}`);
+  if (custom) return custom;
+
+  const grp = new THREE.Group();
+
+  if (plateId === 'skillet') {
+    // Matte Seasoned Cast-Iron Skillet with Side Handle
+    const ironMat = new THREE.MeshStandardMaterial({
+      color: 0x1c1917,
+      roughness: 0.62,
+      metalness: 0.72
+    });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.48, 0.09, 32), ironMat);
+    base.castShadow = base.receiveShadow = true;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.53, 0.036, 10, 32), ironMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.04;
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.13), ironMat);
+    handle.position.set(0.68, 0.02, 0.14);
+    handle.rotation.y = -0.22;
+    handle.castShadow = true;
+    grp.add(base, rim, handle);
+  } else if (plateId === 'marble') {
+    // Polished White Carrara Marble Slab with Gold Accent Rim
+    const marbleMat = new THREE.MeshPhysicalMaterial({
+      map: createMarblePlateTexture(),
+      roughness: 0.10,
+      clearcoat: 0.95,
+      clearcoatRoughness: 0.08
+    });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.92, roughness: 0.16 });
+    const slab = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.52, 0.085, 36), marbleMat);
+    slab.castShadow = slab.receiveShadow = true;
+    const goldRim = new THREE.Mesh(new THREE.TorusGeometry(0.555, 0.018, 10, 36), goldMat);
+    goldRim.rotation.x = Math.PI / 2;
+    goldRim.position.y = 0.036;
+    grp.add(slab, goldRim);
+  } else if (plateId === 'neon') {
+    // Dark Carbon Cyber Tray with Glowing Cyan Neon Rim
+    const carbonMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0f172a,
+      roughness: 0.22,
+      metalness: 0.65,
+      clearcoat: 0.85
+    });
+    const neonMat = new THREE.MeshStandardMaterial({
+      color: 0x67e8f9,
+      emissive: 0x06b6d4,
+      emissiveIntensity: 2.2,
+      roughness: 0.15
+    });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.48, 0.085, 24), carbonMat);
+    base.castShadow = base.receiveShadow = true;
+    const glowRing = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.026, 12, 32), neonMat);
+    glowRing.rotation.x = Math.PI / 2;
+    glowRing.position.y = 0.035;
+    grp.add(base, glowRing);
+  } else if (plateId === 'michelin') {
+    // Mirror-Brushed Solid Gold Michelin Platter
+    const goldMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfbbf24,
+      metalness: 0.95,
+      roughness: 0.12,
+      clearcoat: 0.85
+    });
+    const innerMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfffbeb,
+      roughness: 0.14,
+      clearcoat: 0.9
+    });
+    const platter = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.48, 0.088, 36), goldMat);
+    platter.castShadow = platter.receiveShadow = true;
+    const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.012, 32), innerMat);
+    inner.position.y = 0.044;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.024, 12, 36), goldMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.036;
+    grp.add(platter, inner, ring);
+  } else {
+    // Classic Glossy Bistro Porcelain Plate
+    const plateMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfefce8,
+      roughness: 0.12,
+      clearcoat: 0.90
+    });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.72, roughness: 0.25 });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.44, 0.085, 32), plateMat);
+    base.castShadow = base.receiveShadow = true;
+    const trim = new THREE.Mesh(new THREE.TorusGeometry(0.525, 0.012, 8, 32), rimMat);
+    trim.rotation.x = Math.PI / 2;
+    trim.position.y = 0.04;
+    grp.add(base, trim);
+  }
+
+  return grp;
+}
+
+/**
+ * Builds the WIDER (4.44) & LONGER (16.2) 4-lane commercial kitchen with live 10-chapter theming
+ * and glowing accent rails for Neon Night (Ch. 6) and Luxury Gold/Michelin (Ch. 9-10).
  */
 export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null) {
   const tex = createKitchenTextures(initialTheme);
@@ -853,7 +1009,7 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
     clearcoat: 0.38
   });
 
-  // --- 1. Deep Enclosed Kitchen Room (accommodates 16.2-long conveyor!) ---
+  // --- 1. Deep Enclosed Kitchen Room ---
   const backWallZ = -14.35;
   const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
   backWall.position.set(0, 4.0, backWallZ);
@@ -961,7 +1117,7 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
   brandSign.position.set(0, 4.05, backWallZ + 1.72);
   scene.add(brandSign);
 
-  // --- 5. Four Rows of Theme-Synced Enamel Pendant Lamps Down the 16.2-Long Kitchen ---
+  // --- 5. Four Rows of Theme-Synced Enamel Pendant Lamps ---
   const lampShadeMats = [0, 1, 2].map((idx) =>
     new THREE.MeshPhysicalMaterial({
       color: initialTheme?.lampColors?.[idx] ?? [0xdc2626, 0xeab308, 0x0d9488][idx],
@@ -984,7 +1140,7 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
     });
   });
 
-  // --- 6. Back-Counter Appliances (Espresso, Toaster, Skillets, Spice Shelf, Fridge) ---
+  // --- 6. Back-Counter Appliances ---
   const espressoBody = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.60, 0.42), cabinetMat);
   espressoBody.position.set(-3.30, 1.94, backWallZ + 0.82);
   const espressoTray = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.06, 0.50), steelMat);
@@ -1048,7 +1204,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
   scene.add(fridgeBody, fridgeHandle);
 
   // --- 7. SPLIT ISLAND COUNTER + REAL 3D RECESSED DROP-CHUTE PIT ---
-  // 7A. Main Rear Counter supporting the 16.2-long Conveyor (z = -13.8 to +2.60)
   const mainCounterBase = new THREE.Mesh(new THREE.BoxGeometry(11.8, 1.45, 16.4), counterMat);
   mainCounterBase.position.set(0, -0.72, -5.60);
   mainCounterBase.receiveShadow = true;
@@ -1058,7 +1213,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
   mainCounterTrim.position.set(0, -0.02, -5.60);
   scene.add(mainCounterTrim);
 
-  // 7B. Dark Recessed Drop-Chute Pit (z = +2.60 to +3.62)
   const dropPitBottom = new THREE.Mesh(
     new THREE.PlaneGeometry(4.74, 1.04),
     new THREE.MeshStandardMaterial({ map: createDropGapTexture(), roughness: 0.75 })
@@ -1078,7 +1232,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
     scene.add(sideBridge);
   });
 
-  // 7C. Dedicated Front Prep Counter Ledge (z = +3.62 to +5.62)
   const frontLedgeBase = new THREE.Mesh(new THREE.BoxGeometry(11.8, 1.45, 2.0), counterMat);
   frontLedgeBase.position.set(0, -0.72, 4.62);
   frontLedgeBase.receiveShadow = true;
@@ -1092,8 +1245,7 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
   pitFrontRim.position.set(0, 0.01, 3.62);
   scene.add(pitFrontRim);
 
-  // --- 8. LEFT SIDE KITCHEN EQUIPMENT (Outside -2.28 rail, x ~ -3.12) ---
-  // 8A. Dual-Basket Commercial Deep Fryer with Golden Fries (z = -9.0)
+  // --- 8. LEFT SIDE KITCHEN EQUIPMENT ---
   const fryerBody = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.76, 1.38), steelMat);
   fryerBody.position.set(-3.12, 0.38, -9.0);
   const fryerFront = new THREE.Mesh(
@@ -1119,7 +1271,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
     }
   });
 
-  // 8B. Sizzling Flat-Top Griddle + Burner Knobs + Rising Steam (z = -3.6)
   const grillFrame = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.26, 2.35), steelMat);
   grillFrame.position.set(-3.12, 0.13, -3.60);
   const grillPlate = new THREE.Mesh(
@@ -1157,7 +1308,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
     steamParticles.push(puff);
   }
 
-  // 8C. Stainless Topping Prep Bowls (z = -0.2 .. +1.6)
   [
     { z: -0.15, col: 0x22c55e },
     { z:  0.65, col: 0xdc2626 },
@@ -1173,8 +1323,7 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
     scene.add(bowl, fill);
   });
 
-  // --- 9. RIGHT SIDE KITCHEN EQUIPMENT (Outside +2.28 rail, x ~ +3.12) ---
-  // 9A. 3-Tank Juice & Milkshake Dispenser (z = -8.6)
+  // --- 9. RIGHT SIDE KITCHEN EQUIPMENT ---
   const dispBase = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.34, 1.55), steelMat);
   dispBase.position.set(3.12, 0.17, -8.6);
   scene.add(dispBase);
@@ -1194,7 +1343,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
     scene.add(tank, cap);
   });
 
-  // 9B. Squeeze Bottle Rack & Veggie Cutting Board (z = -4.2 .. -1.2)
   const sideCutBoard = new THREE.Mesh(
     new THREE.BoxGeometry(0.84, 0.05, 1.35),
     new THREE.MeshStandardMaterial({ color: 0xd99b52, roughness: 0.55 })
@@ -1219,7 +1367,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
     scene.add(body, tip);
   });
 
-  // 9C. Stacked Branded Takeout Burger Boxes (z = +1.05)
   const boxMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.72 });
   const stripeMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.65 });
   for (let b = 0; b < 4; b++) {
@@ -1235,7 +1382,7 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
   // --- 10. WIDER (4.44) & LONGER (16.2) 4-LANE Commercial Conveyor Belt ---
   const beltWidth = 4.44;
   const beltLength = 16.2;
-  const beltCenterZ = -5.50; // Spans z = -13.60 to z = +2.60
+  const beltCenterZ = -5.50;
 
   const beltMat = new THREE.MeshStandardMaterial({
     map: tex.beltMap,
@@ -1250,7 +1397,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
   beltMesh.receiveShadow = true;
   scene.add(beltMesh);
 
-  // Rotating Front Stainless Belt Roller at z = +2.62
   const frontRoller = new THREE.Mesh(
     new THREE.CylinderGeometry(0.095, 0.095, beltWidth + 0.08, 20),
     steelMat
@@ -1259,12 +1405,26 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
   frontRoller.position.set(0, 0.075, 2.62);
   scene.add(frontRoller);
 
-  // Brushed Theme-Matched Side Rails (x = ±2.28)
+  // Side Rails + Emissive Accent Glow Strips (lights up Chapter 6 Neon & Chapters 9-10 Gold/Michelin)
+  const railGlowMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    emissive: initialTheme?.railGlowColor ?? 0x000000,
+    emissiveIntensity: initialTheme?.railGlowIntensity ?? 0,
+    roughness: 0.18
+  });
+  const railGlowStrips = [];
+
   [-2.28, 2.28].forEach((x) => {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.28, beltLength + 0.18), steelMat);
     rail.position.set(x, 0.14, beltCenterZ);
     rail.castShadow = true;
     scene.add(rail);
+
+    const glowStrip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.036, beltLength + 0.12), railGlowMat);
+    glowStrip.position.set(x, 0.292, beltCenterZ);
+    glowStrip.visible = (initialTheme?.railGlowIntensity ?? 0) > 0.01;
+    scene.add(glowStrip);
+    railGlowStrips.push(glowStrip);
   });
 
   // Glowing Lane Alignment Strip (visible in Slide Mode)
@@ -1296,7 +1456,7 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
     scene.add(lip);
   });
 
-  // --- 12. Front Maple Prep Board (Clearly Separated Across the Drop-Gap at z = handZ) ---
+  // --- 12. Front Maple Prep Board ---
   const prepBoardMesh = new THREE.Mesh(
     new THREE.BoxGeometry(1.62, 0.085, 1.12),
     new THREE.MeshStandardMaterial({ map: createPrepBoardTexture(), roughness: 0.44 })
@@ -1318,7 +1478,7 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
   bellPin.position.set(-2.68, 0.26, 4.10);
   scene.add(bellBase, bellDome, bellPin);
 
-  // --- 14. Right-Edge Peeking Bright-Red Step Trash Can (x = +2.78 so rim peeks cleanly into view) ---
+  // --- 14. Right-Edge Peeking Bright-Red Step Trash Can ---
   const trashPos = new THREE.Vector3(2.78, 0.0, 4.25);
   const trashBinGroup = new THREE.Group();
   trashBinGroup.position.copy(trashPos);
@@ -1370,11 +1530,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
     activeThemeId: -1,
     activeSignTitle: '',
 
-    /**
-     * Live-skins the entire 3D kitchen (walls, counter stone/marble/wood, conveyor accents,
-     * rails/chutes/hood metal, cabinets, pendant lamps, LED strip, brand sign & scene lights)
-     * whenever the player enters a different chapter (Chapters 1..10).
-     */
     applyTheme(chapterId, theme, signTitle, targetScene, lights) {
       if (!theme) return;
 
@@ -1382,7 +1537,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
         this.activeThemeId = chapterId;
         const tPack = createThemeTextures(chapterId, theme);
 
-        // Preserve current belt scroll offset across theme switches
         const prevOffY = this.beltTexture ? this.beltTexture.offset.y : 0;
         tPack.beltMap.offset.y = prevOffY;
         tPack.beltNormal.offset.y = prevOffY;
@@ -1413,6 +1567,11 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
         cabinetMat.color.setHex(theme.cabinetColor ?? 0x0f766e);
         ledMat.emissive.setHex(theme.ledColor ?? 0xffc864);
 
+        const glowInt = theme.railGlowIntensity ?? 0;
+        railGlowMat.emissive.setHex(theme.railGlowColor ?? 0x000000);
+        railGlowMat.emissiveIntensity = glowInt;
+        railGlowStrips.forEach((s) => { s.visible = glowInt > 0.01; });
+
         if (Array.isArray(theme.lampColors)) {
           lampShadeMats.forEach((mat, i) => {
             mat.color.setHex(theme.lampColors[i % theme.lampColors.length]);
@@ -1438,7 +1597,6 @@ export function buildKitchenEnvironment(scene, lanes, handZ, initialTheme = null
         }
       }
 
-      // Refresh backlit range-hood sign whenever chapter or language (TR <-> EN) changes
       const cleanTitle = signTitle || 'BURGER KITCHEN';
       if (this.activeSignTitle !== `${chapterId}:${cleanTitle}`) {
         this.activeSignTitle = `${chapterId}:${cleanTitle}`;
