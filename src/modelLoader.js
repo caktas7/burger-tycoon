@@ -4,8 +4,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 const loader = new GLTFLoader();
 const loadedModels = new Map();
 
+// Hard caps so missing .glb probes can never freeze Android/Capacitor WebView startup
+const PER_FILE_TIMEOUT_MS = 1000;
+const GLOBAL_PRELOAD_TIMEOUT_MS = 1500;
+
 // Drop any real .glb files into public/models/<key>.glb to auto-replace procedural meshes.
-// Widths are scaled up slightly to fit the wider 4-lane conveyor and stay effortless to tap.
+// Widths are tuned for the wider 4.44-unit 4-lane conveyor and chunky thumb tapping.
 const MODEL_SPECS = {
   // Buns (2)
   bottomBun:        { targetWidth: 0.90, targetHeight: 0.16 },
@@ -64,8 +68,13 @@ const MODEL_SPECS = {
   spoiledSauce:     { targetWidth: 0.74, targetHeight: 0.054 },
   spoiledFish:      { targetWidth: 0.90, targetHeight: 0.14 },
 
-  // Kitchen Props
-  trashCan:         { targetWidth: 0.72, targetHeight: 0.86 }
+  // Kitchen Props & Optional Custom Shop Serving Plates
+  trashCan:         { targetWidth: 0.72, targetHeight: 0.86 },
+  plate_classic:    { targetWidth: 1.08, targetHeight: 0.10 },
+  plate_skillet:    { targetWidth: 1.18, targetHeight: 0.12 },
+  plate_marble:     { targetWidth: 1.12, targetHeight: 0.09 },
+  plate_neon:       { targetWidth: 1.12, targetHeight: 0.10 },
+  plate_michelin:   { targetWidth: 1.14, targetHeight: 0.10 }
 };
 
 function normalizeGltfScene(sceneRoot, spec) {
@@ -101,16 +110,29 @@ function normalizeGltfScene(sceneRoot, spec) {
   return wrapper;
 }
 
-async function tryLoadSingleGlb(key, spec) {
+async function tryLoadSingleGlb(key, spec, activeControllers) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  if (controller) activeControllers.add(controller);
+
+  const fileTimer = controller
+    ? setTimeout(() => controller.abort(), PER_FILE_TIMEOUT_MS)
+    : null;
+
   try {
-    const res = await fetch(`./models/${key}.glb`);
+    const res = await fetch(
+      `./models/${key}.glb`,
+      controller ? { signal: controller.signal } : undefined
+    );
     if (!res.ok) return;
+
     const buffer = await res.arrayBuffer();
     if (buffer.byteLength < 12) return;
 
     // Verify binary glTF magic header ("glTF") so HTML 404 fallbacks are safely ignored
     const header = new Uint8Array(buffer, 0, 4);
-    if (header[0] !== 0x67 || header[1] !== 0x6C || header[2] !== 0x54 || header[3] !== 0x46) return;
+    if (header[0] !== 0x67 || header[1] !== 0x6C || header[2] !== 0x54 || header[3] !== 0x46) {
+      return;
+    }
 
     await new Promise((resolve) => {
       loader.parse(
@@ -124,27 +146,54 @@ async function tryLoadSingleGlb(key, spec) {
       );
     });
   } catch {
-    // Missing custom .glb automatically falls back to procedural PBR mesh
+    // Missing, aborted, or timed-out .glb falls back silently to procedural PBR mesh
+  } finally {
+    if (fileTimer) clearTimeout(fileTimer);
+    if (controller) activeControllers.delete(controller);
   }
 }
 
 export async function preloadCustomModels(onProgress) {
   const entries = Object.entries(MODEL_SPECS);
+  const activeControllers = new Set();
   let completed = 0;
+  let timedOut = false;
 
   const jobs = entries.map(async ([key, spec]) => {
-    await tryLoadSingleGlb(key, spec);
+    await tryLoadSingleGlb(key, spec, activeControllers);
     completed += 1;
-    if (typeof onProgress === 'function') {
+    if (!timedOut && typeof onProgress === 'function') {
       onProgress(completed / entries.length);
     }
   });
 
-  await Promise.allSettled(jobs);
+  let globalTimer = null;
+  const hardTimeout = new Promise((resolve) => {
+    globalTimer = setTimeout(() => {
+      timedOut = true;
+      // Abort any straggling fetches so WebView doesn't keep them queued during gameplay
+      activeControllers.forEach((ctrl) => {
+        try { ctrl.abort(); } catch { /* ignore */ }
+      });
+      activeControllers.clear();
+      resolve();
+    }, GLOBAL_PRELOAD_TIMEOUT_MS);
+  });
+
+  await Promise.race([Promise.allSettled(jobs), hardTimeout]);
+  if (globalTimer) clearTimeout(globalTimer);
+
+  if (typeof onProgress === 'function') {
+    onProgress(1);
+  }
 }
 
 export function hasCustomModel(key) {
   return loadedModels.has(key);
+}
+
+export function getLoadedModelCount() {
+  return loadedModels.size;
 }
 
 export function getCustomModelClone(key) {
