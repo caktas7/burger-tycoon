@@ -1,10 +1,10 @@
 /**
  * Dual-channel offline Web Audio engine (separate Music & SFX buses).
- * - Music bus routes through a warm low-pass filter & soft compressor so chords,
- *   plucked bass, brushed drums, and melodic phrases sound cozy and musical—never harsh.
- * - Features an 8-bar upbeat bistro-groove Gameplay loop with natural rests,
- *   a relaxed lounge Menu loop, and context-aware kitchen SFX.
- * - Optional: drop public/audio/menu.mp3 and public/audio/game.mp3 later to auto-override.
+ * - Music bus routes through a warm low-pass filter so Rhodes chords, plucked bass,
+ *   brushed bossa percussion, and the 8-bar marimba melody stay warm and cozy.
+ * - Supports live tempo boosts for Urgent (<10s) and x2 Turbo Joker states.
+ * - Distinct SFX for all 3 jokers (+10sn, x2 Turbo, Temizle) and pairing/repeat scoring.
+ * - Optional: drop public/audio/menu.mp3 and public/audio/game.mp3 to auto-override.
  */
 class SoundEngine {
   constructor() {
@@ -19,6 +19,7 @@ class SoundEngine {
 
     this.currentMode = 'none'; // 'none' | 'menu' | 'game'
     this.isUrgent = false;
+    this.isTurbo = false;
     this.isPaused = false;
 
     this.seqTimer = null;
@@ -46,7 +47,6 @@ class SoundEngine {
       if (!AudioCtx) return;
       this.ctx = new AudioCtx();
 
-      // Warm low-pass filter on the music bus eliminates harsh digital highs
       this.musicFilter = this.ctx.createBiquadFilter();
       this.musicFilter.type = 'lowpass';
       this.musicFilter.frequency.value = 2400;
@@ -106,16 +106,24 @@ class SoundEngine {
     const sVol = this.muted ? 0 : this.sfxVolume;
     this.musicGain.gain.setTargetAtTime(mVol, now, 0.04);
     this.sfxGain.gain.setTargetAtTime(sVol, now, 0.02);
+
+    // Open filter slightly during x2 Turbo for extra sparkle
+    if (this.musicFilter) {
+      const targetCutoff = this.isTurbo ? 3400 : 2400;
+      this.musicFilter.frequency.setTargetAtTime(targetCutoff, now, 0.08);
+    }
   }
 
-  // --- Music Mode Control ---
+  // --- Music Mode & Tempo Control ---
 
   setMusicMode(mode) {
     if (this.currentMode === mode) return;
     this.currentMode = mode;
     this.isUrgent = false;
+    this.isTurbo = false;
     this._stopMusicPlayback();
     if (mode !== 'none' && this.ctx) {
+      this._syncGains();
       this._startMusicPlayback();
     }
   }
@@ -123,11 +131,24 @@ class SoundEngine {
   setUrgent(urgent) {
     if (this.isUrgent === urgent) return;
     this.isUrgent = urgent;
-    if (this.currentMode === 'game' && this.seqTimer) {
+    this._refreshGameTempo();
+  }
+
+  setTurbo(turbo) {
+    if (this.isTurbo === turbo) return;
+    this.isTurbo = turbo;
+    this._syncGains();
+    this._refreshGameTempo();
+  }
+
+  _refreshGameTempo() {
+    if (this.currentMode !== 'game') return;
+    if (this.seqTimer) {
       this._restartSequencerTimer();
     }
-    if (this.activeTrackSource && this.currentMode === 'game') {
-      this.activeTrackSource.playbackRate.setTargetAtTime(urgent ? 1.1 : 1.0, this.ctx.currentTime, 0.15);
+    if (this.activeTrackSource && this.ctx) {
+      const rate = this.isTurbo ? 1.18 : (this.isUrgent ? 1.10 : 1.0);
+      this.activeTrackSource.playbackRate.setTargetAtTime(rate, this.ctx.currentTime, 0.12);
     }
   }
 
@@ -181,6 +202,7 @@ class SoundEngine {
       src.connect(this.musicFilter);
       src.start(0);
       this.activeTrackSource = src;
+      this._refreshGameTempo();
       return;
     }
 
@@ -190,10 +212,15 @@ class SoundEngine {
 
   _restartSequencerTimer() {
     if (this.seqTimer) clearInterval(this.seqTimer);
-    // 8th-note grid: Menu ~96 BPM (312ms), Game ~118 BPM (254ms), Urgent ~134 BPM (224ms)
-    const intervalMs = this.currentMode === 'menu'
-      ? 312
-      : (this.isUrgent ? 224 : 254);
+    // 8th-note grid: Menu ~96 BPM (312ms), Game ~118 BPM (254ms), Urgent ~134 BPM (224ms), Turbo ~146 BPM (205ms)
+    let intervalMs = 254;
+    if (this.currentMode === 'menu') {
+      intervalMs = 312;
+    } else if (this.isTurbo) {
+      intervalMs = 205;
+    } else if (this.isUrgent) {
+      intervalMs = 224;
+    }
 
     this.seqTimer = setInterval(() => this._playMusicStep(), intervalMs);
   }
@@ -211,30 +238,26 @@ class SoundEngine {
   }
 
   /**
-   * Relaxed 4-bar cozy cafe/bistro lounge progression (Fmaj7 -> Dm7 -> Gm7 -> C9)
-   * Soft Rhodes chords with gentle breathing space and upright bass roots.
+   * Relaxed 4-bar cozy bistro lounge loop (Fmaj7 -> Dm7 -> Gm7 -> C9).
    */
   _playMenuStep(step) {
-    const bar = Math.floor(step / 8); // 0..3
-    const sub = step % 8;             // 0..7 (eighth notes)
+    const bar = Math.floor(step / 8);
+    const sub = step % 8;
 
-    const roots = [87.31, 73.42, 98.00, 65.41]; // F2, D2, G2, C2
+    const roots = [87.31, 73.42, 98.00, 65.41];
     const voicings = [
-      [220.00, 261.63, 329.63, 349.23], // Fmaj7
-      [220.00, 261.63, 293.66, 349.23], // Dm7
-      [196.00, 233.08, 293.66, 349.23], // Gm7
-      [196.00, 233.08, 293.66, 329.63]  // C9
+      [220.00, 261.63, 329.63, 349.23],
+      [220.00, 261.63, 293.66, 349.23],
+      [196.00, 233.08, 293.66, 349.23],
+      [196.00, 233.08, 293.66, 329.63]
     ];
 
-    // Warm plucked upright bass on beat 1 and beat 3.5
     if (sub === 0) this._playBass(roots[bar], 0.55, 0.24);
     if (sub === 5) this._playBass(roots[bar] * 1.5, 0.30, 0.14);
 
-    // Gentle Rhodes chord strum on beat 1 & soft ghost comp on beat 3.5
     if (sub === 0) this._playRhodesChord(voicings[bar], 1.15, 0.075);
     if (sub === 6) this._playRhodesChord(voicings[bar], 0.45, 0.042);
 
-    // Occasional soft acoustic bell note with lots of rest
     const chillLead = [
       523.25, 0, 0, 440.00, 0, 0, 392.00, 0,
       349.23, 0, 0, 0,      440.00, 0, 0, 0,
@@ -246,34 +269,31 @@ class SoundEngine {
       this._playMarimba(leadFreq, 0.42, 0.085);
     }
 
-    // Whisper-soft brush shaker on off-beats
     if (sub === 2 || sub === 6) {
       this._playBrush(0.055, 0.025);
     }
   }
 
   /**
-   * Catchy 8-bar upbeat Bossa/Bistro arcade groove (Fmaj7 -> D7 -> Gm7 -> C9 -> Fmaj7 -> Am7 -> Gm7 -> C9)
-   * Uses warm Rhodes comps, walking/syncopated bass, soft kick/rimshot/brush kit, and a playful melody with rests.
+   * Catchy 8-bar upbeat Bossa/Bistro arcade groove with natural rests.
    */
   _playGameStep(step) {
-    const bar = Math.floor(step / 8); // 0..7
-    const sub = step % 8;             // 0..7
+    const bar = Math.floor(step / 8);
+    const sub = step % 8;
 
     const roots = [87.31, 73.42, 98.00, 65.41, 87.31, 110.00, 98.00, 65.41];
     const fifths = [130.81, 110.00, 146.83, 98.00, 130.81, 164.81, 146.83, 98.00];
     const chords = [
-      [220.00, 261.63, 329.63], // Fmaj7
-      [220.00, 293.66, 369.99], // D7
-      [196.00, 233.08, 293.66], // Gm7
-      [196.00, 233.08, 329.63], // C7
-      [220.00, 261.63, 329.63], // Fmaj7
-      [220.00, 261.63, 329.63], // Am7
-      [196.00, 233.08, 293.66], // Gm7
-      [196.00, 261.63, 329.63]  // C9
+      [220.00, 261.63, 329.63],
+      [220.00, 293.66, 369.99],
+      [196.00, 233.08, 293.66],
+      [196.00, 233.08, 329.63],
+      [220.00, 261.63, 329.63],
+      [220.00, 261.63, 329.63],
+      [196.00, 233.08, 293.66],
+      [196.00, 261.63, 329.63]
     ];
 
-    // 1. Soft Bossa Drum Groove (Kick, Rimshot, Brushed Shaker)
     if (sub === 0 || sub === 3 || sub === 4) {
       this._playSoftKick(sub === 3 ? 0.14 : 0.22);
     }
@@ -282,34 +302,23 @@ class SoundEngine {
     }
     this._playBrush(0.032, sub % 2 === 0 ? 0.036 : 0.018);
 
-    // 2. Warm Plucked Upright Bass
     if (sub === 0) this._playBass(roots[bar], 0.34, 0.28);
     if (sub === 3) this._playBass(fifths[bar], 0.20, 0.18);
     if (sub === 4) this._playBass(fifths[bar], 0.30, 0.24);
-    if (sub === 7) this._playBass(roots[(bar + 1) % 8] * 0.94, 0.16, 0.16); // smooth pickup note
+    if (sub === 7) this._playBass(roots[(bar + 1) % 8] * 0.94, 0.16, 0.16);
 
-    // 3. Bouncy Rhodes Guitar/Piano Chord Comps (syncopated bossa rhythm)
     if (sub === 0 || sub === 3 || sub === 6) {
       this._playRhodesChord(chords[bar], sub === 3 ? 0.36 : 0.24, 0.072);
     }
 
-    // 4. Playful 8-Bar Kitchen Marimba Melody (with natural rests so it feels like a real song!)
     const melody = [
-      // Bar 1 (Fmaj7)
       523.25, 0, 587.33, 659.25, 0, 523.25, 440.00, 0,
-      // Bar 2 (D7)
       587.33, 0, 0, 440.00, 0, 0, 0, 0,
-      // Bar 3 (Gm7)
       466.16, 0, 523.25, 587.33, 0, 466.16, 392.00, 0,
-      // Bar 4 (C7)
       523.25, 0, 440.00, 392.00, 0, 0, 0, 0,
-      // Bar 5 (Fmaj7)
       659.25, 0, 698.46, 783.99, 0, 659.25, 523.25, 0,
-      // Bar 6 (Am7)
       659.25, 0, 587.33, 523.25, 0, 0, 440.00, 0,
-      // Bar 7 (Gm7)
       466.16, 0, 523.25, 587.33, 0, 523.25, 466.16, 0,
-      // Bar 8 (C9 turnaround)
       440.00, 0, 392.00, 0, 523.25, 0, 0, 0
     ];
 
@@ -329,7 +338,7 @@ class SoundEngine {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(f, now);
 
-      const start = now + idx * 0.012; // subtle guitar/piano strum spread
+      const start = now + idx * 0.012;
       g.gain.setValueAtTime(0.0008, start);
       g.gain.linearRampToValueAtTime(volume, start + 0.018);
       g.gain.exponentialRampToValueAtTime(0.0008, start + duration);
@@ -369,7 +378,7 @@ class SoundEngine {
     osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, now);
     overtone.type = 'sine';
-    overtone.frequency.setValueAtTime(freq * 4, now); // wooden marimba 4th harmonic click
+    overtone.frequency.setValueAtTime(freq * 4, now);
 
     g.gain.setValueAtTime(0.001, now);
     g.gain.linearRampToValueAtTime(volume, now + 0.006);
@@ -476,26 +485,41 @@ class SoundEngine {
     src.stop(start + duration + 0.02);
   }
 
-  // --- Context-Aware Kitchen SFX ---
+  // --- Context-Aware Kitchen, Scoring & Joker SFX ---
 
-  /** Crisp warm wooden click for UI buttons */
+  /** Crisp warm click for UI buttons */
   playUiClick() {
     this._sfxTone(560, 390, 0.055, 'triangle', 0.16);
   }
 
-  /** Warm welcoming arpeggio when entering the kitchen from Splash */
+  /** Warm welcoming arpeggio when entering the kitchen */
   playSplashChime() {
     [349.23, 440.00, 523.25, 698.46].forEach((n, idx) => {
       this._sfxTone(n, n * 1.005, 0.30, 'sine', 0.14, idx * 0.075);
     });
   }
 
-  /** Soft juicy pop for extra/normal toppings */
+  /** Neutral extra topping pop */
   playCatch() {
-    this._sfxTone(300, 540, 0.085, 'triangle', 0.18);
+    this._sfxTone(300, 540, 0.085, 'triangle', 0.17);
   }
 
-  /** Ascending positive chime when catching an active order requirement (e.g., first Chicken) */
+  /** Brighter double-pop for culinary-paired (★) toppings */
+  playRelatedCatch() {
+    this._sfxTone(420, 640, 0.09, 'triangle', 0.18, 0);
+    this._sfxTone(660, 880, 0.12, 'sine', 0.15, 0.045);
+  }
+
+  /** Softer muted pop for repeated toppings (diminishing returns) */
+  playRepeatCatch(isZero = false) {
+    if (isZero) {
+      this._sfxTone(220, 175, 0.08, 'triangle', 0.12);
+    } else {
+      this._sfxTone(270, 390, 0.08, 'triangle', 0.13);
+    }
+  }
+
+  /** Ascending chime when catching an active order requirement */
   playRequirementHit(comboStep = 0) {
     const semitones = Math.min(8, comboStep);
     const base = 523.25 * Math.pow(2, semitones / 12);
@@ -511,13 +535,35 @@ class SoundEngine {
     this._sfxTone(1567.98, 1567.98, 0.26, 'sine', 0.18, 0.13);
   }
 
+  /** +10sn Time Joker: crisp upward clock-rewind sparkle */
+  playJokerTime() {
+    this._sfxTone(587.33, 880, 0.11, 'triangle', 0.20, 0);
+    this._sfxTone(880, 1174.66, 0.14, 'sine', 0.21, 0.07);
+    this._sfxTone(1318.51, 1760, 0.24, 'sine', 0.18, 0.14);
+  }
+
+  /** x2 Turbo Joker: energetic rising power-up rev + bright chord */
+  playJokerTurbo() {
+    this._sfxTone(260, 920, 0.22, 'sawtooth', 0.14, 0);
+    this._sfxTone(523.25, 1046.5, 0.20, 'triangle', 0.20, 0.08);
+    this._sfxTone(783.99, 1567.98, 0.26, 'sine', 0.18, 0.15);
+  }
+
+  /** Temizle (Cleanse) Joker: crisp magic zap + airy sweep */
+  playJokerClean() {
+    this._noiseBurst(0.22, 2600, 0.18, this.sfxGain, 0);
+    [659.25, 783.99, 1046.50, 1318.51, 1567.98].forEach((n, i) => {
+      this._sfxTone(n, n * 1.03, 0.18, 'sine', 0.15, i * 0.045);
+    });
+  }
+
   /** Classic brass kitchen service bell */
   playBurgerComplete() {
     this._sfxTone(1396.91, 1390, 0.50, 'sine', 0.24, 0);
     this._sfxTone(2093.00, 2085, 0.40, 'sine', 0.13, 0.02);
   }
 
-  /** Celebratory victory fanfare + double kitchen service bell on level clear */
+  /** Celebratory victory fanfare + double service bell on level clear */
   playLevelWin() {
     const notes = [523.25, 659.25, 783.99, 1046.50];
     notes.forEach((n, idx) => {
@@ -528,7 +574,7 @@ class SoundEngine {
     this._sfxTone(2093.00, 2085, 0.58, 'sine', 0.23, 0.46);
   }
 
-  /** Metallic trash lid clatter + unmistakable fail descent */
+  /** Metallic trash lid clatter + fail descent */
   playTrashFail() {
     this._noiseBurst(0.16, 900, 0.28, this.sfxGain, 0);
     this._sfxTone(220, 72, 0.20, 'square', 0.17, 0);
@@ -551,4 +597,4 @@ class SoundEngine {
   playError() { this._sfxTone(200, 115, 0.22, 'sawtooth', 0.16); }
 }
 
-export const soundEngine = new SoundEngine();
+export const soundEngine = new SoundEngine();S
