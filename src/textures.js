@@ -84,6 +84,111 @@ export function createContactShadowTexture() {
   return tex;
 }
 
+/**
+ * Carrara Marble Slab texture for the Chef Shop cosmetic serving plate.
+ */
+let marblePlateCache = null;
+export function createMarblePlateTexture() {
+  if (marblePlateCache) return marblePlateCache;
+  const [c, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 20; i++) {
+    const g = ctx.createRadialGradient(
+      Math.random() * 256, Math.random() * 256, 4,
+      Math.random() * 256, Math.random() * 256, 70
+    );
+    g.addColorStop(0, 'rgba(203, 213, 225, 0.36)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+  }
+
+  for (let v = 0; v < 10; v++) {
+    let x = Math.random() * 256;
+    let y = Math.random() * 256;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.strokeStyle = v % 3 === 0 ? 'rgba(217, 165, 32, 0.58)' : 'rgba(148, 163, 184, 0.42)';
+    ctx.lineWidth = v % 3 === 0 ? 2.0 : 1.2;
+    for (let s = 0; s < 8; s++) {
+      x += 20 + Math.random() * 28;
+      y += (Math.random() - 0.45) * 34;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  marblePlateCache = tex;
+  return tex;
+}
+
+/**
+ * Cached crisp floating pill badge texture for conveyor item callouts.
+ * Cached by label + style so zero canvases are allocated during gameplay.
+ */
+const calloutTexCache = new Map();
+export function createBeltCalloutTexture(label, style = 'normal') {
+  const key = `${style}:${label}`;
+  if (calloutTexCache.has(key)) return calloutTexCache.get(key);
+
+  const [c, ctx] = makeCanvas(256, 72);
+  ctx.clearRect(0, 0, 256, 72);
+
+  let bg = 'rgba(20, 16, 13, 0.86)';
+  let border = '#f59e0b';
+  let textCol = '#fffbeb';
+
+  if (style === 'spoiled') {
+    bg = 'rgba(153, 27, 27, 0.92)';
+    border = '#fca5a5';
+    textCol = '#ffffff';
+  } else if (style === 'sauce') {
+    bg = 'rgba(30, 27, 75, 0.88)';
+    border = '#fde047';
+    textCol = '#fef9c3';
+  } else if (style === 'bun') {
+    bg = 'rgba(180, 83, 9, 0.92)';
+    border = '#fef08a';
+    textCol = '#ffffff';
+  }
+
+  // Rounded pill
+  const x = 10, y = 10, w = 236, h = 52, r = 24;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = border;
+  ctx.stroke();
+
+  const text = String(label || '').slice(0, 16);
+  ctx.fillStyle = textCol;
+  ctx.font = text.length > 12 ? '900 24px system-ui, sans-serif' : '900 28px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 128, 37);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  calloutTexCache.set(key, tex);
+  return tex;
+}
+
 // --- Chapter-Themed Wall Generator (Supports All 10 Kitchen Themes) ---
 function createWallTexturesForTheme(theme) {
   const [c, ctx] = makeCanvas(512, 512);
@@ -107,7 +212,6 @@ function createWallTexturesForTheme(theme) {
     hctx.fillStyle = '#d8d8d8';
     hctx.fillRect(0, 0, 256, 256);
 
-    // Subtle stone clouds
     for (let i = 0; i < 40; i++) {
       const gx = Math.random() * 512;
       const gy = Math.random() * 512;
@@ -119,7 +223,6 @@ function createWallTexturesForTheme(theme) {
       ctx.fillRect(0, 0, 512, 512);
     }
 
-    // Metallic gold or silver-grey marble veins
     for (let v = 0; v < 14; v++) {
       let x = Math.random() * 512;
       let y = Math.random() * 512;
@@ -138,7 +241,6 @@ function createWallTexturesForTheme(theme) {
       ctx.stroke();
     }
 
-    // Large architectural marble slab seams
     ctx.strokeStyle = isDark ? 'rgba(250, 204, 21, 0.28)' : 'rgba(148, 163, 184, 0.35)';
     ctx.lineWidth = 3;
     ctx.strokeRect(2, 2, 252, 252);
@@ -168,7 +270,6 @@ function createWallTexturesForTheme(theme) {
         const h = bh - 8;
         ctx.fillStyle = shades[Math.abs(r * 5 + col * 3) % shades.length];
         ctx.fillRect(x, y, w, h);
-        // Brick grit speckles
         for (let k = 0; k < 20; k++) {
           ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,210,175,0.10)' : 'rgba(25,10,4,0.18)';
           ctx.fillRect(x + Math.random() * w, y + Math.random() * h, 4, 3);
@@ -184,12 +285,7 @@ function createWallTexturesForTheme(theme) {
       for (let col = 0; col < n; col++) {
         const x = col * s + 2;
         const y = r * s + 2;
-        const isStripe = r === 4;
-        if (isStripe) {
-          ctx.fillStyle = accent;
-        } else {
-          ctx.fillStyle = (r + col) % 2 === 0 ? primary : secondary;
-        }
+        ctx.fillStyle = r === 4 ? accent : ((r + col) % 2 === 0 ? primary : secondary);
         ctx.fillRect(x, y, s - 4, s - 4);
         ctx.fillStyle = 'rgba(255,255,255,0.18)';
         ctx.fillRect(x, y, s - 4, 8);
@@ -213,13 +309,11 @@ function createWallTexturesForTheme(theme) {
         hctx.fillRect(x * 0.5, y * 0.5, (tw - 6) * 0.5, (th - 6) * 0.5);
       }
     }
-    // Neon glowing horizontal trim lines
     ctx.fillStyle = '#ec4899';
     ctx.fillRect(0, 232, 512, 10);
     ctx.fillStyle = '#22d3ee';
     ctx.fillRect(0, 250, 512, 8);
   } else {
-    // Subway / Ceramic Tile (warmTile, coastal, slate, emerald, terracotta)
     const cols = 6;
     const rows = 8;
     const tw = 512 / cols;
@@ -343,7 +437,6 @@ function createCounterTexturesForTheme(theme) {
       ctx.stroke();
     }
   } else {
-    // Speckled commercial stone / granite counter
     ctx.fillStyle = primary;
     ctx.fillRect(0, 0, 512, 512);
     hctx.fillStyle = '#909090';
@@ -379,7 +472,6 @@ function createBeltTexturesForTheme(theme) {
   hctx.fillStyle = '#505050';
   hctx.fillRect(0, 0, 256, 256);
 
-  // Alternating lane tint so all 4 lanes read effortlessly at high speed
   for (let lane = 0; lane < 4; lane++) {
     if (lane % 2 === 1) {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.032)';
@@ -387,7 +479,6 @@ function createBeltTexturesForTheme(theme) {
     }
   }
 
-  // Rolling rubber slats + raised grip bars
   for (let y = 0; y < 512; y += 32) {
     ctx.fillStyle = 'rgba(6, 8, 12, 0.65)';
     ctx.fillRect(0, y, 512, 5);
@@ -400,13 +491,11 @@ function createBeltTexturesForTheme(theme) {
     hctx.fillRect(5, (y + 12) * 0.5, 246, 4);
   }
 
-  // 3 glowing chapter-accented lane dividers separating the 4 lanes
   ctx.fillStyle = theme?.beltLaneLine || 'rgba(245, 158, 11, 0.48)';
   [126, 254, 382].forEach((xPos) => {
     ctx.fillRect(xPos, 0, 4, 512);
   });
 
-  // Crisp forward chevrons down the center of each lane
   ctx.strokeStyle = 'rgba(255, 250, 225, 0.11)';
   ctx.lineWidth = 4;
   for (let lane = 0; lane < 4; lane++) {
@@ -420,7 +509,7 @@ function createBeltTexturesForTheme(theme) {
     }
   }
 
-  const repeatY = 12.4; // Crisp tiling for the 16.2-unit extra-long belt
+  const repeatY = 12.4;
   const beltMap = new THREE.CanvasTexture(c);
   beltMap.wrapS = beltMap.wrapT = THREE.RepeatWrapping;
   beltMap.repeat.set(1, repeatY);
@@ -451,7 +540,6 @@ export function createKitchenTextures(theme) {
   const { wallMap, wallNormal, counterMap, counterNormal, beltMap, beltNormal } =
     createThemeTextures(1, theme);
 
-  // Brushed Stainless Steel Normal Map
   const [steelC, steelCtx] = makeCanvas(256, 256);
   steelCtx.fillStyle = '#808080';
   steelCtx.fillRect(0, 0, 256, 256);
@@ -462,7 +550,6 @@ export function createKitchenTextures(theme) {
   }
   const steelNormal = heightCanvasToNormalMap(steelC, 1.1, 2, 2);
 
-  // Bistro Checkered Curtain Texture
   const [chkC, chkCtx] = makeCanvas(256, 128);
   const sq = 32;
   for (let y = 0; y < 128; y += sq) {
@@ -797,7 +884,7 @@ export function createFoodTextures() {
   chickenMap.colorSpace = THREE.SRGBColorSpace;
   const chickenNormal = heightCanvasToNormalMap(chkH, 3.0);
 
-  // 4. Crispy Golden Fish Fillet (Lighter Honey-Panko Breading + Herb Flecks)
+  // 4. Crispy Golden Fish Fillet
   const [fishC, fishCtx] = makeCanvas(512, 512);
   const [fishH, fishHCtx] = makeCanvas(256, 256);
   fishCtx.fillStyle = '#e5a43a';
@@ -816,7 +903,6 @@ export function createFoodTextures() {
     fishHCtx.arc(x * 0.5, y * 0.5, r * 0.5, 0, Math.PI * 2);
     fishHCtx.fill();
   }
-  // Tiny parsley seasoning flecks
   for (let p = 0; p < 120; p++) {
     fishCtx.fillStyle = '#15803d';
     fishCtx.fillRect(Math.random() * 512, Math.random() * 512, 4, 3);
@@ -825,7 +911,7 @@ export function createFoodTextures() {
   fishMap.colorSpace = THREE.SRGBColorSpace;
   const fishNormal = heightCanvasToNormalMap(fishH, 2.7);
 
-  // 5. Grilled Atlantic Salmon Fillet (Coral-Pink + White Striations + Sear Stripes)
+  // 5. Grilled Atlantic Salmon Fillet
   const [salC, salCtx] = makeCanvas(512, 512);
   const [salH, salHCtx] = makeCanvas(256, 256);
   const salGrad = salCtx.createLinearGradient(0, 0, 512, 512);
@@ -837,7 +923,6 @@ export function createFoodTextures() {
   salHCtx.fillStyle = '#909090';
   salHCtx.fillRect(0, 0, 256, 256);
 
-  // Characteristic curved white salmon grain lines
   salCtx.strokeStyle = 'rgba(255, 236, 224, 0.72)';
   salCtx.lineWidth = 7;
   salHCtx.strokeStyle = '#606060';
@@ -852,7 +937,6 @@ export function createFoodTextures() {
     salHCtx.bezierCurveTo(85, (y - 24) * 0.5, 170, (y + 24) * 0.5, 256, (y - 8) * 0.5);
     salHCtx.stroke();
   }
-  // Golden-char diagonal grill marks
   salCtx.strokeStyle = 'rgba(68, 22, 8, 0.65)';
   salCtx.lineWidth = 18;
   for (let d = -256; d < 768; d += 120) {
@@ -916,7 +1000,7 @@ export function createFoodTextures() {
   const swissCheeseMap = new THREE.CanvasTexture(swiC);
   swissCheeseMap.colorSpace = THREE.SRGBColorSpace;
 
-  // 9. Grilled Halloumi Cheese (Creamy Ivory + Golden-Brown Sear Stripes)
+  // 9. Grilled Halloumi Cheese
   const [halC, halCtx] = makeCanvas(256, 256);
   const [halH, halHCtx] = makeCanvas(256, 256);
   halCtx.fillStyle = '#fffbeb';
@@ -1016,7 +1100,7 @@ export function createFoodTextures() {
   const tomatoMap = new THREE.CanvasTexture(tomC);
   tomatoMap.colorSpace = THREE.SRGBColorSpace;
 
-  // 13. Fresh Bright Lemon Slice (Zest Rim + White Pith + 8 Juicy Citrus Wedges)
+  // 13. Fresh Bright Lemon Slice
   const [lemC, lemCtx] = makeCanvas(256, 256);
   lemCtx.fillStyle = '#eab308';
   lemCtx.fillRect(0, 0, 256, 256);
@@ -1093,7 +1177,7 @@ export function createFoodTextures() {
   const garlicMayoMap = new THREE.CanvasTexture(gmC);
   garlicMayoMap.colorSpace = THREE.SRGBColorSpace;
 
-  // 18. Creamy Tartar Sauce (Bright Cream + Capers, Dill & Pickle Chunks)
+  // 18. Creamy Tartar Sauce
   const [tarC, tarCtx] = makeCanvas(256, 256);
   tarCtx.fillStyle = '#f7fee7';
   tarCtx.fillRect(0, 0, 256, 256);
@@ -1106,7 +1190,7 @@ export function createFoodTextures() {
   const tartarMap = new THREE.CanvasTexture(tarC);
   tartarMap.colorSpace = THREE.SRGBColorSpace;
 
-  // 19. Luxury Truffle Mayo (Warm Champagne-Ivory + Black Truffle Shavings)
+  // 19. Luxury Truffle Mayo
   const [truC, truCtx] = makeCanvas(256, 256);
   truCtx.fillStyle = '#ede3d1';
   truCtx.fillRect(0, 0, 256, 256);
