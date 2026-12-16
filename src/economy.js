@@ -127,6 +127,9 @@ const RELATED_EXTRA_POINTS = [60, 40, 25, 10, 0];
 const NEUTRAL_EXTRA_POINTS = [30, 20, 10, 5, 0];
 const SERVE_BASE_BONUS = 300;
 const SERVE_PER_SEC_BONUS = 15;
+const BOSS_INTERMEDIATE_BONUS = 420;
+const ENDLESS_BASE_BONUS = 350;
+const ENDLESS_WAVE_STEP_BONUS = 45;
 
 const LAND_SINGLES = [
   { titleKey: 'beef_burger',    reqs: [{ key: 'patty',   target: 1 }] },
@@ -177,9 +180,12 @@ function pickRandom(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-/**
- * Builds the set of culinary-paired ("related") extra keys for a generated order.
- */
+function pickExcludingTitle(pool, avoidTitleKey) {
+  if (!avoidTitleKey || pool.length <= 1) return pickRandom(pool);
+  const filtered = pool.filter((item) => item.titleKey !== avoidTitleKey);
+  return pickRandom(filtered.length > 0 ? filtered : pool);
+}
+
 function buildRelatedSet(requirements) {
   const related = new Set();
   for (const r of requirements) {
@@ -195,24 +201,32 @@ function buildRelatedSet(requirements) {
 }
 
 /**
- * Generates the signature 1-burger order for a given level (1..100).
- * Stores language-neutral keys so live TR <-> EN switching updates UI immediately.
+ * Generates a burger order for standard levels, VIP Boss waves, or Endless Rush.
+ * Pass { avoidTitleKey } so Boss Burger #2 and consecutive Endless orders never repeat back-to-back.
  */
-export function generateLevelOrder(levelConfig) {
-  const useCombo = levelConfig.allowComboProtein && (levelConfig.level >= 70 || Math.random() < 0.65);
+export function generateLevelOrder(levelConfig, options = {}) {
+  const avoidTitleKey = options.avoidTitleKey || null;
+  const isSecondBossBurger = Boolean(options.isSecondBossBurger);
+
+  const useCombo = levelConfig.allowComboProtein && (
+    isSecondBossBurger ||
+    levelConfig.level >= 70 ||
+    Math.random() < 0.65
+  );
 
   let base;
   if (levelConfig.seafoodSpotlight) {
-    // Chapter 3 (Coastal Seafood Grill) spotlights Fish & Salmon burgers
     const pool = useCombo ? SEAFOOD_COMBOS : SEAFOOD_SINGLES;
-    base = Math.random() < 0.78 ? pickRandom(pool) : pickRandom(LAND_SINGLES);
+    base = Math.random() < 0.80
+      ? pickExcludingTitle(pool, avoidTitleKey)
+      : pickExcludingTitle(LAND_SINGLES, avoidTitleKey);
   } else if (levelConfig.allowSeafood) {
     const pool = useCombo
       ? [...LAND_COMBOS, ...SEAFOOD_COMBOS]
       : [...LAND_SINGLES, ...SEAFOOD_SINGLES];
-    base = pickRandom(pool);
+    base = pickExcludingTitle(pool, avoidTitleKey);
   } else {
-    base = pickRandom(useCombo ? LAND_COMBOS : LAND_SINGLES);
+    base = pickExcludingTitle(useCombo ? LAND_COMBOS : LAND_SINGLES, avoidTitleKey);
   }
 
   const requirements = base.reqs.map((r) => ({
@@ -234,7 +248,7 @@ export function generateLevelOrder(levelConfig) {
     remainingTags -= 1;
   }
 
-  // Pick additional required toppings (favoring culinary pairings so recipes feel authentic)
+  // Pick additional required toppings (favoring culinary pairings)
   const pairedToppings = shuffle(
     [...EXTRA_KEYS, ...VEG_KEYS].filter((k) => relatedKeys.includes(k) && !usedKeys.has(k))
   );
@@ -333,9 +347,20 @@ export function getOrderProgress(order, addedKeys) {
 }
 
 /**
- * Calculates Top Bun serve completion bonus (base + time remaining bonus * x2 turbo multiplier).
+ * Calculates serve completion bonus:
+ * - Standard / Boss Final Burger: base + (remaining seconds * 15) * multiplier
+ * - Boss Intermediate Burger (#1 of 2): flat VIP stage bonus * multiplier (saves time bonus for finish)
+ * - Endless Mode Burger: wave-escalating bonus * multiplier
  */
-export function calculateServeBonus(secondsRemaining, scoreMultiplier = 1) {
+export function calculateServeBonus(secondsRemaining, scoreMultiplier = 1, options = {}) {
+  if (options.isEndless) {
+    const wave = Math.max(1, options.waveNumber || 1);
+    const base = ENDLESS_BASE_BONUS + (wave - 1) * ENDLESS_WAVE_STEP_BONUS;
+    return Math.round(base * scoreMultiplier);
+  }
+  if (options.isIntermediateBoss) {
+    return Math.round(BOSS_INTERMEDIATE_BONUS * scoreMultiplier);
+  }
   const base = SERVE_BASE_BONUS + Math.max(0, Math.floor(secondsRemaining)) * SERVE_PER_SEC_BONUS;
   return Math.round(base * scoreMultiplier);
 }
@@ -354,7 +379,6 @@ export function evaluateIngredientAction(order, addedKeysBefore, tappedKey, opti
     return { status: 'extra_ok', points: 0, label: '', becameReady: false, completedReqCount: 0 };
   }
 
-  // 1. Spoiled / burnt hazard -> instant fail
   if (ing.category === 'spoiled') {
     return {
       status: 'spoiled_fail',
@@ -363,7 +387,6 @@ export function evaluateIngredientAction(order, addedKeysBefore, tappedKey, opti
     };
   }
 
-  // 2. Forbidden topping -> instant fail
   const forbiddenMatch = order.forbidden.find((f) => f.key === tappedKey);
   if (forbiddenMatch) {
     return {
@@ -375,12 +398,11 @@ export function evaluateIngredientAction(order, addedKeysBefore, tappedKey, opti
 
   const before = getOrderProgress(order, addedKeysBefore);
 
-  // 3. Top Bun -> complete burger or fail if incomplete
   if (tappedKey === 'topBun') {
     if (before.allRequirementsMet) {
       return {
         status: 'top_bun_win',
-        points: 0, // Serve bonus calculated in main.js with live timer
+        points: 0,
         quote: t('winQuote', { title: tOrderTitle(order.titleKey) })
       };
     }
@@ -402,7 +424,6 @@ export function evaluateIngredientAction(order, addedKeysBefore, tappedKey, opti
     };
   }
 
-  // 4. Valid edible ingredient -> evaluate requirement hit vs. paired/diminishing extra
   const afterKeys = [...addedKeysBefore, tappedKey];
   const after = getOrderProgress(order, afterKeys);
 
@@ -429,7 +450,6 @@ export function evaluateIngredientAction(order, addedKeysBefore, tappedKey, opti
     };
   }
 
-  // Count how many times this exact extra was already stacked (excluding required slots)
   const priorTotal = addedKeysBefore.filter((k) => k === tappedKey).length;
   const reqTarget = reqBefore ? reqBefore.target : 0;
   const priorExtraRepeats = Math.max(0, priorTotal - reqTarget);
@@ -467,7 +487,7 @@ export function evaluateIngredientAction(order, addedKeysBefore, tappedKey, opti
 
 /**
  * Checks whether an ingredient is hazardous for the current order
- * (used by the 15s 'Temizle' joker to zap both spoiled & forbidden items off the belt).
+ * (used by the 'Temizle' joker to zap both spoiled & forbidden items).
  */
 export function isBadForOrder(order, key) {
   const ing = INGREDIENTS[key];
@@ -478,11 +498,7 @@ export function isBadForOrder(order, key) {
 }
 
 /**
- * Anti-clumping, category-balanced, Temizle-aware conveyor spawner:
- * - During 'Temizle' (cleanActive = true): ZERO spoiled/forbidden items; sends strictly
- *   needed order ingredients (or Top Buns + safe related toppings once order goals are met).
- * - Normal mode: prevents protein clustering, reserves ~25% of general edible drops for sauces,
- *   and introduces Fish & Salmon smoothly once seafood is unlocked.
+ * Anti-clumping, category-balanced, Temizle-aware conveyor spawner.
  */
 export function pickNextSpawnIngredient({
   levelConfig,
@@ -502,16 +518,14 @@ export function pickNextSpawnIngredient({
     nearCounts[k] = (nearCounts[k] || 0) + 1;
   }
 
-  // --- TEMİZLE JOKER MODE (15 seconds of pure needed/safe spawns) ---
+  // --- TEMİZLE JOKER MODE ---
   if (cleanActive) {
     if (prog.neededKeys.length > 0) {
-      // 80% directly needed order ingredients, 20% safe related bonus toppings
       if (Math.random() < 0.80) {
         const freshNeeded = prog.neededKeys.filter((k) => k !== recentHistory[recentHistory.length - 1]);
         return pickRandom(freshNeeded.length > 0 ? freshNeeded : prog.neededKeys);
       }
     } else {
-      // Order requirements complete -> generously supply Top Bun + safe related extras
       if (!last2.includes('topBun') && Math.random() < 0.56) {
         return 'topBun';
       }
@@ -553,17 +567,14 @@ export function pickNextSpawnIngredient({
 
   const roll = Math.random();
 
-  // 1. Spoiled hazard chance
   if (roll < levelConfig.spoiledChance) {
     return pickFreshFrom(activeSpoiled);
   }
 
-  // 2. Top Bun boost once all order goals are satisfied
   if (prog.allRequirementsMet && !isCoolingDown('topBun') && Math.random() < 0.35) {
     return 'topBun';
   }
 
-  // 3. Fair needed-ingredient assist
   if (prog.neededKeys.length > 0 && Math.random() < 0.32) {
     const readyNeeded = prog.neededKeys.filter((k) => !isCoolingDown(k));
     if (readyNeeded.length > 0) {
@@ -571,7 +582,6 @@ export function pickNextSpawnIngredient({
     }
   }
 
-  // 4. Category-balanced draw (guarantees rich variety + ~25% sauces)
   const catRoll = Math.random();
   if (catRoll < 0.25) {
     return pickFreshFrom(SAUCE_KEYS);
