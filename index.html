@@ -1,52 +1,101 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="tr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Burger Kitchen 3D</title>
+  <title>Burger Mutfağı 3D</title>
   <link rel="stylesheet" href="./src/style.css" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
 
+  <!-- Subtle Full-Screen Joker Edge Glow Overlay (Turbo Gold / Cleanse Cyan) -->
+  <div id="effect-overlay"></div>
+
   <!-- 1. Animated Loading / Splash Screen -->
   <div id="splash-screen">
     <div class="splash-inner">
       <div class="splash-emblem">🍔</div>
-      <div class="splash-kicker">WELCOME TO</div>
-      <h1 class="splash-title">BURGER KITCHEN</h1>
+      <div id="splash-kicker" class="splash-kicker">HOŞ GELDİN</div>
+      <h1 id="splash-title" class="splash-title">BURGER MUTFAĞI</h1>
       <div class="splash-bar-track">
         <div id="splash-bar-fill" class="splash-bar-fill"></div>
       </div>
-      <div id="splash-status" class="splash-status">Heating up the grill...</div>
+      <div id="splash-status" class="splash-status">Mutfak ve tezgah hazırlanıyor...</div>
     </div>
   </div>
 
-  <!-- 2. Clean Proper Mobile Home Screen (Live 3D Kitchen Visible Behind) -->
+  <!-- 2. First-Launch Control Picker Onboarding (TR Default + Corner Language Toggle) -->
+  <div id="modal-onboarding" class="modal-overlay hidden">
+    <div class="modal-card onboarding-card">
+      <div class="onb-top-row">
+        <div id="onb-badge" class="modal-badge">İLK KURULUM</div>
+        <div class="mini-lang-switch">
+          <button id="btn-onb-lang-tr" class="mini-lang-btn active">🇹🇷 TR</button>
+          <button id="btn-onb-lang-en" class="mini-lang-btn">🇬🇧 EN</button>
+        </div>
+      </div>
+
+      <h2 id="onb-title">Nasıl Oynamak İstersin?</h2>
+      <p id="onb-subtitle" class="menu-subtitle">
+        Kontrol şeklini istediğin zaman Ayarlar menüsünden değiştirebilirsin.
+      </p>
+
+      <div class="onb-choices">
+        <button id="btn-onb-select" class="onb-choice-card active">
+          <div id="onb-select-title" class="onb-choice-title">👆 Dokunarak Seç</div>
+          <div id="onb-select-desc" class="onb-choice-desc">
+            Banttan geçen malzemelere dokun, doğrudan burgerine uçsun.
+          </div>
+        </button>
+
+        <button id="btn-onb-slide" class="onb-choice-card">
+          <div id="onb-slide-title" class="onb-choice-title">↔️ Kaydırarak Yakala</div>
+          <div id="onb-slide-desc" class="onb-choice-desc">
+            Parmağını sağa sola kaydırarak burgeri 4 şeritte gezdir.
+          </div>
+        </button>
+      </div>
+
+      <button id="btn-onb-start" class="primary-btn">BAŞLA ▶</button>
+    </div>
+  </div>
+
+  <!-- 3. Clean Mobile Home Screen (Live 3D Kitchen Visible Behind) -->
   <div id="home-screen" class="hidden">
     <div class="home-top-bar">
-      <div id="home-progress-pill" class="home-pill">🏆 LVL 1 / 100</div>
+      <div class="home-pills-col">
+        <div id="home-progress-pill" class="home-pill">🏆 SVY 1 / 100</div>
+        <div id="home-score-pill" class="home-pill score-pill">⭐ 0 PUAN</div>
+      </div>
       <button id="btn-home-settings" class="corner-btn" aria-label="Settings">⚙️</button>
     </div>
 
     <div class="home-logo-wrap">
-      <div id="home-chapter-tag" class="home-chapter-tag">CHAPTER 1 • OPENING SHIFT</div>
-      <h1 class="home-title">BURGER<br /><span>KITCHEN</span></h1>
+      <div id="home-chapter-tag" class="home-chapter-tag">BÖLÜM 1 • MAHALLE BÜFESİ</div>
+      <h1 id="home-title" class="home-title">BURGER<br /><span>MUTFAĞI</span></h1>
     </div>
 
     <div class="home-bottom-actions">
-      <button id="btn-home-play" class="hero-play-btn">▶ PLAY LEVEL 1</button>
-      <button id="btn-home-levels" class="home-levels-btn">☰ LEVELS (1 – 100)</button>
+      <button id="btn-home-play" class="hero-play-btn">▶ SEVİYE 1 OYNA</button>
+      <button id="btn-home-levels" class="home-levels-btn">☰ SEVİYELER (1 – 100)</button>
     </div>
   </div>
 
-  <!-- 3. In-Game HUD (ORDER Bar Positioned at Top of Screen) -->
+  <!-- 4. In-Game HUD (Top Score + Top ORDER Card + 3 Tactical Joker Buttons) -->
   <div id="hud" class="hidden">
     <div class="hud-top-stack">
       <div class="hud-bar">
-        <div class="hud-pill level-pill">
-          <span id="hud-level">LVL 1</span>
-          <span id="hud-heart">❤️</span>
+        <div class="hud-left-pills">
+          <div class="hud-pill level-pill">
+            <span id="hud-level">SVY 1</span>
+            <span id="hud-heart">❤️</span>
+          </div>
+          <div id="hud-score-pill" class="hud-pill hud-score-pill">
+            <span>⭐</span>
+            <strong id="hud-score">0</strong>
+            <span id="hud-x2-badge" class="x2-mini-badge hidden">x2</span>
+          </div>
         </div>
 
         <div class="hud-actions">
@@ -58,11 +107,31 @@
       <!-- Top-Screen Compact ORDER Card (Live Check-Off) -->
       <div id="order-card">
         <div class="order-row-top">
-          <span class="order-word-badge">ORDER</span>
-          <div id="order-title">Beef Burger</div>
+          <span id="order-badge" class="order-word-badge">SİPARİŞ</span>
+          <div id="order-title">Et Burger</div>
           <div id="order-timer" class="timer-pill">1:00</div>
         </div>
         <div id="order-tags" class="order-row-tags"></div>
+      </div>
+
+      <!-- 3 One-Use-Per-Level Tactical Joker Buttons -->
+      <div id="joker-bar" class="joker-bar">
+        <button id="btn-joker-time" class="joker-btn joker-time">
+          <span class="joker-ico">⏱️</span>
+          <span id="lbl-joker-time" class="joker-lbl">+10sn</span>
+        </button>
+
+        <button id="btn-joker-turbo" class="joker-btn joker-turbo">
+          <span class="joker-ico">⚡</span>
+          <span id="lbl-joker-turbo" class="joker-lbl">x2 Hız</span>
+          <span id="cd-joker-turbo" class="joker-cd hidden">10s</span>
+        </button>
+
+        <button id="btn-joker-clean" class="joker-btn joker-clean">
+          <span class="joker-ico">🧹</span>
+          <span id="lbl-joker-clean" class="joker-lbl">Temizle</span>
+          <span id="cd-joker-clean" class="joker-cd hidden">15s</span>
+        </button>
       </div>
 
       <!-- Customer Reaction Speech Bubble -->
@@ -70,58 +139,68 @@
     </div>
 
     <!-- Subtle Bottom Control Hint (Leaves Burger Area Completely Clear) -->
-    <div id="control-hint" class="control-hint">TAP ANY ROLLING INGREDIENT TO ADD</div>
+    <div id="control-hint" class="control-hint">BİR MALZEMEYE DOKUNARAK BURGERİNE EKLE</div>
   </div>
 
-  <!-- Floating Ingredient & Goal Feedback -->
+  <!-- Floating Ingredient, Score & Joker Feedback -->
   <div id="floating-layer"></div>
 
-  <!-- 4. Separate 1–100 Level Select Modal (10 Chapters × 10 Levels) -->
+  <!-- 5. Separate 1–100 Level Select Modal (10 Themed Chapters × 10 Levels) -->
   <div id="modal-levels" class="modal-overlay hidden">
     <div class="modal-card levels-card">
       <div class="modal-header-row">
         <div>
-          <div class="modal-badge">100 LEVELS • 10 CHAPTERS</div>
-          <h2>Select Level</h2>
-          <p id="levels-summary" class="menu-subtitle">Unlocked: 1 / 100 • Cleared: 0</p>
+          <div id="levels-badge" class="modal-badge">100 SEVİYE • 10 MUTFAK TEMASI</div>
+          <h2 id="levels-title">Seviye Seç</h2>
+          <p id="levels-summary" class="menu-subtitle">Açık: 100 / 100 • Geçilen: 0</p>
         </div>
         <button id="btn-close-levels" class="icon-btn" aria-label="Close">✕</button>
       </div>
 
       <div id="chapter-tabs" class="chapter-tabs"></div>
-      <div id="chapter-name-label" class="chapter-name-label">Chapter 1: Opening Shift</div>
+      <div id="chapter-name-label" class="chapter-name-label">Bölüm 1: Mahalle Büfesi</div>
       <div id="level-grid" class="level-grid"></div>
     </div>
   </div>
 
-  <!-- 5. Pause Modal -->
+  <!-- 6. Pause Modal -->
   <div id="modal-pause" class="modal-overlay hidden">
     <div class="modal-card">
-      <div id="pause-level-badge" class="modal-badge">LEVEL 1 • OPENING SHIFT</div>
-      <h2 style="margin-bottom: 14px;">Kitchen Paused</h2>
+      <div id="pause-level-badge" class="modal-badge">SEVİYE 1 • MAHALLE BÜFESİ</div>
+      <h2 id="pause-title" style="margin-bottom: 14px;">Oyun Duraklatıldı</h2>
 
       <div class="btn-stack">
-        <button id="btn-resume" class="primary-btn">▶ RESUME</button>
-        <button id="btn-pause-restart" class="secondary-btn">↻ RESTART LEVEL</button>
-        <button id="btn-pause-settings" class="secondary-btn">⚙️ SETTINGS</button>
-        <button id="btn-pause-home" class="secondary-btn">🏠 MAIN MENU</button>
+        <button id="btn-resume" class="primary-btn">▶ DEVAM ET</button>
+        <button id="btn-pause-restart" class="secondary-btn">↻ SEVİYEYİ TEKRARLA</button>
+        <button id="btn-pause-settings" class="secondary-btn">⚙️ AYARLAR</button>
+        <button id="btn-pause-home" class="secondary-btn">🏠 ANA MENÜ</button>
       </div>
     </div>
   </div>
 
-  <!-- 6. Settings Modal (Music, SFX, Control Mode, Remove Ads) -->
+  <!-- 7. Settings Modal (Language TR/EN, Music, SFX, Control Mode, Remove Ads) -->
   <div id="modal-settings" class="modal-overlay hidden">
     <div class="modal-card">
       <div class="modal-header-row">
         <div>
-          <div class="modal-badge">PREFERENCES</div>
-          <h2>Settings</h2>
+          <div id="settings-badge" class="modal-badge">TERCİHLER</div>
+          <h2 id="settings-title">Ayarlar</h2>
         </div>
       </div>
 
       <div class="setting-group">
         <div class="setting-row-head">
-          <span>🎵 Music Volume</span>
+          <span id="lbl-setting-lang">🌍 Dil / Language</span>
+        </div>
+        <div class="control-toggle">
+          <button id="btn-lang-tr" class="ctrl-btn active">🇹🇷 Türkçe</button>
+          <button id="btn-lang-en" class="ctrl-btn">🇬🇧 English</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-row-head">
+          <span id="lbl-setting-music">🎵 Müzik Sesi</span>
           <span id="val-music" class="setting-val">55%</span>
         </div>
         <input id="slider-music" class="volume-slider" type="range" min="0" max="100" value="55" />
@@ -129,7 +208,7 @@
 
       <div class="setting-group">
         <div class="setting-row-head">
-          <span>🔊 Sound Effects (SFX)</span>
+          <span id="lbl-setting-sfx">🔊 Efekt Sesi (SFX)</span>
           <span id="val-sfx" class="setting-val">85%</span>
         </div>
         <input id="slider-sfx" class="volume-slider" type="range" min="0" max="100" value="85" />
@@ -137,46 +216,47 @@
 
       <div class="setting-group">
         <div class="setting-row-head">
-          <span>🎮 Control Mode</span>
+          <span id="lbl-setting-controls">🎮 Kontrol Tipi</span>
         </div>
         <div class="control-toggle">
-          <button id="btn-ctrl-select" class="ctrl-btn active">👆 Tap to Select</button>
-          <button id="btn-ctrl-slide" class="ctrl-btn">↔️ Slide Burger</button>
+          <button id="btn-ctrl-select" class="ctrl-btn active">👆 Dokunarak Seç</button>
+          <button id="btn-ctrl-slide" class="ctrl-btn">↔️ Kaydırarak Yakala</button>
         </div>
         <p id="control-desc" class="setting-help">
-          Tap any rolling ingredient on the 4 lanes to launch it onto your burger.
+          Banttan geçen malzemelere dokun, doğrudan burgerine uçsun.
         </p>
       </div>
 
       <div class="ads-box">
-        <button id="btn-remove-ads" class="gold-btn">⭐ REMOVE ADS</button>
+        <button id="btn-remove-ads" class="gold-btn">⭐ REKLAMLARI KALDIR</button>
         <p id="ads-status-note" class="ads-note">
-          Connects to Google Play Billing when published to Play Store.
+          Play Store yayınında Google Play Faturalandırma ile aktif olur.
         </p>
       </div>
 
-      <button id="btn-close-settings" class="primary-btn">DONE</button>
-      <button id="btn-reset-progress" class="danger-link-btn">Reset Unlocked Levels</button>
+      <button id="btn-close-settings" class="primary-btn">TAMAM</button>
+      <button id="btn-reset-progress" class="danger-link-btn">İlerlemeyi ve Skorları Sıfırla</button>
     </div>
   </div>
 
-  <!-- 7. Level Cleared / Failed Result Modal -->
+  <!-- 8. Level Cleared / Failed Result Modal -->
   <div id="modal-result" class="modal-overlay hidden">
     <div class="modal-card result-card">
-      <div id="result-badge" class="modal-badge">LEVEL 1</div>
+      <div id="result-badge" class="modal-badge">SEVİYE 1</div>
       <div id="result-icon" class="result-icon">🎉</div>
-      <h2 id="result-title">Order Up!</h2>
+      <h2 id="result-title">Sipariş Hazır!</h2>
       <p id="result-reason" class="result-reason"></p>
 
       <div class="result-stats">
-        <div><span>Time Left</span><strong id="res-time">0:42</strong></div>
-        <div><span>Belt Speed</span><strong id="res-speed">1.00×</strong></div>
-        <div><span>Best Left</span><strong id="res-best">0:42</strong></div>
+        <div><span id="lbl-stat-score">Puan</span><strong id="res-score" class="stat-gold">0</strong></div>
+        <div><span id="lbl-stat-best">En İyi</span><strong id="res-best">0</strong></div>
+        <div><span id="lbl-stat-time">Kalan Süre</span><strong id="res-time">0:42</strong></div>
+        <div><span id="lbl-stat-speed">Bant Hızı</span><strong id="res-speed">1.00×</strong></div>
       </div>
 
       <div class="btn-stack">
-        <button id="btn-result-primary" class="primary-btn">NEXT LEVEL ▶</button>
-        <button id="btn-result-secondary" class="secondary-btn">MAIN MENU</button>
+        <button id="btn-result-primary" class="primary-btn">SONRAKİ SEVİYE ▶</button>
+        <button id="btn-result-secondary" class="secondary-btn">🏠 ANA MENÜ</button>
       </div>
     </div>
   </div>
