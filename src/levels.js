@@ -1,253 +1,152 @@
 import { tChapter } from './i18n.js';
 
-const PROGRESS_SAVE_KEY = 'burger_kitchen_progress_v4';
-const SETTINGS_SAVE_KEY = 'burger_kitchen_settings_v3';
+const PROGRESS_SAVE_KEY = 'burger_kitchen_progress_v5';
+const SETTINGS_SAVE_KEY = 'burger_kitchen_settings_v4';
 
 // Set to false before Play Store release to enforce sequential unlocking
 export const DEV_UNLOCK_ALL_LEVELS = true;
 
-export const TOTAL_LEVELS = 100;
-export const MAX_STARS = TOTAL_LEVELS * 3;
+export const TOTAL_LEVELS = 200;
+export const MAX_STARS = TOTAL_LEVELS * 3; // 600 stars total
+export const BURGERS_PER_LEVEL = 1;
 export const LEVEL_TIME_LIMIT = 60;
-export const BOSS_TIME_LIMIT = 75;
-export const BASE_BELT_SPEED = 2.35; // 1.00x (2.35) at L1 -> 3.00x (7.05) at L100
-export const BASE_SPAWN_INTERVAL = 0.70;
+export const BASE_BELT_SPEED = 2.35; // 1.00x (2.35) at L1 -> 3.10x (7.29) at L200
+export const BASE_SPAWN_INTERVAL = 0.72;
 
 /**
- * Cosmetic Serving Plates unlockable in the Chef Shop using earned arcade points.
- */
-export const SHOP_PLATES = [
-  { id: 'classic',  cost: 0,    icon: '🍽️', nameKey: 'plate_classic_name',  descKey: 'plate_classic_desc' },
-  { id: 'skillet',  cost: 1200, icon: '🍳', nameKey: 'plate_skillet_name',  descKey: 'plate_skillet_desc' },
-  { id: 'marble',   cost: 2800, icon: '🏛️', nameKey: 'plate_marble_name',   descKey: 'plate_marble_desc' },
-  { id: 'neon',     cost: 5000, icon: '⚡', nameKey: 'plate_neon_name',     descKey: 'plate_neon_desc' },
-  { id: 'michelin', cost: 9000, icon: '👑', nameKey: 'plate_michelin_name', descKey: 'plate_michelin_desc' }
-];
-
-/**
- * Multi-tier Joker Upgrades (each starts at tier 0, max tier 3).
- */
-export const JOKER_UPGRADES = {
-  time: {
-    key: 'time',
-    icon: '⏱️',
-    nameKey: 'upg_time_name',
-    descKey: 'upg_time_desc',
-    maxKey: 'upg_time_max',
-    values: [10, 12, 15, 18],        // Seconds added by +10sn joker
-    costs:  [0, 1500, 3500, 7000]
-  },
-  turbo: {
-    key: 'turbo',
-    icon: '⚡',
-    nameKey: 'upg_turbo_name',
-    descKey: 'upg_turbo_desc',
-    maxKey: 'upg_turbo_max',
-    values: [10, 12, 14, 16],        // Duration of x2 Turbo & Double Score
-    costs:  [0, 1800, 4000, 8000]
-  },
-  clean: {
-    key: 'clean',
-    icon: '🧹',
-    nameKey: 'upg_clean_name',
-    descKey: 'upg_clean_desc',
-    maxKey: 'upg_clean_max',
-    values: [15, 18, 21, 25],        // Duration of Temizle safe-belt cleanse
-    costs:  [0, 2000, 4500, 9000]
-  }
-};
-
-/**
- * 10 Distinct Kitchen Themes (1 per 10-level chapter).
- * Chapters 6, 9, and 10 carry accent glow strips for extra luxury/neon contrast.
+ * 10 Completely Different 3D Kitchen Architectures (20 levels per chapter = 200 levels).
+ * `arch` drives unique 3D room geometry & props in models.js (not just color swaps).
  */
 export const CHAPTERS = [
   {
-    id: 1, start: 1, end: 10,
+    id: 1, start: 1, end: 20, arch: 'foodTruck',
     theme: {
-      wallStyle: 'warmTile',
-      wallPrimary: '#f6df9e',
-      wallSecondary: '#e5c473',
-      wallAccent: '#c2410c',
-      groutColor: '#b99b6b',
-      counterStyle: 'wood',
-      counterPrimary: '#9c5f2c',
-      counterSecondary: '#864e20',
-      cabinetColor: 0x0f766e,
+      wallStyle: 'corrugated',
+      wallPrimary: '#d97706',
+      wallSecondary: '#b45309',
+      wallAccent: '#fef08a',
+      groutColor: '#78350f',
       metalColor: 0xdbe3ec,
-      metalMetalness: 0.78,
+      metalMetalness: 0.80,
       metalRoughness: 0.24,
-      beltBg: '#22262e',
-      beltLaneLine: 'rgba(245, 158, 11, 0.48)',
-      lampColors: [0xdc2626, 0xeab308, 0x0d9488],
-      ledColor: 0xffc864,
-      railGlowColor: 0x000000,
-      railGlowIntensity: 0,
-      bgHex: 0xe5c889,
-      hemiSky: 0xffe9b8,
-      hemiGround: 0x6b4b32,
-      sunColor: 0xffe7b8,
-      sunIntensity: 1.18,
-      pointColor: 0xffbe5c,
+      beltBg: '#1e222a',
+      beltSlatColor: 0x2c3340,
+      beltLaneLine: 'rgba(250, 204, 21, 0.52)',
+      railGlowColor: 0xf59e0b,
+      railGlowIntensity: 0.25,
+      bgHex: 0x9bd0f5,
+      hemiSky: 0xfff4d6,
+      hemiGround: 0x6b4c35,
+      sunColor: 0xffe9bd,
+      sunIntensity: 1.25,
+      pointColor: 0xffc66d,
       signTop: '#991b1b',
-      signBot: '#c2410c',
-      signBorder: '#facc15'
+      signBot: '#ea580c',
+      signBorder: '#fde047'
     }
   },
   {
-    id: 2, start: 11, end: 20,
+    id: 2, start: 21, end: 40, arch: 'retroDiner',
     theme: {
       wallStyle: 'checker',
       wallPrimary: '#fef9e7',
       wallSecondary: '#14b8a6',
       wallAccent: '#dc2626',
       groutColor: '#94a3b8',
-      counterStyle: 'stone',
-      counterPrimary: '#f8fafc',
-      counterSecondary: '#e2e8f0',
-      cabinetColor: 0xdc2626,
-      metalColor: 0xf1f5f9,
-      metalMetalness: 0.90,
-      metalRoughness: 0.14,
-      beltBg: '#1e2430',
-      beltLaneLine: 'rgba(244, 63, 94, 0.55)',
-      lampColors: [0xef4444, 0x14b8a6, 0xfef08a],
-      ledColor: 0x5eead4,
+      metalColor: 0xf8fafc,
+      metalMetalness: 0.94,
+      metalRoughness: 0.12,
+      beltBg: '#1c222e',
+      beltSlatColor: 0x2a3242,
+      beltLaneLine: 'rgba(244, 63, 94, 0.62)',
       railGlowColor: 0x5eead4,
-      railGlowIntensity: 0.35,
-      bgHex: 0xd7ece8,
+      railGlowIntensity: 0.65,
+      bgHex: 0xd5eeea,
       hemiSky: 0xf0fdfa,
-      hemiGround: 0x64403e,
-      sunColor: 0xfff5e0,
+      hemiGround: 0x6e3b3b,
+      sunColor: 0xfff5e4,
       sunIntensity: 1.22,
-      pointColor: 0xffd180,
+      pointColor: 0xffd285,
       signTop: '#0f766e',
       signBot: '#dc2626',
       signBorder: '#fef08a'
     }
   },
   {
-    id: 3, start: 21, end: 30,
+    id: 3, start: 41, end: 60, arch: 'coastalPier',
     theme: {
       wallStyle: 'coastal',
       wallPrimary: '#f8fafc',
       wallSecondary: '#0284c7',
       wallAccent: '#38bdf8',
       groutColor: '#cbd5e1',
-      counterStyle: 'wood',
-      counterPrimary: '#c9ad88',
-      counterSecondary: '#b2946d',
-      cabinetColor: 0x0369a1,
       metalColor: 0xe2e8f0,
-      metalMetalness: 0.80,
-      metalRoughness: 0.22,
-      beltBg: '#1d2836',
-      beltLaneLine: 'rgba(56, 189, 248, 0.58)',
-      lampColors: [0x0284c7, 0xf8fafc, 0xf59e0b],
-      ledColor: 0x7dd3fc,
+      metalMetalness: 0.78,
+      metalRoughness: 0.24,
+      beltBg: '#1b2636',
+      beltSlatColor: 0x28384d,
+      beltLaneLine: 'rgba(56, 189, 248, 0.62)',
       railGlowColor: 0x38bdf8,
-      railGlowIntensity: 0.25,
-      bgHex: 0xcbe8f6,
+      railGlowIntensity: 0.35,
+      bgHex: 0x7dd3fc,
       hemiSky: 0xe0f2fe,
-      hemiGround: 0x6b604f,
-      sunColor: 0xfffbeb,
-      sunIntensity: 1.30,
-      pointColor: 0xffe6a3,
+      hemiGround: 0x7a6a52,
+      sunColor: 0xfffdf0,
+      sunIntensity: 1.34,
+      pointColor: 0xffe8a3,
       signTop: '#0369a1',
       signBot: '#0284c7',
       signBorder: '#fde047'
     }
   },
   {
-    id: 4, start: 31, end: 40,
+    id: 4, start: 61, end: 80, arch: 'smokehouse',
     theme: {
       wallStyle: 'brick',
       wallPrimary: '#9a3412',
       wallSecondary: '#7c2d12',
       wallAccent: '#b45309',
       groutColor: '#44403c',
-      counterStyle: 'wood',
-      counterPrimary: '#5c3419',
-      counterSecondary: '#472510',
-      cabinetColor: 0x292524,
-      metalColor: 0xd97736,
-      metalMetalness: 0.86,
-      metalRoughness: 0.26,
-      beltBg: '#1c1917',
-      beltLaneLine: 'rgba(249, 115, 22, 0.62)',
-      lampColors: [0xb45309, 0xd97736, 0x991b1b],
-      ledColor: 0xfb923c,
+      metalColor: 0x3f3a36,
+      metalMetalness: 0.84,
+      metalRoughness: 0.34,
+      beltBg: '#1b1715',
+      beltSlatColor: 0x2c2420,
+      beltLaneLine: 'rgba(249, 115, 22, 0.68)',
       railGlowColor: 0xf97316,
-      railGlowIntensity: 0.45,
-      bgHex: 0x5c3624,
-      hemiSky: 0xffd7a8,
-      hemiGround: 0x3b1f14,
-      sunColor: 0xffc785,
+      railGlowIntensity: 0.85,
+      bgHex: 0x3d2216,
+      hemiSky: 0xffd29d,
+      hemiGround: 0x2e150c,
+      sunColor: 0xffbe76,
       sunIntensity: 1.15,
-      pointColor: 0xff8c38,
+      pointColor: 0xff7b29,
       signTop: '#451a03',
       signBot: '#9a3412',
       signBorder: '#f59e0b'
     }
   },
   {
-    id: 5, start: 41, end: 50,
-    theme: {
-      wallStyle: 'slate',
-      wallPrimary: '#334155',
-      wallSecondary: '#1e293b',
-      wallAccent: '#f59e0b',
-      groutColor: '#0f172a',
-      counterStyle: 'stone',
-      counterPrimary: '#64748b',
-      counterSecondary: '#475569',
-      cabinetColor: 0x1e293b,
-      metalColor: 0x334155,
-      metalMetalness: 0.84,
-      metalRoughness: 0.30,
-      beltBg: '#161b24',
-      beltLaneLine: 'rgba(251, 191, 36, 0.56)',
-      lampColors: [0x1e293b, 0xf59e0b, 0x1e293b],
-      ledColor: 0xfde047,
-      railGlowColor: 0xf59e0b,
-      railGlowIntensity: 0.40,
-      bgHex: 0x334155,
-      hemiSky: 0xe2e8f0,
-      hemiGround: 0x332b24,
-      sunColor: 0xfff0d4,
-      sunIntensity: 1.16,
-      pointColor: 0xffc46b,
-      signTop: '#0f172a',
-      signBot: '#334155',
-      signBorder: '#fbbf24'
-    }
-  },
-  {
-    id: 6, start: 51, end: 60,
+    id: 5, start: 81, end: 100, arch: 'tokyoIzakaya',
     theme: {
       wallStyle: 'neon',
       wallPrimary: '#1e1b4b',
       wallSecondary: '#312e81',
       wallAccent: '#ec4899',
       groutColor: '#090d1f',
-      counterStyle: 'stone',
-      counterPrimary: '#1e293b',
-      counterSecondary: '#0f172a',
-      cabinetColor: 0x312e81,
       metalColor: 0x94a3b8,
       metalMetalness: 0.88,
-      metalRoughness: 0.16,
-      beltBg: '#0f172a',
-      beltLaneLine: 'rgba(34, 211, 238, 0.78)',
-      lampColors: [0xec4899, 0x06b6d4, 0xa855f7],
-      ledColor: 0x22d3ee,
+      metalRoughness: 0.18,
+      beltBg: '#0f1628',
+      beltSlatColor: 0x1c2540,
+      beltLaneLine: 'rgba(34, 211, 238, 0.82)',
       railGlowColor: 0x22d3ee,
-      railGlowIntensity: 1.85,
-      bgHex: 0x18153b,
+      railGlowIntensity: 1.95,
+      bgHex: 0x100d29,
       hemiSky: 0xc7d2fe,
       hemiGround: 0x3b1240,
-      sunColor: 0xfef0ff,
-      sunIntensity: 1.12,
+      sunColor: 0xffeef8,
+      sunIntensity: 1.10,
       pointColor: 0xf472b6,
       signTop: '#581c87',
       signBot: '#be185d',
@@ -255,31 +154,53 @@ export const CHAPTERS = [
     }
   },
   {
-    id: 7, start: 61, end: 70,
+    id: 6, start: 101, end: 120, arch: 'industrialLoft',
+    theme: {
+      wallStyle: 'slate',
+      wallPrimary: '#334155',
+      wallSecondary: '#1e293b',
+      wallAccent: '#d97736',
+      groutColor: '#0f172a',
+      metalColor: 0xb87333,
+      metalMetalness: 0.88,
+      metalRoughness: 0.22,
+      beltBg: '#161b24',
+      beltSlatColor: 0x252d3b,
+      beltLaneLine: 'rgba(251, 191, 36, 0.58)',
+      railGlowColor: 0xf59e0b,
+      railGlowIntensity: 0.55,
+      bgHex: 0x252e3d,
+      hemiSky: 0xe2e8f0,
+      hemiGround: 0x332720,
+      sunColor: 0xffecd1,
+      sunIntensity: 1.18,
+      pointColor: 0xffb85c,
+      signTop: '#0f172a',
+      signBot: '#334155',
+      signBorder: '#fbbf24'
+    }
+  },
+  {
+    id: 7, start: 121, end: 140, arch: 'parisianBistro',
     theme: {
       wallStyle: 'emerald',
       wallPrimary: '#065f46',
       wallSecondary: '#047857',
       wallAccent: '#fbbf24',
       groutColor: '#064e3b',
-      counterStyle: 'marble',
-      counterPrimary: '#faf5eb',
-      counterSecondary: '#e5dac3',
-      cabinetColor: 0x064e3b,
       metalColor: 0xeab308,
-      metalMetalness: 0.88,
-      metalRoughness: 0.20,
-      beltBg: '#1b2421',
-      beltLaneLine: 'rgba(251, 191, 36, 0.58)',
-      lampColors: [0xfef3c7, 0xd97706, 0xfef3c7],
-      ledColor: 0xfde68a,
+      metalMetalness: 0.90,
+      metalRoughness: 0.18,
+      beltBg: '#1a2320',
+      beltSlatColor: 0x263430,
+      beltLaneLine: 'rgba(251, 191, 36, 0.62)',
       railGlowColor: 0xfbbf24,
-      railGlowIntensity: 0.55,
-      bgHex: 0x114f3d,
+      railGlowIntensity: 0.65,
+      bgHex: 0x0d3d2f,
       hemiSky: 0xfef9c3,
       hemiGround: 0x243b2c,
       sunColor: 0xfff3d1,
-      sunIntensity: 1.22,
+      sunIntensity: 1.24,
       pointColor: 0xfcd34d,
       signTop: '#064e3b',
       signBot: '#065f46',
@@ -287,59 +208,49 @@ export const CHAPTERS = [
     }
   },
   {
-    id: 8, start: 71, end: 80,
+    id: 8, start: 141, end: 160, arch: 'sunsetRooftop',
     theme: {
       wallStyle: 'terracotta',
       wallPrimary: '#d97757',
       wallSecondary: '#c25938',
       wallAccent: '#fbbf24',
       groutColor: '#9a3f26',
-      counterStyle: 'marble',
-      counterPrimary: '#efe1cc',
-      counterSecondary: '#d8c2a3',
-      cabinetColor: 0x7c2d12,
-      metalColor: 0xc27836,
-      metalMetalness: 0.84,
-      metalRoughness: 0.24,
-      beltBg: '#261d19',
-      beltLaneLine: 'rgba(251, 146, 60, 0.65)',
-      lampColors: [0xf97316, 0xfef08a, 0xea580c],
-      ledColor: 0xfdba74,
+      metalColor: 0xd98a4a,
+      metalMetalness: 0.85,
+      metalRoughness: 0.22,
+      beltBg: '#241b18',
+      beltSlatColor: 0x362823,
+      beltLaneLine: 'rgba(251, 146, 60, 0.70)',
       railGlowColor: 0xfb923c,
-      railGlowIntensity: 0.65,
-      bgHex: 0xd47d58,
+      railGlowIntensity: 0.85,
+      bgHex: 0xfb923c,
       hemiSky: 0xffedd5,
-      hemiGround: 0x6b3220,
+      hemiGround: 0x5c2618,
       sunColor: 0xffb36b,
-      sunIntensity: 1.28,
-      pointColor: 0xfb923c,
-      signTop: '#9a3412',
+      sunIntensity: 1.30,
+      pointColor: 0xfdba74,
+      signTop: '#7c2d12',
       signBot: '#ea580c',
       signBorder: '#fef08a'
     }
   },
   {
-    id: 9, start: 81, end: 90,
+    id: 9, start: 161, end: 180, arch: 'obsidianSteakhouse',
     theme: {
       wallStyle: 'obsidianMarble',
       wallPrimary: '#141418',
       wallSecondary: '#23232b',
       wallAccent: '#f59e0b',
       groutColor: '#09090b',
-      counterStyle: 'darkMarble',
-      counterPrimary: '#18181b',
-      counterSecondary: '#27272a',
-      cabinetColor: 0x18181b,
       metalColor: 0xf59e0b,
       metalMetalness: 0.94,
-      metalRoughness: 0.15,
+      metalRoughness: 0.14,
       beltBg: '#0c0d10',
-      beltLaneLine: 'rgba(250, 204, 21, 0.78)',
-      lampColors: [0xf59e0b, 0x18181b, 0xf59e0b],
-      ledColor: 0xfacc15,
+      beltSlatColor: 0x1b1d24,
+      beltLaneLine: 'rgba(250, 204, 21, 0.80)',
       railGlowColor: 0xf59e0b,
-      railGlowIntensity: 1.55,
-      bgHex: 0x141419,
+      railGlowIntensity: 1.65,
+      bgHex: 0x0e0e14,
       hemiSky: 0xfef3c7,
       hemiGround: 0x261d14,
       sunColor: 0xffe4a8,
@@ -351,27 +262,22 @@ export const CHAPTERS = [
     }
   },
   {
-    id: 10, start: 91, end: 100,
+    id: 10, start: 181, end: 200, arch: 'michelinHall',
     theme: {
       wallStyle: 'whiteMarble',
       wallPrimary: '#f8fafc',
       wallSecondary: '#e2e8f0',
       wallAccent: '#eab308',
       groutColor: '#cbd5e1',
-      counterStyle: 'marble',
-      counterPrimary: '#ffffff',
-      counterSecondary: '#f1f5f9',
-      cabinetColor: 0xfef9e7,
       metalColor: 0xfbbf24,
-      metalMetalness: 0.95,
-      metalRoughness: 0.12,
-      beltBg: '#1e222b',
-      beltLaneLine: 'rgba(253, 224, 71, 0.82)',
-      lampColors: [0xfef08a, 0xffffff, 0xfef08a],
-      ledColor: 0xfffbeb,
+      metalMetalness: 0.96,
+      metalRoughness: 0.10,
+      beltBg: '#1c2029',
+      beltSlatColor: 0x2b313e,
+      beltLaneLine: 'rgba(253, 224, 71, 0.84)',
       railGlowColor: 0xfde047,
-      railGlowIntensity: 1.35,
-      bgHex: 0xf1efe7,
+      railGlowIntensity: 1.45,
+      bgHex: 0xf3f0e6,
       hemiSky: 0xffffff,
       hemiGround: 0x8c7b60,
       sunColor: 0xfffdf5,
@@ -390,10 +296,6 @@ const DEFAULT_PROGRESS = {
   bestScores: {},      // { [levelNumber]: bestLevelScore }
   stars: {},           // { [levelNumber]: 1 | 2 | 3 }
   totalScore: 0,       // Cumulative career score
-  coins: 0,            // Spendable Chef Shop balance
-  ownedPlates: ['classic'],
-  equippedPlate: 'classic',
-  jokerLevels: { time: 0, turbo: 0, clean: 0 },
   endlessBestScore: 0,
   endlessBestBurgers: 0
 };
@@ -404,7 +306,6 @@ const DEFAULT_SETTINGS = {
   sfxVolume: 0.85,
   controlMode: 'select',  // 'select' | 'slide'
   hapticsEnabled: true,
-  beltCallouts: true,     // Shows crisp floating item names on belt
   adsRemoved: false,
   onboardingDone: false
 };
@@ -419,27 +320,26 @@ export function getThemeForLevel(levelNumber) {
 }
 
 /**
- * Generates deterministic config for Levels 1..100:
- * - Standard levels: 1 burger, 60s timer
- * - Chapter Finale VIP Boss levels (10, 20, 30, ..., 100): 2 back-to-back burgers, 75s timer
- * - Speed ramps smoothly from 1.00x (Level 1) to 3.00x (Level 100)
- * - 3-Star score thresholds scale with burger count and chapter complexity
+ * Generates deterministic config for Levels 1..200:
+ * - Always 1 signature burger per level, 1 heart, fixed 60-second clock
+ * - Speed scales smoothly from 1.00x (Level 1) to 3.10x (Level 200)
+ * - Introduces sauces, seafood (Fish & Salmon), double portions, combo proteins, and forbidden rules
  */
 export function getLevelConfig(levelNumber) {
   const level = Math.max(1, Math.min(TOTAL_LEVELS, Math.floor(levelNumber || 1)));
   const chapterObj = getChapterForLevel(level);
-  const isBoss = level % 10 === 0;
 
   const speedRatio = (level - 1) / (TOTAL_LEVELS - 1);
-  const speedMultiplier = Number((1 + speedRatio * 2.0).toFixed(2));
+  const speedMultiplier = Number((1 + speedRatio * 2.10).toFixed(2));
   const beltSpeed = Number((BASE_BELT_SPEED * speedMultiplier).toFixed(2));
 
   const spawnInterval = Math.max(
-    0.27,
+    0.26,
     Number((BASE_SPAWN_INTERVAL / Math.pow(speedMultiplier, 0.72)).toFixed(2))
   );
 
-  const spoiledChance = Number((0.10 + speedRatio * 0.23).toFixed(2));
+  // Spoiled hazard ratio rises smoothly from 10% (L1) to 34% (L200)
+  const spoiledChance = Number((0.10 + speedRatio * 0.24).toFixed(2));
 
   let minFillings = 2;
   let requiredTags = 0;
@@ -447,47 +347,47 @@ export function getLevelConfig(levelNumber) {
   let maxForbidden = 0;
   let allowDoubleQty = false;
   let allowComboProtein = false;
-  const allowSeafood = level >= 6;
-  const seafoodSpotlight = chapterObj.id === 3;
+  const allowSeafood = level >= 12;
+  const seafoodSpotlight = chapterObj.id === 3; // Chapter 3 (L41–60): Coastal Pier Grill
 
-  if (level <= 5) {
+  if (level <= 10) {
     minFillings = 2;
     requiredTags = 0;
-  } else if (level <= 10) {
-    minFillings = 3;
-    requiredTags = 1;
   } else if (level <= 20) {
     minFillings = 3;
     requiredTags = 1;
-    requireSauce = true;
-    maxForbidden = 1;
-  } else if (level <= 30) {
+  } else if (level <= 40) {
     minFillings = 3;
     requiredTags = 1;
     requireSauce = true;
     maxForbidden = 1;
-    allowDoubleQty = level >= 26;
-  } else if (level <= 45) {
+  } else if (level <= 60) {
+    minFillings = 3;
+    requiredTags = 1;
+    requireSauce = true;
+    maxForbidden = 1;
+    allowDoubleQty = level >= 50;
+  } else if (level <= 90) {
     minFillings = 4;
     requiredTags = 2;
     requireSauce = true;
     maxForbidden = 1;
     allowDoubleQty = true;
-  } else if (level <= 55) {
+  } else if (level <= 115) {
     minFillings = 4;
     requiredTags = 2;
     requireSauce = true;
     maxForbidden = 1;
     allowDoubleQty = true;
     allowComboProtein = true;
-  } else if (level <= 70) {
+  } else if (level <= 145) {
     minFillings = 4;
     requiredTags = 2;
     requireSauce = true;
     maxForbidden = 2;
     allowDoubleQty = true;
     allowComboProtein = true;
-  } else if (level <= 90) {
+  } else if (level <= 180) {
     minFillings = 5;
     requiredTags = 2;
     requireSauce = true;
@@ -503,31 +403,19 @@ export function getLevelConfig(levelNumber) {
     allowComboProtein = true;
   }
 
-  // Boss finales always feel special: 2 signature burgers in 75s + combo/sauce flair
-  const burgerCount = isBoss ? 2 : 1;
-  const timeLimit = isBoss ? BOSS_TIME_LIMIT : LEVEL_TIME_LIMIT;
-  if (isBoss) {
-    requireSauce = true;
-    requiredTags = Math.max(requiredTags, 1);
-    if (level >= 30) allowComboProtein = true;
-  }
-
-  // 3-Star thresholds: [1-star (clear), 2-star (paired + solid pace), 3-star (fast + paired/turbo)]
-  const base2Star = 1050 + chapterObj.id * 45;
-  const base3Star = 1480 + chapterObj.id * 65;
-  const starThresholds = isBoss
-    ? [1, Math.round(base2Star * 1.75), Math.round(base3Star * 1.80)]
-    : [1, base2Star, base3Star];
+  // 3-Star thresholds: [1★ clear, 2★ paired + steady pace, 3★ fast + paired / x2 belt pickup]
+  const twoStar = 1050 + chapterObj.id * 45;
+  const threeStar = 1480 + chapterObj.id * 65;
 
   return {
     level,
     chapterId: chapterObj.id,
+    arch: chapterObj.arch,
     chapter: tChapter(chapterObj.id),
     theme: chapterObj.theme,
-    isBoss,
-    burgerCount,
+    burgerCount: BURGERS_PER_LEVEL,
     hearts: 1,
-    timeLimit,
+    timeLimit: LEVEL_TIME_LIMIT,
     speedMultiplier,
     beltSpeed,
     spawnInterval,
@@ -540,24 +428,23 @@ export function getLevelConfig(levelNumber) {
     allowComboProtein,
     allowSeafood,
     seafoodSpotlight,
-    starThresholds
+    starThresholds: [1, twoStar, threeStar]
   };
 }
 
 /**
  * Generates dynamic scaling wave config for Endless Rush Mode ('Sonsuz Mod').
- * Rotates kitchen chapter themes every 3 burgers served while speed climbs smoothly.
+ * Rotates through all 10 unique 3D kitchen architectures every 3 burgers served.
  */
 export function getEndlessWaveConfig(burgerNumber) {
   const wave = Math.max(1, Math.floor(burgerNumber || 1));
   const chapterIndex = Math.floor((wave - 1) / 3) % CHAPTERS.length;
   const chapterObj = CHAPTERS[chapterIndex];
 
-  // Starts brisk (1.20x) and climbs indefinitely toward 3.25x cap
-  const speedMultiplier = Number(Math.min(3.25, 1.15 + (wave - 1) * 0.11).toFixed(2));
+  const speedMultiplier = Number(Math.min(3.30, 1.15 + (wave - 1) * 0.10).toFixed(2));
   const beltSpeed = Number((BASE_BELT_SPEED * speedMultiplier).toFixed(2));
   const spawnInterval = Math.max(
-    0.26,
+    0.25,
     Number((BASE_SPAWN_INTERVAL / Math.pow(speedMultiplier, 0.72)).toFixed(2))
   );
   const spoiledChance = Number(Math.min(0.35, 0.12 + (wave - 1) * 0.015).toFixed(2));
@@ -565,13 +452,13 @@ export function getEndlessWaveConfig(burgerNumber) {
   return {
     level: wave,
     isEndless: true,
-    isBoss: false,
     chapterId: chapterObj.id,
+    arch: chapterObj.arch,
     chapter: tChapter(chapterObj.id),
     theme: chapterObj.theme,
     burgerCount: 999,
     hearts: 1,
-    timeLimit: 45, // Initial Endless clock; each served burger adds +12s
+    timeLimit: 45,
     bonusSecPerBurger: 12,
     speedMultiplier,
     beltSpeed,
@@ -591,7 +478,16 @@ export function getEndlessWaveConfig(burgerNumber) {
 
 export const LEVELS = Array.from({ length: TOTAL_LEVELS }, (_, i) => getLevelConfig(i + 1));
 
-// --- Progression, Stars, Endless & Chef Shop Persistence ---
+// --- Progression, Stars & Endless Persistence ---
+
+function cloneDefaultProgress() {
+  return {
+    ...DEFAULT_PROGRESS,
+    bestTimes: {},
+    bestScores: {},
+    stars: {}
+  };
+}
 
 export function loadProgress() {
   try {
@@ -599,47 +495,18 @@ export function loadProgress() {
     if (!raw) return cloneDefaultProgress();
     const parsed = JSON.parse(raw);
 
-    const ownedPlates = Array.isArray(parsed.ownedPlates)
-      ? Array.from(new Set(['classic', ...parsed.ownedPlates]))
-      : ['classic'];
-    const equippedPlate = ownedPlates.includes(parsed.equippedPlate)
-      ? parsed.equippedPlate
-      : 'classic';
-
-    const jl = parsed.jokerLevels && typeof parsed.jokerLevels === 'object' ? parsed.jokerLevels : {};
-    const clampTier = (k) => Math.max(0, Math.min(JOKER_UPGRADES[k].values.length - 1, Math.floor(Number(jl[k]) || 0)));
-
     return {
       unlockedLevel: Math.max(1, Math.min(TOTAL_LEVELS, Number(parsed.unlockedLevel) || 1)),
       bestTimes: parsed.bestTimes && typeof parsed.bestTimes === 'object' ? parsed.bestTimes : {},
       bestScores: parsed.bestScores && typeof parsed.bestScores === 'object' ? parsed.bestScores : {},
       stars: parsed.stars && typeof parsed.stars === 'object' ? parsed.stars : {},
       totalScore: Math.max(0, Math.floor(Number(parsed.totalScore) || 0)),
-      coins: Math.max(0, Math.floor(Number(parsed.coins) || 0)),
-      ownedPlates,
-      equippedPlate,
-      jokerLevels: {
-        time: clampTier('time'),
-        turbo: clampTier('turbo'),
-        clean: clampTier('clean')
-      },
       endlessBestScore: Math.max(0, Math.floor(Number(parsed.endlessBestScore) || 0)),
       endlessBestBurgers: Math.max(0, Math.floor(Number(parsed.endlessBestBurgers) || 0))
     };
   } catch {
     return cloneDefaultProgress();
   }
-}
-
-function cloneDefaultProgress() {
-  return {
-    ...DEFAULT_PROGRESS,
-    bestTimes: {},
-    bestScores: {},
-    stars: {},
-    ownedPlates: ['classic'],
-    jokerLevels: { time: 0, turbo: 0, clean: 0 }
-  };
 }
 
 export function saveProgress(progress) {
@@ -658,21 +525,10 @@ export function isLevelUnlocked(levelNumber, progress = loadProgress()) {
 }
 
 export function getTotalStars(progress = loadProgress()) {
-  return Object.values(progress.stars || {}).reduce((sum, s) => sum + Math.max(0, Math.min(3, Number(s) || 0)), 0);
-}
-
-export function getCareerScore(progress = loadProgress()) {
-  const sumBest = Object.values(progress.bestScores || {}).reduce((acc, v) => acc + (Number(v) || 0), 0);
-  return Math.max(progress.totalScore || 0, sumBest);
-}
-
-export function getJokerStats(progress = loadProgress()) {
-  const jl = progress.jokerLevels || { time: 0, turbo: 0, clean: 0 };
-  return {
-    timeBonusSec: JOKER_UPGRADES.time.values[jl.time || 0] || 10,
-    turboDurationSec: JOKER_UPGRADES.turbo.values[jl.turbo || 0] || 10,
-    cleanDurationSec: JOKER_UPGRADES.clean.values[jl.clean || 0] || 15
-  };
+  return Object.values(progress.stars || {}).reduce(
+    (sum, s) => sum + Math.max(0, Math.min(3, Number(s) || 0)),
+    0
+  );
 }
 
 export function calculateLevelStars(levelConfig, runScore) {
@@ -706,14 +562,13 @@ export function markLevelCompleted(levelConfig, secondsRemaining = 0, runScore =
   }
 
   progress.totalScore = (progress.totalScore || 0) + roundedScore;
-  progress.coins = (progress.coins || 0) + roundedScore;
 
   if (levelNumber >= progress.unlockedLevel && levelNumber < TOTAL_LEVELS) {
     progress.unlockedLevel = levelNumber + 1;
   }
 
   saveProgress(progress);
-  return { progress, starsEarned, coinsEarned: roundedScore, isNewBest };
+  return { progress, starsEarned, isNewBest };
 }
 
 export function recordEndlessRun(burgersServed = 0, runScore = 0) {
@@ -730,55 +585,8 @@ export function recordEndlessRun(burgersServed = 0, runScore = 0) {
   }
 
   progress.totalScore = (progress.totalScore || 0) + cleanScore;
-  progress.coins = (progress.coins || 0) + cleanScore;
-
   saveProgress(progress);
-  return { progress, coinsEarned: cleanScore, isNewRecord };
-}
-
-export function buyOrEquipPlate(plateId) {
-  const progress = loadProgress();
-  const spec = SHOP_PLATES.find((p) => p.id === plateId);
-  if (!spec) return { ok: false, action: 'invalid', progress };
-
-  if (progress.ownedPlates.includes(plateId)) {
-    progress.equippedPlate = plateId;
-    saveProgress(progress);
-    return { ok: true, action: 'equipped', spec, progress };
-  }
-
-  if (progress.coins < spec.cost) {
-    return { ok: false, action: 'insufficient', spec, progress };
-  }
-
-  progress.coins -= spec.cost;
-  progress.ownedPlates.push(plateId);
-  progress.equippedPlate = plateId;
-  saveProgress(progress);
-  return { ok: true, action: 'bought', spec, progress };
-}
-
-export function upgradeJoker(jokerKey) {
-  const progress = loadProgress();
-  const spec = JOKER_UPGRADES[jokerKey];
-  if (!spec) return { ok: false, action: 'invalid', progress };
-
-  const curTier = progress.jokerLevels[jokerKey] || 0;
-  const maxTier = spec.values.length - 1;
-  if (curTier >= maxTier) {
-    return { ok: false, action: 'maxed', spec, progress };
-  }
-
-  const nextTier = curTier + 1;
-  const cost = spec.costs[nextTier];
-  if (progress.coins < cost) {
-    return { ok: false, action: 'insufficient', spec, progress };
-  }
-
-  progress.coins -= cost;
-  progress.jokerLevels[jokerKey] = nextTier;
-  saveProgress(progress);
-  return { ok: true, action: 'upgraded', spec, nextTier, progress };
+  return { progress, isNewRecord };
 }
 
 export function resetProgress() {
@@ -790,7 +598,7 @@ export function resetProgress() {
   return cloneDefaultProgress();
 }
 
-// --- Settings Persistence (Turkish Default, Language, Volumes, Controls, Haptics, Callouts) ---
+// --- Settings Persistence (Turkish Default, Language, Volumes, Controls, Haptics) ---
 
 export function loadSettings() {
   try {
@@ -803,7 +611,6 @@ export function loadSettings() {
       sfxVolume: clamp01(parsed.sfxVolume, DEFAULT_SETTINGS.sfxVolume),
       controlMode: parsed.controlMode === 'slide' ? 'slide' : 'select',
       hapticsEnabled: parsed.hapticsEnabled !== undefined ? Boolean(parsed.hapticsEnabled) : true,
-      beltCallouts: parsed.beltCallouts !== undefined ? Boolean(parsed.beltCallouts) : true,
       adsRemoved: Boolean(parsed.adsRemoved),
       onboardingDone: Boolean(parsed.onboardingDone)
     };
@@ -830,9 +637,6 @@ export function saveSettings(partialUpdate) {
     hapticsEnabled: partialUpdate.hapticsEnabled !== undefined
       ? Boolean(partialUpdate.hapticsEnabled)
       : current.hapticsEnabled,
-    beltCallouts: partialUpdate.beltCallouts !== undefined
-      ? Boolean(partialUpdate.beltCallouts)
-      : current.beltCallouts,
     adsRemoved: partialUpdate.adsRemoved !== undefined ? Boolean(partialUpdate.adsRemoved) : current.adsRemoved,
     onboardingDone: partialUpdate.onboardingDone !== undefined
       ? Boolean(partialUpdate.onboardingDone)
