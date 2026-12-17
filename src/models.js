@@ -494,14 +494,18 @@ function buildWholeMarketTemplate(type) {
       roughness: isSpoiled ? 0.90 : 0.32,
       clearcoat: isSpoiled ? 0.0 : 0.36
     });
-    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 2), baseMat);
-    const pos = core.attributes.position;
+
+    const coreGeo = new THREE.IcosahedronGeometry(0.34, 2);
+    const pos = coreGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
       const n = 1 + 0.14 * Math.sin(x * 16 + z * 14) * Math.cos(y * 14);
       pos.setXYZ(i, x * n * 1.08, y * n * 0.88, z * n * 1.08);
     }
-    core.computeVertexNormals();
+    coreGeo.computeVertexNormals();
+    const core = new THREE.Mesh(coreGeo, baseMat);
+
+    
     core.position.y = 0.31;
     core.castShadow = core.receiveShadow = true;
     group.add(core);
