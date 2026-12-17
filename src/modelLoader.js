@@ -12,15 +12,18 @@ const PER_MODEL_TIMEOUT_MS = 12000;
 const EMPTY_MANIFEST = {
   dracoPath: './draco/',
   models: {},
-  textures: { belt: null, steel: null, walls: {}, backdrops: {} },
+  textures: {
+    belt: null,
+    steel: null,
+    walls: {},
+    backdrops: {},
+    beltSprites: {},
+    food: {},
+    labels: {}
+  },
   hdris: {}
 };
 
-/**
- * Normalized target bounds for the full-width 5.20-unit 4-lane conveyor.
- * - `stack`: flat burger layer proportions.
- * - `belt`: optional larger proportions for whole-market items (whole veggies, jars, bottles).
- */
 const MODEL_SPECS = {
   // Buns (2)
   bottomBun:        { targetWidth: 1.04, targetHeight: 0.18 },
@@ -56,7 +59,7 @@ const MODEL_SPECS = {
   roastedPepper:    { targetWidth: 0.96, targetHeight: 0.070, beltWidth: 0.86, beltHeight: 0.66 },
   lemon:            { targetWidth: 0.90, targetHeight: 0.058, beltWidth: 0.80, beltHeight: 0.56 },
 
-  // Sauces (10) — squeeze bottles on belt, glossy swirls on burger
+  // Sauces (10)
   mayo:             { targetWidth: 0.86, targetHeight: 0.056, beltWidth: 0.64, beltHeight: 0.92 },
   ketchup:          { targetWidth: 0.86, targetHeight: 0.056, beltWidth: 0.64, beltHeight: 0.92 },
   mustard:          { targetWidth: 0.86, targetHeight: 0.056, beltWidth: 0.64, beltHeight: 0.92 },
@@ -89,6 +92,10 @@ export function setModelTextureAnisotropy(maxAniso) {
   maxTextureAnisotropy = Math.max(1, Math.min(8, Number(maxAniso) || 4));
 }
 
+function asObj(val) {
+  return val && typeof val === 'object' ? val : {};
+}
+
 export async function loadAssetManifest() {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), MANIFEST_TIMEOUT_MS) : null;
@@ -104,18 +111,20 @@ export async function loadAssetManifest() {
     if (!text || text.trim().startsWith('<')) return { ...EMPTY_MANIFEST };
 
     const parsed = JSON.parse(text);
+    const tCfg = asObj(parsed.textures);
     return {
       dracoPath: typeof parsed.dracoPath === 'string' ? parsed.dracoPath : './draco/',
-      models: parsed.models && typeof parsed.models === 'object' ? parsed.models : {},
-      textures: parsed.textures && typeof parsed.textures === 'object'
-        ? {
-            belt: parsed.textures.belt || null,
-            steel: parsed.textures.steel || null,
-            walls: parsed.textures.walls && typeof parsed.textures.walls === 'object' ? parsed.textures.walls : {},
-            backdrops: parsed.textures.backdrops && typeof parsed.textures.backdrops === 'object' ? parsed.textures.backdrops : {}
-          }
-        : { belt: null, steel: null, walls: {}, backdrops: {} },
-      hdris: parsed.hdris && typeof parsed.hdris === 'object' ? parsed.hdris : {}
+      models: asObj(parsed.models),
+      textures: {
+        belt: tCfg.belt || null,
+        steel: tCfg.steel || null,
+        walls: asObj(tCfg.walls),
+        backdrops: asObj(tCfg.backdrops),
+        beltSprites: asObj(tCfg.beltSprites),
+        food: asObj(tCfg.food),
+        labels: asObj(tCfg.labels)
+      },
+      hdris: asObj(parsed.hdris)
     };
   } catch {
     return { ...EMPTY_MANIFEST };
@@ -131,14 +140,6 @@ function resolveModelUrl(rawFile) {
     : `./models/${rawFile}`;
 }
 
-/**
- * Expands any manifest entry format into concrete { key, slot, url, overrides } bindings:
- * 1. "patty": "patty.glb"                                -> same .glb on both belt & stack
- * 2. "patty": { "file": "patty.glb", "rotationY": 1.57 } -> same .glb on both belt & stack
- * 3. "tomato": { "belt": "whole_tomato.glb" }            -> whole .glb on belt; procedural slice on burger
- * 4. "tomato": { "belt": "whole_tomato.glb", "stack": "tomato_slice.glb" } -> dual .glb models
- * 5. "tomato": { "belt": { "file": "whole_tomato.glb", "scale": 1.1 }, "stack": { "file": "slice.glb" } }
- */
 function expandManifestEntries(modelMap) {
   const bindings = [];
 
@@ -202,8 +203,6 @@ function normalizeGltfScene(sceneRoot, spec, slot, entryOverrides = {}) {
     ? entryOverrides.targetHeight
     : defaultH;
 
-  // For taller whole-market items on the belt (bottles, jars, lemons), clamp by max dimension
-  // so tall thin bottles don't become gigantic; for flat slices, fit horizontally.
   const maxHoriz = Math.max(size.x, size.z, 0.001);
   const scaleMult = typeof entryOverrides.scale === 'number' ? entryOverrides.scale : 1.0;
   let scale = targetWidth / maxHoriz;
@@ -280,10 +279,6 @@ async function fetchAndParseGlb(gltfLoader, url) {
   }
 }
 
-/**
- * Preloads unique .glb URLs referenced in assets-manifest.json once,
- * then normalizes each bound slot (`:belt` and/or `:stack`).
- */
 export async function preloadCustomModels(manifest, onProgress) {
   const bindings = expandManifestEntries(manifest?.models);
   if (bindings.length === 0) {
@@ -291,7 +286,6 @@ export async function preloadCustomModels(manifest, onProgress) {
     return 0;
   }
 
-  // Group bindings by unique URL so shared belt+stack GLBs download & decode only once
   const urlGroups = new Map();
   for (const b of bindings) {
     if (!urlGroups.has(b.url)) urlGroups.set(b.url, []);
