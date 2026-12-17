@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import {
   getLang,
   setLang,
@@ -33,7 +34,15 @@ import {
   pickNextSpawnIngredient
 } from './economy.js';
 import { soundEngine } from './audio.js';
-import { preloadCustomModels } from './modelLoader.js';
+import {
+  loadAssetManifest,
+  preloadCustomModels,
+  setModelTextureAnisotropy
+} from './modelLoader.js';
+import {
+  preloadRealTextures,
+  setTextureAnisotropy
+} from './textures.js';
 import {
   createFoodMesh,
   buildKitchenEnvironment
@@ -71,6 +80,20 @@ const JOKER_TURBO_DURATION = 10.0;
 const JOKER_CLEAN_DURATION = 15.0;
 const MAX_TURBO_BELT_SPEED = 9.2;
 
+// Maps the 10 kitchen chapters to 4 HDRI lighting moods (only 3–4 small 1K .hdr files needed!)
+const CHAPTER_HDRI_MOOD = {
+  1: 'daylight', // Street Food Truck
+  2: 'warm',     // 50s Chrome Diner
+  3: 'daylight', // Coastal Pier Grill
+  4: 'warm',     // Wood-Fired Smokehouse
+  5: 'night',    // Tokyo Night Izakaya
+  6: 'warm',     // Industrial Loft
+  7: 'warm',     // Parisian Bistro
+  8: 'warm',     // Sunset Rooftop
+  9: 'luxury',   // Obsidian Steakhouse
+  10: 'luxury'   // Grand Michelin Hall
+};
+
 // --- Persistent Progress & Settings (Turkish Default) ---
 let progress = loadProgress();
 let settings = loadSettings();
@@ -79,7 +102,6 @@ document.documentElement.lang = getLang();
 soundEngine.applySettings(settings);
 
 // --- Runtime State ---
-// 'splash' | 'onboarding' | 'home' | 'playing' | 'paused' | 'failing' | 'winning' | 'result'
 let phase = 'splash';
 let gameMode = 'campaign'; // 'campaign' | 'endless'
 let settingsReturnTarget = 'home'; // 'home' | 'pause'
@@ -98,7 +120,6 @@ let jokerCooldown = 5.5;
 let lastSpawnLane = -1;
 let recentSpawnHistory = [];
 
-// Active Belt Joker Buff Timers (triggered by collecting 3D Joker pickups on the conveyor)
 let activeBuffs = {
   turboRemaining: 0,
   cleanRemaining: 0
@@ -144,12 +165,12 @@ const SHOWCASE_RECIPES = [
 ];
 
 const showcaseState = {
-  stage: 'idle',      // 'idle' | 'building' | 'admire' | 'serving'
+  stage: 'idle',
   recipeIdx: 0,
   queue: [],
   nextDropTimer: 0.25,
   stageTimer: 0,
-  fallingPiece: null, // { mesh, startY, targetY, t, duration, type }
+  fallingPiece: null,
   layers: [],
   height: 0.02,
   tapBounce: 0
@@ -276,7 +297,7 @@ const btnResultRevive = document.getElementById('btn-result-revive');
 const btnResultPrimary = document.getElementById('btn-result-primary');
 const btnResultSecondary = document.getElementById('btn-result-secondary');
 
-// --- Renderer + Safe AgX PBR Environment ---
+// --- Renderer + Hardware Anisotropy + Real HDRI Environment Bank ---
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -285,24 +306,89 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
 
+// Feed device max anisotropy (up to 8x) to both texture & GLB loaders for sharp conveyor angles
+const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+setTextureAnisotropy(maxAniso);
+setModelTextureAnisotropy(maxAniso);
+
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bd0f5);
 
-try {
+const hdriEnvMaps = new Map();
+let fallbackRoomEnv = null;
+
+async function preloadHdris(manifest, onProgress) {
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.62;
-} catch (envErr) {
-  console.warn('RoomEnvironment skipped:', envErr);
+  pmrem.compileEquirectangularShader();
+
+  // Always bake a lightweight fallback RoomEnvironment in case no .hdr files are supplied yet
+  try {
+    fallbackRoomEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = fallbackRoomEnv;
+    scene.environmentIntensity = 0.62;
+  } catch (envErr) {
+    console.warn('RoomEnvironment skipped:', envErr);
+  }
+
+  const hdrEntries = Object.entries(manifest?.hdris || {}).filter(
+    ([, file]) => typeof file === 'string' && file.trim().length > 0
+  );
+
+  if (hdrEntries.length === 0) {
+    pmrem.dispose();
+    if (typeof onProgress === 'function') onProgress(1);
+    return 0;
+  }
+
+  const rgbeLoader = new RGBELoader();
+  rgbeLoader.setDataType(THREE.HalfFloatType);
+  let completed = 0;
+
+  for (const [moodKey, rawFile] of hdrEntries) {
+    const url = rawFile.startsWith('./') || rawFile.startsWith('/')
+      ? rawFile
+      : `./hdri/${rawFile}`;
+
+    try {
+      const hdrTex = await new Promise((resolve, reject) => {
+        rgbeLoader.load(url, resolve, undefined, reject);
+      });
+      const envRT = pmrem.fromEquirectangular(hdrTex);
+      hdrTex.dispose(); // Free raw equirectangular float buffer immediately
+      hdriEnvMaps.set(moodKey, envRT.texture);
+    } catch (err) {
+      console.warn(`Skipped HDRI "${moodKey}" (${url}):`, err?.message || err);
+    }
+
+    completed += 1;
+    if (typeof onProgress === 'function') {
+      onProgress(completed / hdrEntries.length);
+    }
+  }
+
+  pmrem.dispose();
+  return hdriEnvMaps.size;
+}
+
+function applyHdriForChapter(chapterId) {
+  const mood = CHAPTER_HDRI_MOOD[chapterId] || 'warm';
+  const realEnv =
+    hdriEnvMaps.get(mood) ||
+    hdriEnvMaps.get('warm') ||
+    hdriEnvMaps.get('default') ||
+    (hdriEnvMaps.size > 0 ? hdriEnvMaps.values().next().value : null);
+
+  if (realEnv) {
+    scene.environment = realEnv;
+    scene.environmentIntensity = mood === 'night' ? 0.78 : (mood === 'luxury' ? 1.05 : 0.90);
+  } else if (fallbackRoomEnv) {
+    scene.environment = fallbackRoomEnv;
+    scene.environmentIntensity = 0.62;
+  }
 }
 
 const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 75);
 
-/**
- * Tight portrait-first framing:
- * - Gameplay camera fills ~92% of portrait screen width with the 5.20-unit slatted 4-lane conveyor.
- * - Home camera frames the live self-building showcase burger prominently in the open center stage.
- */
 function updateCameraForAspect() {
   const aspect = window.innerWidth / window.innerHeight;
   camera.aspect = aspect;
@@ -314,7 +400,6 @@ function updateCameraForAspect() {
   const pitchFront = THREE.MathUtils.degToRad(47.5);
   const camPitch = pitchFront - alphaBelow;
 
-  // 5.20 belt width (half = 2.60) + slim rails -> 2.86 half-width fills ~91-93% of portrait width
   const desiredHalfWidth = 2.86;
   const effectiveAspect = Math.min(aspect, 0.72);
   const zCam = desiredHalfWidth / (tanHalfV * effectiveAspect);
@@ -330,7 +415,6 @@ function updateCameraForAspect() {
     camZ - 17 * Math.cos(camPitch)
   );
 
-  // Home Screen camera: closer, slightly lower hero angle putting the self-building burger dead-center
   homeCamPos.set(0, 2.35, SELECT_HAND_Z + 2.85);
   homeCamLook.set(0, 0.85, SELECT_HAND_Z - 1.2);
 
@@ -382,7 +466,7 @@ const sceneLights = {
   points: [warmBackLamp, warmMidLamp, warmFrontLamp]
 };
 
-// --- Kitchen & Foreground Burger Stack Anchor (No Bulky Board or Can!) ---
+// --- Kitchen & Foreground Burger Stack Anchor ---
 let kitchen = null;
 
 const chefHandGroup = new THREE.Group();
@@ -393,7 +477,7 @@ let activeStackGroup = new THREE.Group();
 let activeStackHeight = 0.02;
 chefHandGroup.add(activeStackGroup);
 
-// --- Pooled 3D Particle Bursts (Zero Per-Burst GC Allocations) ---
+// --- Pooled 3D Particle Bursts ---
 const PARTICLE_POOL_SIZE = 72;
 const burstGeo = new THREE.SphereGeometry(0.07, 6, 6);
 const particlePool = [];
@@ -450,17 +534,19 @@ function triggerCameraShake(amount = 0.14) {
   cameraShake = Math.max(cameraShake, amount);
 }
 
-// --- Chapter 3D Architecture & Theme Switcher ---
+// --- Chapter 3D Architecture, Theme & HDRI Lighting Switcher ---
 function applyChapterThemeForLevel(levelNumber) {
   if (!kitchen) return;
   const ch = getChapterForLevel(levelNumber);
   kitchen.applyTheme(ch.id, ch.arch, ch.theme, tChapter(ch.id), scene, sceneLights);
+  applyHdriForChapter(ch.id);
 }
 
 function applyChapterThemeById(chapterId) {
   if (!kitchen) return;
   const ch = CHAPTERS.find((c) => c.id === chapterId) || CHAPTERS[0];
   kitchen.applyTheme(ch.id, ch.arch, ch.theme, tChapter(ch.id), scene, sceneLights);
+  applyHdriForChapter(ch.id);
 }
 
 // --- Full Live Language Application (TR <-> EN) ---
@@ -611,7 +697,7 @@ function updateControlModeVisuals() {
   }
 }
 
-// --- Platform Belt Joker Buffs (Activated by Catching/Tapping 3D Belt Pickups) ---
+// --- Platform Belt Joker Buffs ---
 function resetBuffs() {
   activeBuffs.turboRemaining = 0;
   activeBuffs.cleanRemaining = 0;
@@ -725,7 +811,6 @@ function startShowcaseLoop() {
 function updateShowcaseLoop(dt, elapsed) {
   if (phase !== 'home' && phase !== 'onboarding') return;
 
-  // Gently rotate & bob the showcase burger so all 3D layers gleam in the kitchen lights
   activeStackGroup.rotation.y += dt * 0.55;
 
   if (showcaseState.tapBounce > 0) {
@@ -736,12 +821,11 @@ function updateShowcaseLoop(dt, elapsed) {
     activeStackGroup.scale.set(1, 1, 1);
   }
 
-  // Animate currently dropping showcase layer
   if (showcaseState.fallingPiece) {
     const fp = showcaseState.fallingPiece;
     fp.t += dt / fp.duration;
     const p = Math.min(1, fp.t);
-    const ease = p * p; // Crisp gravity accelerate
+    const ease = p * p;
     fp.mesh.position.y = THREE.MathUtils.lerp(fp.startY, fp.targetY, ease);
     fp.mesh.rotation.y += dt * 5.2;
 
@@ -751,7 +835,6 @@ function updateShowcaseLoop(dt, elapsed) {
       placed.position.y = showcaseState.height;
       activeStackGroup.add(placed);
 
-      // Push into layer physics array so even the showcase burger wobbles when tall!
       stackLayerEntries.push({
         mesh: placed,
         baseY: showcaseState.height,
@@ -794,7 +877,6 @@ function updateShowcaseLoop(dt, elapsed) {
   } else if (showcaseState.stage === 'admire') {
     showcaseState.stageTimer -= dt;
     if (showcaseState.stageTimer <= 0) {
-      // Slide finished burger smoothly off to the left as "served", then start next burger!
       flingStackTo(new THREE.Vector3(-4.2, 0.4, SELECT_HAND_Z), false);
       activeStackGroup = new THREE.Group();
       chefHandGroup.add(activeStackGroup);
@@ -809,7 +891,6 @@ function updateShowcaseLoop(dt, elapsed) {
     }
   }
 
-  // Apply living wobble to the stacked showcase layers too
   updateStackWobblePhysics(dt, elapsed, 0);
 }
 
@@ -829,30 +910,26 @@ function updateStackWobblePhysics(dt, elapsed, handVelX) {
   const n = stackLayerEntries.length;
   if (n === 0) return;
 
-  // Damped harmonic spring for Slide-Mode horizontal inertia whip
   const targetLean = THREE.MathUtils.clamp(-handVelX * 0.085, -0.55, 0.55);
   const springAccel = (targetLean - stackInertiaX) * 58 - stackInertiaVelX * 9.5;
   stackInertiaVelX += springAccel * dt;
   stackInertiaX += stackInertiaVelX * dt;
 
-  // Instability climbs once the burger passes 3 fillings (index >= 3)
-  const tallness = Math.max(0, (n - 3) / 6); // 0 at 3 layers -> 1.0 at 9 layers
+  const tallness = Math.max(0, (n - 3) / 6);
 
   let runningY = 0.02;
   for (let i = 0; i < n; i++) {
     const entry = stackLayerEntries[i];
     const m = entry.mesh;
 
-    // 1. Decay landing squash-and-stretch ripple
     if (entry.impact > 0.001) {
       entry.impact = Math.max(0, entry.impact - dt * 5.8);
     }
     const squash = Math.sin(entry.impact * Math.PI) * 0.22;
     m.scale.set(1 + squash * 0.55, 1 - squash, 1 + squash * 0.55);
 
-    // 2. Height-scaled wobble, nervous micro-shake & slide inertia
     const heightRatio = i / Math.max(1, n - 1);
-    const curve = heightRatio * heightRatio; // Base stays planted; top sways & jitters!
+    const curve = heightRatio * heightRatio;
 
     const swayAmp = tallness * 0.075 * curve;
     const microShake = tallness > 0.25
@@ -870,7 +947,6 @@ function updateStackWobblePhysics(dt, elapsed, handVelX) {
     m.rotation.z = -(swayX + inertiaOffsetX) * 0.65;
     m.rotation.x = swayZ * 0.55 + Math.sin(entry.impact * Math.PI) * 0.08 * (i % 2 === 0 ? 1 : -1);
 
-    // Compress layer spacing slightly during landing squash for juicy feel
     runningY += entry.height * (1 - squash * 0.35);
   }
 }
@@ -1087,7 +1163,7 @@ function spawnNextConveyorItem() {
   activeFallingItems.push(itemObj);
 }
 
-// --- Tap-to-Select Handling (Instant Trigger for Belt Jokers, Arc Flight for Food) ---
+// --- Tap-to-Select Handling ---
 function handleSelectItemTap(item) {
   const idx = activeFallingItems.indexOf(item);
   if (idx !== -1) activeFallingItems.splice(idx, 1);
@@ -1111,7 +1187,7 @@ function handleSelectItemTap(item) {
   });
 }
 
-// --- 1-Heart Fail (Keeps Right-Side Trash Fling + Clatter SFX) & Win Flow ---
+// --- 1-Heart Fail & Win Flow ---
 function triggerLevelFail(reason, isTimeout = false) {
   if (phase !== 'playing') return;
   phase = 'failing';
@@ -1198,13 +1274,11 @@ function handleIngredientLanded(item) {
 
   currentBurgerLayers.push(item.type);
 
-  // Burger Completed! Handle Endless Rush or 1-Burger Campaign Clear
   if (evalRes.status === 'top_bun_win') {
     const prevTitleKey = currentOrder.titleKey;
     const serveTarget = kitchen ? kitchen.serveTargetPos : new THREE.Vector3(-4.15, 0.35, 4.25);
     spawn3DBurst(new THREE.Vector3(handX, activeStackHeight + 0.30, currentHandZ), 0xfde047, 18, 2.2);
 
-    // A) ENDLESS RUSH MODE
     if (gameMode === 'endless') {
       burgersCompletedInRun += 1;
       const bonusPts = calculateServeBonus(levelTimer, scoreMultiplier, {
@@ -1232,7 +1306,6 @@ function handleIngredientLanded(item) {
       return;
     }
 
-    // B) 1-BURGER CAMPAIGN LEVEL CLEARED!
     phase = 'winning';
     const serveBonus = calculateServeBonus(levelTimer, scoreMultiplier);
     addScore(serveBonus);
@@ -1265,7 +1338,6 @@ function handleIngredientLanded(item) {
     return;
   }
 
-  // Award Arcade Points (Requirement Hit vs. Paired Related Extra vs. Diminishing Repeat)
   if (evalRes.points > 0) {
     addScore(evalRes.points);
   }
@@ -1386,7 +1458,6 @@ function renderLevelsModal() {
     tab.onclick = () => {
       soundEngine.playUiClick();
       selectedChapterId = ch.id;
-      // Live preview that chapter's completely different 3D kitchen architecture behind the modal!
       applyChapterThemeById(ch.id);
       renderLevelsModal();
     };
@@ -1722,7 +1793,7 @@ function openEndlessResultModal(reasonText, summary) {
   modalResult.classList.remove('hidden');
 }
 
-// --- Dual Control Input ('select' | buttery 1:1 'slide') + Interactive Home Burger Tap ---
+// --- Dual Control Input ('select' | 'slide') + Interactive Home Burger Tap ---
 const raycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2();
 let activeSlidePointerId = null;
@@ -1752,7 +1823,6 @@ window.addEventListener('pointerdown', (e) => {
   soundEngine.init();
   if (e.target.closest('button') || e.target.closest('.modal-card')) return;
 
-  // Playful interactive bounce when tapping the live showcase burger on Home Screen!
   if (phase === 'home') {
     showcaseState.tapBounce = 1.0;
     triggerDominoRipple();
@@ -1879,7 +1949,6 @@ btnPauseHome.onclick = () => {
   openHomeScreen(false);
 };
 
-// Settings Listeners
 btnLangTr.onclick = () => switchLanguage('tr');
 btnLangEn.onclick = () => switchLanguage('en');
 
@@ -1958,7 +2027,6 @@ function animate() {
   const elapsed = clock.elapsedTime;
   const isFrozen = phase === 'paused';
 
-  // 1. Camera Framing: Opening Swoop, Bright Home Showcase Orbit & Micro Camera Shake
   if (introSwoopActive) {
     introSwoopProgress = Math.min(1, introSwoopProgress + dt / 1.15);
     const ease = 1 - Math.pow(1 - introSwoopProgress, 3);
@@ -1990,13 +2058,11 @@ function animate() {
     camera.lookAt(gameplayCamLook);
   }
 
-  // 2. Kitchen Slatted Belt, Front Steel Roller & Architecture Hero Animations
   if (kitchen && !isFrozen) {
     const activeSpeed = phase === 'playing' ? getEffectiveBeltSpeed() : 0.75;
     kitchen.updateBelt(dt, activeSpeed, elapsed);
   }
 
-  // 3. Home Screen Live Self-Building Burger Animation OR In-Game Tall-Stack Wobble Physics
   if (!isFrozen) {
     if (phase === 'home' || phase === 'onboarding') {
       updateShowcaseLoop(dt, elapsed);
@@ -2008,7 +2074,6 @@ function animate() {
     }
   }
 
-  // 4. Pooled 3D Particle Bursts
   if (!isFrozen) {
     for (let i = 0; i < particlePool.length; i++) {
       const p = particlePool[i];
@@ -2029,7 +2094,6 @@ function animate() {
     }
   }
 
-  // 5. Tapped Ingredients Flying Onto Burger (Select Mode)
   if (!isFrozen) {
     for (let i = magnetAnimations.length - 1; i >= 0; i--) {
       const mag = magnetAnimations[i];
@@ -2050,7 +2114,6 @@ function animate() {
       }
     }
 
-    // 6. Finished Burger Serving Arc & Failed Burger Trash-Fling Arc
     for (let i = flyingAnimations.length - 1; i >= 0; i--) {
       const anim = flyingAnimations[i];
       anim.t += dt / anim.duration;
@@ -2073,7 +2136,6 @@ function animate() {
     }
   }
 
-  // 7. Active Gameplay Loop
   if (phase === 'playing') {
     let buffChanged = false;
     if (activeBuffs.turboRemaining > 0) {
@@ -2148,7 +2210,6 @@ function animate() {
         pos.y = Math.max(BELT_Y, pos.y + item.vy * dt);
       }
 
-      // Spin & hover-bob the 3D Platform Joker pickups so they're unmissable!
       if (item.isJoker) {
         const spinRoot = item.mesh.userData.jokerSpinRoot;
         if (spinRoot) {
@@ -2175,7 +2236,6 @@ function animate() {
         });
       }
 
-      // Slide Mode Catch at Front Roller
       if (
         settings.controlMode === 'slide' &&
         pos.z >= BELT_END_Z - 0.16 &&
@@ -2190,7 +2250,6 @@ function animate() {
         }
       }
 
-      // Nose-Down Tip-Over Drop into Recessed Drop-Pit
       if (pos.z >= BELT_END_Z - 0.12) {
         if (!item.tipping) {
           item.tipping = true;
@@ -2220,20 +2279,31 @@ function animate() {
   renderer.render(scene, camera);
 }
 
-// --- Safe Animated Splash Boot Sequence ---
+// --- Safe Manifest-Driven Splash Boot Sequence ---
 async function bootGame() {
   try {
     const startMs = performance.now();
     applyLanguageToDOM();
-    splashBarFill.style.width = '18%';
+    splashBarFill.style.width = '14%';
     splashStatus.textContent = t('splashBuilding');
 
-    await preloadCustomModels((ratio) => {
-      const pct = Math.round(20 + ratio * 65);
-      splashBarFill.style.width = `${pct}%`;
-    });
+    const manifest = await loadAssetManifest();
 
-    splashBarFill.style.width = '92%';
+    let modelProg = 0;
+    let texProg = 0;
+    let hdriProg = 0;
+    const syncBar = () => {
+      const combined = modelProg * 0.55 + texProg * 0.25 + hdriProg * 0.20;
+      splashBarFill.style.width = `${Math.round(16 + combined * 74)}%`;
+    };
+
+    await Promise.all([
+      preloadCustomModels(manifest, (r) => { modelProg = r; syncBar(); }),
+      preloadRealTextures(manifest, (r) => { texProg = r; syncBar(); }),
+      preloadHdris(manifest, (r) => { hdriProg = r; syncBar(); })
+    ]);
+
+    splashBarFill.style.width = '94%';
     splashStatus.textContent = t('splashPreheating');
 
     const initialChapter = getChapterForLevel(progress.unlockedLevel);
@@ -2243,7 +2313,7 @@ async function bootGame() {
     animate();
 
     const elapsedMs = performance.now() - startMs;
-    const remainingMs = Math.max(0, 650 - elapsedMs);
+    const remainingMs = Math.max(0, 600 - elapsedMs);
     await new Promise((r) => setTimeout(r, remainingMs));
 
     splashBarFill.style.width = '100%';
