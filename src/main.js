@@ -45,6 +45,8 @@ import {
 } from './textures.js';
 import {
   createFoodMesh,
+  getArrivalEffectMeta,
+  clearFoodTemplateCache,
   buildKitchenEnvironment
 } from './models.js';
 
@@ -80,7 +82,7 @@ const JOKER_TURBO_DURATION = 10.0;
 const JOKER_CLEAN_DURATION = 15.0;
 const MAX_TURBO_BELT_SPEED = 9.2;
 
-// Maps the 10 kitchen chapters to 4 HDRI lighting moods (only 3–4 small 1K .hdr files needed!)
+// Maps the 10 kitchen chapters to 4 HDRI lighting moods
 const CHAPTER_HDRI_MOOD = {
   1: 'daylight', // Street Food Truck
   2: 'warm',     // 50s Chrome Diner
@@ -306,7 +308,6 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
 
-// Feed device max anisotropy (up to 8x) to both texture & GLB loaders for sharp conveyor angles
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 setTextureAnisotropy(maxAniso);
 setModelTextureAnisotropy(maxAniso);
@@ -321,7 +322,6 @@ async function preloadHdris(manifest, onProgress) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
 
-  // Always bake a lightweight fallback RoomEnvironment in case no .hdr files are supplied yet
   try {
     fallbackRoomEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = fallbackRoomEnv;
@@ -354,7 +354,7 @@ async function preloadHdris(manifest, onProgress) {
         rgbeLoader.load(url, resolve, undefined, reject);
       });
       const envRT = pmrem.fromEquirectangular(hdrTex);
-      hdrTex.dispose(); // Free raw equirectangular float buffer immediately
+      hdrTex.dispose();
       hdriEnvMaps.set(moodKey, envRT.texture);
     } catch (err) {
       console.warn(`Skipped HDRI "${moodKey}" (${url}):`, err?.message || err);
@@ -477,9 +477,9 @@ let activeStackGroup = new THREE.Group();
 let activeStackHeight = 0.02;
 chefHandGroup.add(activeStackGroup);
 
-// --- Pooled 3D Particle Bursts ---
-const PARTICLE_POOL_SIZE = 72;
-const burstGeo = new THREE.SphereGeometry(0.07, 6, 6);
+// --- Pooled 3D Particle Bursts + Diagonal Knife-Slash & Golden Sear-Pop Rings ---
+const PARTICLE_POOL_SIZE = 84;
+const burstGeo = new THREE.SphereGeometry(0.068, 6, 6);
 const particlePool = [];
 for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1 });
@@ -492,9 +492,45 @@ for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
     vx: 0,
     vy: 0,
     vz: 0,
+    gravity: 7.5,
     life: 0,
     maxLife: 0.45
   });
+}
+
+// Pooled luminous diagonal slash arcs (Market whole veggies/cheese -> flat slice flash)
+const slashGeo = new THREE.RingGeometry(0.38, 0.54, 20, 1, 0, Math.PI * 0.85);
+const slashPool = [];
+for (let i = 0; i < 6; i++) {
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.95,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const mesh = new THREE.Mesh(slashGeo, mat);
+  mesh.visible = false;
+  scene.add(mesh);
+  slashPool.push({ mesh, active: false, life: 0, maxLife: 0.18, startRotZ: 0 });
+}
+
+// Pooled expanding sear/crack shockwave rings (Egg/Potato/Proteins pop on landing)
+const popRingGeo = new THREE.RingGeometry(0.32, 0.48, 24);
+popRingGeo.rotateX(-Math.PI / 2);
+const popRingPool = [];
+for (let i = 0; i < 6; i++) {
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xfde047,
+    transparent: true,
+    opacity: 0.88,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const mesh = new THREE.Mesh(popRingGeo, mat);
+  mesh.visible = false;
+  scene.add(mesh);
+  popRingPool.push({ mesh, active: false, life: 0, maxLife: 0.24 });
 }
 
 function spawn3DBurst(originVec3, colorHex, count = 10, spread = 1.7) {
@@ -509,6 +545,7 @@ function spawn3DBurst(originVec3, colorHex, count = 10, spread = 1.7) {
     p.active = true;
     p.life = 0;
     p.maxLife = 0.36 + Math.random() * 0.18;
+    p.gravity = 7.5;
     p.vx = Math.cos(ang) * spd;
     p.vy = 1.9 + Math.random() * 1.9;
     p.vz = Math.sin(ang) * spd;
@@ -523,10 +560,74 @@ function spawn3DBurst(originVec3, colorHex, count = 10, spread = 1.7) {
   }
 }
 
+function spawnSauceStreamBurst(originVec3, colorHex, count = 12) {
+  let spawned = 0;
+  for (let i = 0; i < particlePool.length && spawned < count; i++) {
+    const p = particlePool[i];
+    if (p.active) continue;
+
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 0.25 + Math.random() * 0.55;
+
+    p.active = true;
+    p.life = 0;
+    p.maxLife = 0.24 + Math.random() * 0.12;
+    p.gravity = 9.5;
+    p.vx = Math.cos(ang) * spd;
+    p.vy = -1.8 - Math.random() * 1.4;
+    p.vz = Math.sin(ang) * spd;
+
+    p.mesh.material.color.setHex(colorHex);
+    p.mesh.material.opacity = 0.98;
+    p.mesh.scale.setScalar(0.95);
+    p.mesh.position.copy(originVec3);
+    p.mesh.visible = true;
+    spawned += 1;
+  }
+}
+
+function spawnSlashVfx(originVec3, tintHex = 0xffffff) {
+  const slot = slashPool.find((s) => !s.active) || slashPool[0];
+  slot.active = true;
+  slot.life = 0;
+  slot.maxLife = 0.19;
+  slot.startRotZ = -0.95 + (Math.random() - 0.5) * 0.4;
+
+  slot.mesh.position.copy(originVec3);
+  slot.mesh.position.y += 0.26;
+  slot.mesh.rotation.set(0.55, (Math.random() - 0.5) * 0.4, slot.startRotZ);
+  slot.mesh.scale.setScalar(0.55);
+  slot.mesh.material.color.setHex(0xffffff).lerp(new THREE.Color(tintHex), 0.35);
+  slot.mesh.material.opacity = 0.98;
+  slot.mesh.visible = true;
+}
+
+function spawnPopRingVfx(originVec3, colorHex = 0xfde047) {
+  const slot = popRingPool.find((r) => !r.active) || popRingPool[0];
+  slot.active = true;
+  slot.life = 0;
+  slot.maxLife = 0.25;
+
+  slot.mesh.position.copy(originVec3);
+  slot.mesh.position.y += 0.08;
+  slot.mesh.scale.setScalar(0.45);
+  slot.mesh.material.color.setHex(colorHex);
+  slot.mesh.material.opacity = 0.90;
+  slot.mesh.visible = true;
+}
+
 function hideAllParticles() {
   for (const p of particlePool) {
     p.active = false;
     p.mesh.visible = false;
+  }
+  for (const s of slashPool) {
+    s.active = false;
+    s.mesh.visible = false;
+  }
+  for (const r of popRingPool) {
+    r.active = false;
+    r.mesh.visible = false;
   }
 }
 
@@ -550,6 +651,28 @@ function applyChapterThemeById(chapterId) {
 }
 
 // --- Full Live Language Application (TR <-> EN) ---
+function rebuildActiveBeltLabelsForLanguage() {
+  clearFoodTemplateCache();
+  for (let i = 0; i < activeFallingItems.length; i++) {
+    const it = activeFallingItems[i];
+    if (it.isJoker) continue;
+    const oldMesh = it.mesh;
+    const freshMesh = createFoodMesh(it.type, { withShadow: true, stacked: false });
+    freshMesh.position.copy(oldMesh.position);
+    freshMesh.rotation.copy(oldMesh.rotation);
+
+    const hitMesh = new THREE.Mesh(hitSphereGeo, hitSphereMat);
+    hitMesh.position.y = 0.24;
+    hitMesh.userData.itemRef = it;
+    freshMesh.add(hitMesh);
+
+    scene.remove(oldMesh);
+    scene.add(freshMesh);
+    it.mesh = freshMesh;
+    it.hitMesh = hitMesh;
+  }
+}
+
 function applyLanguageToDOM() {
   const lang = getLang();
   document.documentElement.lang = lang;
@@ -1096,7 +1219,7 @@ function updateTimerUI() {
 }
 
 // --- 4-Lane Anti-Clumping, Platform-Joker & Cleanse-Aware Spawner ---
-const hitSphereGeo = new THREE.SphereGeometry(0.82, 8, 8);
+const hitSphereGeo = new THREE.SphereGeometry(0.84, 8, 8);
 const hitSphereMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
 
 function spawnNextConveyorItem() {
@@ -1144,7 +1267,7 @@ function spawnNextConveyorItem() {
   mesh.position.set(LANES[laneIdx], 1.62, SPAWN_Z);
 
   const hitMesh = new THREE.Mesh(hitSphereGeo, hitSphereMat);
-  hitMesh.position.y = isJokerKey(type) ? 0.36 : 0.14;
+  hitMesh.position.y = isJokerKey(type) ? 0.36 : 0.24;
   mesh.add(hitMesh);
 
   scene.add(mesh);
@@ -1163,7 +1286,57 @@ function spawnNextConveyorItem() {
   activeFallingItems.push(itemObj);
 }
 
-// --- Tap-to-Select Handling ---
+// --- Market-to-Burger Launch Helpers (Tap Select & Slide Catch) ---
+function launchItemArrivalAnimation(item, fromSlideCatch = false) {
+  if (item.mesh.userData.contactShadow) {
+    item.mesh.userData.contactShadow.visible = false;
+  }
+
+  const meta = getArrivalEffectMeta(item.type);
+
+  if (meta.kind === 'squeeze') {
+    // Sauce bottle zips over burger, flips upside-down, squeezes droplets, then pops away
+    magnetAnimations.push({
+      item,
+      kind: 'squeeze',
+      colorHex: meta.colorHex,
+      start: item.mesh.position.clone(),
+      t: fromSlideCatch ? 0.30 : 0,
+      duration: fromSlideCatch ? 0.30 : 0.34,
+      fxFired: false,
+      landed: false
+    });
+    return;
+  }
+
+  if (fromSlideCatch) {
+    // Slide-mode immediate transform flash for whole veggies/cheese/cooked items
+    const landPos = new THREE.Vector3(handX, 0.16 + activeStackHeight, currentHandZ);
+    if (meta.kind === 'slice') {
+      spawnSlashVfx(landPos, meta.colorHex);
+      spawn3DBurst(landPos, meta.colorHex, 9, 1.5);
+    } else if (meta.kind === 'sear') {
+      spawnPopRingVfx(landPos, meta.colorHex);
+      spawn3DBurst(landPos, meta.colorHex, 8, 1.3);
+    }
+    scene.remove(item.mesh);
+    handleIngredientLanded(item);
+    return;
+  }
+
+  // Select-mode crisp parabolic arc with mid-air slice / sear transform on arrival
+  magnetAnimations.push({
+    item,
+    kind: meta.kind,
+    colorHex: meta.colorHex,
+    start: item.mesh.position.clone(),
+    t: 0,
+    duration: 0.22,
+    fxFired: false,
+    landed: false
+  });
+}
+
 function handleSelectItemTap(item) {
   const idx = activeFallingItems.indexOf(item);
   if (idx !== -1) activeFallingItems.splice(idx, 1);
@@ -1175,16 +1348,7 @@ function handleSelectItemTap(item) {
     return;
   }
 
-  if (item.mesh.userData.contactShadow) {
-    item.mesh.userData.contactShadow.visible = false;
-  }
-
-  magnetAnimations.push({
-    item,
-    start: item.mesh.position.clone(),
-    t: 0,
-    duration: 0.21
-  });
+  launchItemArrivalAnimation(item, false);
 }
 
 // --- 1-Heart Fail & Win Flow ---
@@ -1249,6 +1413,7 @@ function handleIngredientLanded(item) {
     scoreMultiplier
   });
 
+  // Always lands as the flat burger slice / glossy sauce swirl (`stacked: true`)
   const placed = createFoodMesh(item.type, { withShadow: true, stacked: true });
   placed.position.y = activeStackHeight;
   activeStackGroup.add(placed);
@@ -1870,12 +2035,13 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 
-// --- Onboarding Listeners ---
+// --- Onboarding & Language Listeners ---
 function switchLanguage(lang) {
   soundEngine.init();
   soundEngine.playUiClick();
   setLang(lang);
   settings = saveSettings({ language: lang });
+  rebuildActiveBeltLabelsForLanguage();
   applyLanguageToDOM();
 }
 
@@ -2074,6 +2240,7 @@ function animate() {
     }
   }
 
+  // Update Pooled Particles, Knife-Slash Arcs & Sear-Pop Rings
   if (!isFrozen) {
     for (let i = 0; i < particlePool.length; i++) {
       const p = particlePool[i];
@@ -2085,30 +2252,129 @@ function animate() {
         p.mesh.visible = false;
         continue;
       }
-      p.vy -= 7.5 * dt;
+      p.vy -= p.gravity * dt;
       p.mesh.position.x += p.vx * dt;
       p.mesh.position.y += p.vy * dt;
       p.mesh.position.z += p.vz * dt;
       p.mesh.scale.setScalar(1 - ratio * 0.75);
       p.mesh.material.opacity = 1 - ratio;
     }
+
+    for (let i = 0; i < slashPool.length; i++) {
+      const s = slashPool[i];
+      if (!s.active) continue;
+      s.life += dt;
+      const r = s.life / s.maxLife;
+      if (r >= 1) {
+        s.active = false;
+        s.mesh.visible = false;
+        continue;
+      }
+      s.mesh.scale.setScalar(0.55 + r * 1.15);
+      s.mesh.rotation.z = s.startRotZ + r * 2.2;
+      s.mesh.material.opacity = (1 - r) * 0.96;
+    }
+
+    for (let i = 0; i < popRingPool.length; i++) {
+      const pr = popRingPool[i];
+      if (!pr.active) continue;
+      pr.life += dt;
+      const r = pr.life / pr.maxLife;
+      if (r >= 1) {
+        pr.active = false;
+        pr.mesh.visible = false;
+        continue;
+      }
+      pr.mesh.scale.setScalar(0.45 + r * 1.35);
+      pr.mesh.material.opacity = (1 - r) * 0.88;
+    }
   }
 
+  // Market-to-Burger Arrival Animations (Bottle Tip-and-Squeeze / Mid-Air Slice / Sear Pop)
   if (!isFrozen) {
     for (let i = magnetAnimations.length - 1; i >= 0; i--) {
       const mag = magnetAnimations[i];
       mag.t += dt / mag.duration;
       const p = Math.min(1, mag.t);
-      const ease = 1 - Math.pow(1 - p, 2);
+      const mesh = mag.item.mesh;
 
+      if (mag.kind === 'squeeze') {
+        const hoverPos = new THREE.Vector3(handX, 0.16 + activeStackHeight + 1.08, currentHandZ);
+
+        if (p < 0.42) {
+          // 1. Zip up above burger and flip bottle upside-down
+          const k = p / 0.42;
+          const ease = 1 - Math.pow(1 - k, 2);
+          mesh.position.lerpVectors(mag.start, hoverPos, ease);
+          mesh.position.y += Math.sin(k * Math.PI) * 0.35;
+          mesh.rotation.z = THREE.MathUtils.lerp(0, Math.PI, ease);
+          mesh.rotation.x = THREE.MathUtils.lerp(0, 0.25, ease);
+          mesh.scale.setScalar(1);
+        } else if (p < 0.74) {
+          // 2. Hover upside-down, squash bottle & spray colored sauce droplets onto burger
+          const k = (p - 0.42) / 0.32;
+          const sq = Math.sin(k * Math.PI);
+          mesh.position.copy(hoverPos);
+          mesh.position.y -= sq * 0.16;
+          mesh.rotation.set(0.25, 0, Math.PI);
+          mesh.scale.set(1 + sq * 0.26, 1 - sq * 0.26, 1 + sq * 0.26);
+
+          if (!mag.fxFired) {
+            mag.fxFired = true;
+            const nozzlePos = new THREE.Vector3(handX, hoverPos.y - 0.88, currentHandZ);
+            spawnSauceStreamBurst(nozzlePos, mag.colorHex, 14);
+          }
+          if (!mag.landed && p >= 0.56) {
+            mag.landed = true;
+            handleIngredientLanded(mag.item);
+          }
+        } else {
+          // 3. Pop away cleanly upward
+          const k = (p - 0.74) / 0.26;
+          mesh.position.copy(hoverPos);
+          mesh.position.y += k * 0.65;
+          mesh.scale.setScalar(Math.max(0.01, 1 - k));
+        }
+
+        if (p >= 1) {
+          scene.remove(mesh);
+          magnetAnimations.splice(i, 1);
+          if (!mag.landed) {
+            mag.landed = true;
+            handleIngredientLanded(mag.item);
+          }
+        }
+        continue;
+      }
+
+      // Standard Parabolic Arc (Veggies/Cheese/Jars -> Mid-Air Slice | Cooked/Egg -> Sear Pop)
+      const ease = 1 - Math.pow(1 - p, 2);
       const dest = new THREE.Vector3(handX, 0.16 + activeStackHeight, currentHandZ);
-      mag.item.mesh.position.lerpVectors(mag.start, dest, ease);
-      mag.item.mesh.position.y += Math.sin(p * Math.PI) * 0.76;
-      mag.item.mesh.rotation.y += dt * 10;
-      mag.item.mesh.rotation.x *= 0.85;
+      mesh.position.lerpVectors(mag.start, dest, ease);
+      mesh.position.y += Math.sin(p * Math.PI) * 0.82;
+      mesh.rotation.y += dt * 11;
+      mesh.rotation.x *= 0.85;
+
+      // Trigger crisp diagonal knife-slash right before landing!
+      if (!mag.fxFired && p >= 0.76) {
+        mag.fxFired = true;
+        if (mag.kind === 'slice') {
+          spawnSlashVfx(dest, mag.colorHex);
+          spawn3DBurst(dest, mag.colorHex, 9, 1.5);
+        } else if (mag.kind === 'sear') {
+          spawnPopRingVfx(dest, mag.colorHex);
+          spawn3DBurst(dest, mag.colorHex, 8, 1.3);
+        }
+      }
+
+      // Brief shrink-pop during final 18% of flight as whole grocery transforms into flat slice
+      if ((mag.kind === 'slice' || mag.kind === 'sear') && p > 0.82) {
+        const s = 1 - ((p - 0.82) / 0.18) * 0.35;
+        mesh.scale.set(1 + (1 - s) * 0.5, s, 1 + (1 - s) * 0.5);
+      }
 
       if (p >= 1) {
-        scene.remove(mag.item.mesh);
+        scene.remove(mesh);
         magnetAnimations.splice(i, 1);
         handleIngredientLanded(mag.item);
       }
@@ -2226,13 +2492,14 @@ function animate() {
       if (item.mesh.userData.spoiledPuffs) {
         item.mesh.userData.spoiledPuffs.forEach((puff, idx) => {
           puff.position.y += dt * (0.35 + idx * 0.06);
-          if (puff.position.y > 0.78) puff.position.y = 0.16;
+          if (puff.position.y > 1.05) puff.position.y = 0.24;
         });
       }
       if (item.mesh.userData.flies) {
         item.mesh.userData.flies.forEach((fly) => {
           const ph = fly.userData.phase + elapsed * 7;
-          fly.position.set(Math.cos(ph) * 0.30, 0.30 + Math.sin(ph * 1.6) * 0.10, Math.sin(ph) * 0.30);
+          const baseY = fly.userData.baseY ?? 0.30;
+          fly.position.set(Math.cos(ph) * 0.32, baseY + Math.sin(ph * 1.6) * 0.11, Math.sin(ph) * 0.32);
         });
       }
 
@@ -2243,9 +2510,14 @@ function animate() {
         pos.y > -0.05
       ) {
         if (Math.abs(pos.x - handX) <= SLIDE_CATCH_RADIUS) {
-          scene.remove(item.mesh);
           activeFallingItems.splice(i, 1);
-          handleIngredientLanded(item);
+          if (item.isJoker) {
+            const jPos = item.mesh.position.clone();
+            scene.remove(item.mesh);
+            triggerBeltJokerPickup(item.type, jPos);
+          } else {
+            launchItemArrivalAnimation(item, true);
+          }
           continue;
         }
       }
