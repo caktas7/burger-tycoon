@@ -1,0 +1,11 @@
+{
+  "dracoPath": "./draco/",
+  "models": {},
+  "textures": {
+    "belt": null,
+    "steel": null,
+    "walls": {},
+    "backdrops": {}
+  },
+  "hdris": {}
+}
