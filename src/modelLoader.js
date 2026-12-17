@@ -1,17 +1,23 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 
-const loader = new GLTFLoader();
 const loadedModels = new Map();
+let maxTextureAnisotropy = 4;
 
-// Hard caps so missing .glb probes can never freeze Android/Capacitor WebView startup
-const PER_FILE_TIMEOUT_MS = 1000;
-const GLOBAL_PRELOAD_TIMEOUT_MS = 1500;
+const MANIFEST_TIMEOUT_MS = 1500;
+const PER_MODEL_TIMEOUT_MS = 12000; // Generous timeout for real multi-MB .glb assets
+
+const EMPTY_MANIFEST = {
+  dracoPath: './draco/',
+  models: {},
+  textures: { belt: null, steel: null, walls: {}, backdrops: {} },
+  hdris: {}
+};
 
 /**
- * Drop stylized CC0 .glb models (e.g. KayKit: Restaurant Bits, Kenney Food Kit, Quaternius)
- * into public/models/<key>.glb to automatically replace the procedural PBR fallback meshes.
- * Widths are scaled up for the wider full-screen 4-lane conveyor (5.20 units wide).
+ * Target normalized dimensions for the full-width 5.20-unit 4-lane conveyor.
+ * Any key listed in public/assets-manifest.json under "models" is normalized to these bounds.
  */
 const MODEL_SPECS = {
   // Buns (2)
@@ -77,7 +83,54 @@ const MODEL_SPECS = {
   jokerClean:       { targetWidth: 0.92, targetHeight: 0.65 }
 };
 
-function normalizeGltfScene(sceneRoot, spec) {
+export function setModelTextureAnisotropy(maxAniso) {
+  maxTextureAnisotropy = Math.max(1, Math.min(8, Number(maxAniso) || 4));
+}
+
+/**
+ * Loads public/assets-manifest.json once at boot.
+ * Returns a clean empty manifest if missing so zero dead 404 probes are ever fired.
+ */
+export async function loadAssetManifest() {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), MANIFEST_TIMEOUT_MS) : null;
+
+  try {
+    const res = await fetch(
+      './assets-manifest.json',
+      controller ? { signal: controller.signal, cache: 'no-cache' } : undefined
+    );
+    if (!res.ok) return { ...EMPTY_MANIFEST };
+
+    const text = await res.text();
+    if (!text || text.trim().startsWith('<')) return { ...EMPTY_MANIFEST };
+
+    const parsed = JSON.parse(text);
+    return {
+      dracoPath: typeof parsed.dracoPath === 'string' ? parsed.dracoPath : './draco/',
+      models: parsed.models && typeof parsed.models === 'object' ? parsed.models : {},
+      textures: parsed.textures && typeof parsed.textures === 'object'
+        ? {
+            belt: parsed.textures.belt || null,
+            steel: parsed.textures.steel || null,
+            walls: parsed.textures.walls && typeof parsed.textures.walls === 'object' ? parsed.textures.walls : {},
+            backdrops: parsed.textures.backdrops && typeof parsed.textures.backdrops === 'object' ? parsed.textures.backdrops : {}
+          }
+        : { belt: null, steel: null, walls: {}, backdrops: {} },
+      hdris: parsed.hdris && typeof parsed.hdris === 'object' ? parsed.hdris : {}
+    };
+  } catch {
+    return { ...EMPTY_MANIFEST };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function normalizeGltfScene(sceneRoot, spec, entryOverrides = {}) {
+  if (typeof entryOverrides.rotationX === 'number') sceneRoot.rotation.x += entryOverrides.rotationX;
+  if (typeof entryOverrides.rotationY === 'number') sceneRoot.rotation.y += entryOverrides.rotationY;
+  if (typeof entryOverrides.rotationZ === 'number') sceneRoot.rotation.z += entryOverrides.rotationZ;
+
   sceneRoot.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(sceneRoot);
   const size = new THREE.Vector3();
@@ -85,44 +138,64 @@ function normalizeGltfScene(sceneRoot, spec) {
   box.getSize(size);
   box.getCenter(center);
 
+  const targetWidth = typeof entryOverrides.targetWidth === 'number'
+    ? entryOverrides.targetWidth
+    : spec.targetWidth;
+  const targetHeight = typeof entryOverrides.targetHeight === 'number'
+    ? entryOverrides.targetHeight
+    : spec.targetHeight;
+
   const maxHoriz = Math.max(size.x, size.z, 0.001);
-  const scale = spec.targetWidth / maxHoriz;
+  const scaleMult = typeof entryOverrides.scale === 'number' ? entryOverrides.scale : 1.0;
+  const scale = (targetWidth / maxHoriz) * scaleMult;
 
   const wrapper = new THREE.Group();
-  sceneRoot.scale.setScalar(scale);
-  sceneRoot.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+  sceneRoot.scale.multiplyScalar(scale);
+  sceneRoot.position.set(
+    -center.x * scale,
+    -box.min.y * scale + (Number(entryOverrides.offsetY) || 0),
+    -center.z * scale
+  );
 
   sceneRoot.traverse((child) => {
-    if (child.isMesh) {
-      child.castShadow = true;
-      child.receiveShadow = true;
-      if (child.material) {
-        const mats = Array.isArray(child.material) ? child.material : [child.material];
-        mats.forEach((m) => {
-          if ('envMapIntensity' in m) m.envMapIntensity = 0.88;
-        });
-      }
-    }
+    if (!child.isMesh) return;
+    child.castShadow = true;
+    child.receiveShadow = true;
+    if (!child.material) return;
+
+    const mats = Array.isArray(child.material) ? child.material : [child.material];
+    mats.forEach((m) => {
+      if ('envMapIntensity' in m) m.envMapIntensity = 0.95;
+      ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach((slot) => {
+        if (m[slot]) {
+          m[slot].anisotropy = maxTextureAnisotropy;
+        }
+      });
+    });
   });
 
   wrapper.add(sceneRoot);
-  wrapper.userData.layerHeight = Math.min(spec.targetHeight * 1.35, Math.max(0.048, size.y * scale));
+  wrapper.userData.layerHeight = typeof entryOverrides.layerHeight === 'number'
+    ? entryOverrides.layerHeight
+    : Math.min(targetHeight * 1.40, Math.max(0.048, size.y * scale));
   return wrapper;
 }
 
-async function tryLoadSingleGlb(key, spec, activeControllers) {
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  if (controller) activeControllers.add(controller);
+async function loadSingleManifestGlb(gltfLoader, key, entry) {
+  const isObj = entry && typeof entry === 'object';
+  const rawFile = isObj ? entry.file : entry;
+  if (typeof rawFile !== 'string' || !rawFile.trim()) return;
 
-  const fileTimer = controller
-    ? setTimeout(() => controller.abort(), PER_FILE_TIMEOUT_MS)
-    : null;
+  const url = rawFile.startsWith('./') || rawFile.startsWith('/')
+    ? rawFile
+    : `./models/${rawFile}`;
+
+  const spec = MODEL_SPECS[key] || { targetWidth: 1.0, targetHeight: 0.14 };
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), PER_MODEL_TIMEOUT_MS) : null;
 
   try {
-    const res = await fetch(
-      `./models/${key}.glb`,
-      controller ? { signal: controller.signal } : undefined
-    );
+    const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
     if (!res.ok) return;
 
     const buffer = await res.arrayBuffer();
@@ -135,56 +208,69 @@ async function tryLoadSingleGlb(key, spec, activeControllers) {
     }
 
     await new Promise((resolve) => {
-      loader.parse(
+      gltfLoader.parse(
         buffer,
-        '',
+        './models/',
         (gltf) => {
-          loadedModels.set(key, normalizeGltfScene(gltf.scene, spec));
+          loadedModels.set(key, normalizeGltfScene(gltf.scene, spec, isObj ? entry : {}));
           resolve();
         },
-        () => resolve()
+        (err) => {
+          console.warn(`Failed to parse GLB "${key}" (${url}):`, err);
+          resolve();
+        }
       );
     });
-  } catch {
-    // Missing, aborted, or timed-out .glb falls back silently to procedural PBR mesh
+  } catch (err) {
+    console.warn(`Skipped GLB "${key}" (${url}):`, err?.message || err);
   } finally {
-    if (fileTimer) clearTimeout(fileTimer);
-    if (controller) activeControllers.delete(controller);
+    if (timer) clearTimeout(timer);
   }
 }
 
-export async function preloadCustomModels(onProgress) {
-  const entries = Object.entries(MODEL_SPECS);
-  const activeControllers = new Set();
-  let completed = 0;
-  let timedOut = false;
+/**
+ * Preloads ONLY the .glb files declared in assets-manifest.json using offline DRACOLoader.
+ * Processes models in small parallel batches (4 at a time) to avoid Android WebView OOM spikes.
+ */
+export async function preloadCustomModels(manifest, onProgress) {
+  const modelMap = manifest?.models || {};
+  const entries = Object.entries(modelMap);
 
-  const jobs = entries.map(async ([key, spec]) => {
-    await tryLoadSingleGlb(key, spec, activeControllers);
-    completed += 1;
-    if (!timedOut && typeof onProgress === 'function') {
-      onProgress(completed / entries.length);
-    }
-  });
-
-  let globalTimer = null;
-  const hardTimeout = new Promise((resolve) => {
-    globalTimer = setTimeout(() => {
-      timedOut = true;
-      activeControllers.forEach((ctrl) => {
-        try { ctrl.abort(); } catch { /* ignore */ }
-      });
-      activeControllers.clear();
-      resolve();
-    }, GLOBAL_PRELOAD_TIMEOUT_MS);
-  });
-
-  await Promise.race([Promise.allSettled(jobs), hardTimeout]);
-  if (globalTimer) clearTimeout(globalTimer);
-
-  if (typeof onProgress === 'function') {
-    onProgress(1);
+  if (entries.length === 0) {
+    if (typeof onProgress === 'function') onProgress(1);
+    return 0;
   }
+
+  const dracoLoader = new DRACOLoader();
+  dracoLoader.setDecoderPath(manifest?.dracoPath || './draco/');
+  dracoLoader.setDecoderConfig({ type: 'wasm' });
+
+  const gltfLoader = new GLTFLoader();
+  gltfLoader.setDRACOLoader(dracoLoader);
+
+  let completed = 0;
+  const CONCURRENCY = 4;
+
+  try {
+    for (let i = 0; i < entries.length; i += CONCURRENCY) {
+      const batch = entries.slice(i, i + CONCURRENCY);
+      await Promise.allSettled(
+        batch.map(async ([key, entry]) => {
+          await loadSingleManifestGlb(gltfLoader, key, entry);
+          completed += 1;
+          if (typeof onProgress === 'function') {
+            onProgress(completed / entries.length);
+          }
+        })
+      );
+    }
+  } finally {
+    // Free Draco WASM worker threads immediately after boot to save Android RAM
+    dracoLoader.dispose();
+  }
+
+  if (typeof onProgress === 'function') onProgress(1);
+  return loadedModels.size;
 }
 
 export function hasCustomModel(key) {
