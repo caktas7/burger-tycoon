@@ -2,10 +2,34 @@
   "dracoPath": "./draco/",
   "models": {},
   "textures": {
-    "belt": null,
-    "steel": null,
-    "walls": {},
+    "belt": {
+      "map": "belt_color.jpg",
+      "normal": "belt_normal.jpg",
+      "roughness": "belt_rough.jpg",
+      "repeat": [1, 11.5]
+    },
+    "steel": {
+      "normal": "steel_normal.jpg",
+      "repeat": [2, 2]
+    },
+    "walls": {
+      "brick": {
+        "map": "brick_color.jpg",
+        "normal": "brick_normal.jpg",
+        "repeat": [4.5, 2.2]
+      },
+      "whiteMarble": {
+        "map": "marble_color.jpg",
+        "normal": "marble_normal.jpg",
+        "repeat": [3.0, 2.0]
+      }
+    },
     "backdrops": {}
   },
-  "hdris": {}
+  "hdris": {
+    "warm": "warm.hdr",
+    "daylight": "daylight.hdr",
+    "night": "night.hdr",
+    "luxury": "luxury.hdr"
+  }
 }
