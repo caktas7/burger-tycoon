@@ -43,10 +43,17 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
           "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Install dependencies & build web bundle
+      - name: Install dependencies
+        run: npm install
+
+      - name: Copy offline Draco decoder
         run: |
-          npm install
-          npm run build
+          mkdir -p public/draco public/models public/textures public/hdri
+          cp node_modules/three/examples/jsm/libs/draco/gltf/* public/draco/
+          ls -la public/draco
+
+      - name: Build web bundle
+        run: npm run build
 
       - name: Add Android platform & sync Capacitor
         run: |
