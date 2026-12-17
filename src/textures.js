@@ -2,16 +2,24 @@ import * as THREE from 'three';
 
 let maxTextureAnisotropy = 4;
 
-// Loaded real PBR image texture overrides from public/textures/
 const realTextures = {
-  belt: null,      // { beltMap, beltNormal, beltRoughness }
-  steel: null,     // { steelNormal }
-  walls: {},       // { [wallStyle]: { wallMap, wallNormal } }
-  backdrops: {}    // { ocean?: Texture, sunset?: Texture }
+  belt: null,
+  steel: null,
+  walls: {},
+  backdrops: {}
 };
+
+const labelTexCache = new Map();
 
 export function setTextureAnisotropy(maxAniso) {
   maxTextureAnisotropy = Math.max(1, Math.min(8, Number(maxAniso) || 4));
+}
+
+export function clearLabelTextureCache() {
+  labelTexCache.forEach((tex) => {
+    try { tex.dispose(); } catch { /* ignore */ }
+  });
+  labelTexCache.clear();
 }
 
 function configureTexture(tex, { isColor = true, repeat = null, clamp = false } = {}) {
@@ -47,16 +55,11 @@ function loadImageTexture(loader, rawPath, opts = {}) {
   });
 }
 
-/**
- * Preloads real photoscanned PBR textures declared in public/assets-manifest.json.
- * Any missing or unlisted slot falls back cleanly to the procedural 1024x1024 generator.
- */
 export async function preloadRealTextures(manifest, onProgress) {
   const texCfg = manifest?.textures || {};
   const tasks = [];
   const loader = new THREE.TextureLoader();
 
-  // 1. Real Conveyor Belt PBR Set (Albedo + Normal + Roughness)
   if (texCfg.belt && typeof texCfg.belt === 'object') {
     const rep = texCfg.belt.repeat || [1, 11.5];
     tasks.push(async () => {
@@ -71,18 +74,14 @@ export async function preloadRealTextures(manifest, onProgress) {
     });
   }
 
-  // 2. Real Brushed Steel Normal Map
   if (texCfg.steel && typeof texCfg.steel === 'object') {
     const rep = texCfg.steel.repeat || [2, 2];
     tasks.push(async () => {
       const steelNormal = await loadImageTexture(loader, texCfg.steel.normal, { isColor: false, repeat: rep });
-      if (steelNormal) {
-        realTextures.steel = { steelNormal };
-      }
+      if (steelNormal) realTextures.steel = { steelNormal };
     });
   }
 
-  // 3. Per-Architecture Wall PBR Sets (keyed by wallStyle: brick, corrugated, obsidianMarble, etc.)
   if (texCfg.walls && typeof texCfg.walls === 'object') {
     for (const [wallStyle, cfg] of Object.entries(texCfg.walls)) {
       if (!cfg || typeof cfg !== 'object') continue;
@@ -99,7 +98,6 @@ export async function preloadRealTextures(manifest, onProgress) {
     }
   }
 
-  // 4. Real High-Res Backdrops (ocean, sunset)
   if (texCfg.backdrops && typeof texCfg.backdrops === 'object') {
     for (const [bKey, rawPath] of Object.entries(texCfg.backdrops)) {
       if (typeof rawPath !== 'string' || !rawPath.trim()) continue;
@@ -124,7 +122,6 @@ export async function preloadRealTextures(manifest, onProgress) {
     })
   );
 
-  // Clear cached procedural bundles so newly loaded PBR maps take effect
   themeTextureCache.clear();
   if (typeof onProgress === 'function') onProgress(1);
   return done;
@@ -137,11 +134,194 @@ function makeCanvas(w, h) {
   return [c, c.getContext('2d')];
 }
 
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
 /**
- * Converts a grayscale height canvas into a true tangent-space RGB NormalMap
- * using a Sobel kernel so Three.js PBR lighting catches grooves, breading,
- * grill marks, rubber slats, bricks, and marble veins cleanly at 60 FPS.
+ * Generates a crisp 1024x256 supermarket wraparound sauce bottle label.
+ * Drawn centered at BOTH U=0.5 (512) and U=0/1 seam (0 & 1024) so the text stays
+ * sharp and upright from any angle on the rolling conveyor belt.
  */
+export function createSauceLabelTexture(sauceKey, labelText, style = {}) {
+  const cleanText = String(labelText || sauceKey).toUpperCase();
+  const cacheKey = `sauce:${sauceKey}:${cleanText}`;
+  if (labelTexCache.has(cacheKey)) return labelTexCache.get(cacheKey);
+
+  const [c, ctx] = makeCanvas(1024, 256);
+  const bg = style.labelBg || '#fffdf5';
+  const band = style.bandColor || '#dc2626';
+  const textCol = style.textColor || '#1c1917';
+  const badgeBg = style.badgeBg || band;
+  const badgeText = style.badgeText || '#ffffff';
+  const icon = style.icon || '';
+  const isHazard = Boolean(style.hazard);
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 256);
+
+  // Top & bottom bold supermarket trim stripes
+  ctx.fillStyle = band;
+  ctx.fillRect(0, 0, 1024, 34);
+  ctx.fillRect(0, 222, 1024, 34);
+
+  if (isHazard) {
+    // Diagonal yellow/black warning stripes for spoiled sauce bottle
+    ctx.fillStyle = '#18181b';
+    for (let x = -256; x < 1280; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + 28, 0);
+      ctx.lineTo(x + 6, 34);
+      ctx.lineTo(x - 22, 34);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(x, 222);
+      ctx.lineTo(x + 28, 222);
+      ctx.lineTo(x + 6, 256);
+      ctx.lineTo(x - 22, 256);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // Split long multi-word labels (e.g. "BALLI HARDAL") onto 2 chunky lines for instant readability
+  const words = cleanText.split(' ').filter(Boolean);
+  const lines = words.length >= 2 && cleanText.length > 8
+    ? [words[0], words.slice(1).join(' ')]
+    : [cleanText];
+
+  const drawFrontPanel = (cx) => {
+    const pw = 404;
+    const ph = 158;
+    const px = cx - pw / 2;
+    const py = 49;
+
+    // Outer rounded supermarket badge frame
+    drawRoundedRect(ctx, px, py, pw, ph, 26);
+    ctx.fillStyle = badgeBg;
+    ctx.fill();
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = isHazard ? '#facc15' : '#ffffff';
+    ctx.stroke();
+
+    // Inner bright label pill
+    drawRoundedRect(ctx, px + 14, py + 14, pw - 28, ph - 28, 18);
+    ctx.fillStyle = bg;
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    if (icon) {
+      ctx.font = '900 32px "Segoe UI Emoji", "Apple Color Emoji", system-ui, sans-serif';
+      ctx.fillText(icon, cx, py + 38);
+    }
+
+    ctx.fillStyle = textCol;
+    if (lines.length === 1) {
+      const len = lines[0].length;
+      const fontSize = len <= 4 ? 74 : len <= 7 ? 62 : len <= 10 ? 50 : 42;
+      ctx.font = `900 ${fontSize}px system-ui, -apple-system, Roboto, sans-serif`;
+      ctx.fillText(lines[0], cx, icon ? py + 98 : py + ph / 2 + 2);
+    } else {
+      ctx.font = '900 44px system-ui, -apple-system, Roboto, sans-serif';
+      ctx.fillText(lines[0], cx, icon ? py + 76 : py + 58);
+      ctx.font = '900 38px system-ui, -apple-system, Roboto, sans-serif';
+      ctx.fillStyle = badgeBg;
+      ctx.fillText(lines[1], cx, icon ? py + 118 : py + 108);
+    }
+
+    // Tiny decorative side stars/dots matching badge color
+    ctx.fillStyle = badgeText === '#ffffff' ? band : badgeText;
+    ctx.beginPath();
+    ctx.arc(px + 34, py + ph / 2, 7, 0, Math.PI * 2);
+    ctx.arc(px + pw - 34, py + ph / 2, 7, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  drawFrontPanel(512);
+  drawFrontPanel(0);
+  drawFrontPanel(1024);
+
+  const tex = configureTexture(new THREE.CanvasTexture(c), { isColor: true });
+  labelTexCache.set(cacheKey, tex);
+  return tex;
+}
+
+/**
+ * Generates a crisp 1024x192 glass-jar wraparound label (for Pickles, Jalapeño, Roasted Pepper, Caramelized Onion).
+ */
+export function createJarLabelTexture(jarKey, labelText, style = {}) {
+  const cleanText = String(labelText || jarKey).toUpperCase();
+  const cacheKey = `jar:${jarKey}:${cleanText}`;
+  if (labelTexCache.has(cacheKey)) return labelTexCache.get(cacheKey);
+
+  const [c, ctx] = makeCanvas(1024, 192);
+  const bg = style.labelBg || '#fefce8';
+  const band = style.bandColor || '#15803d';
+  const textCol = style.textColor || '#14532d';
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 192);
+  ctx.fillStyle = band;
+  ctx.fillRect(0, 0, 1024, 24);
+  ctx.fillRect(0, 168, 1024, 24);
+
+  const words = cleanText.split(' ').filter(Boolean);
+  const lines = words.length >= 2 && cleanText.length > 9
+    ? [words[0], words.slice(1).join(' ')]
+    : [cleanText];
+
+  const drawPanel = (cx) => {
+    const pw = 396;
+    const ph = 122;
+    const px = cx - pw / 2;
+    const py = 35;
+
+    drawRoundedRect(ctx, px, py, pw, ph, 18);
+    ctx.fillStyle = '#fffdf7';
+    ctx.fill();
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = band;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = textCol;
+    if (lines.length === 1) {
+      const len = lines[0].length;
+      const fs = len <= 6 ? 56 : len <= 9 ? 46 : 38;
+      ctx.font = `900 ${fs}px system-ui, -apple-system, Roboto, sans-serif`;
+      ctx.fillText(lines[0], cx, py + ph / 2 + 2);
+    } else {
+      ctx.font = '900 38px system-ui, -apple-system, Roboto, sans-serif';
+      ctx.fillText(lines[0], cx, py + 42);
+      ctx.fillText(lines[1], cx, py + 84);
+    }
+  };
+
+  drawPanel(512);
+  drawPanel(0);
+  drawPanel(1024);
+
+  const tex = configureTexture(new THREE.CanvasTexture(c), { isColor: true });
+  labelTexCache.set(cacheKey, tex);
+  return tex;
+}
+
 function heightCanvasToNormalMap(heightCanvas, strength = 2.4, repeatX = 1, repeatY = 1) {
   const w = heightCanvas.width;
   const h = heightCanvas.height;
@@ -206,12 +386,11 @@ export function createContactShadowTexture() {
   grad.addColorStop(1.0, 'rgba(6, 4, 2, 0.0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(c);
-  contactShadowCache = tex;
-  return tex;
+  contactShadowCache = new THREE.CanvasTexture(c);
+  return contactShadowCache;
 }
 
-// --- 1024x1024 Procedural Wall Fallback Generator ---
+// --- Wall PBR Fallback Generator ---
 function createWallTexturesForTheme(theme) {
   const style = theme?.wallStyle || 'corrugated';
   const realWall = realTextures.walls[style];
@@ -343,7 +522,6 @@ function createWallTexturesForTheme(theme) {
       ctx.fillRect(0, y + 3, 1024, plankH - 6);
       ctx.fillStyle = '#94a3b8';
       ctx.fillRect(0, y, 1024, 3);
-
       for (let g = 0; g < 40; g++) {
         ctx.fillStyle = 'rgba(100, 116, 139, 0.12)';
         ctx.fillRect(Math.random() * 900, y + 8 + Math.random() * 44, 60 + Math.random() * 120, 2);
@@ -416,7 +594,6 @@ function createWallTexturesForTheme(theme) {
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
         ctx.lineWidth = 3;
         ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
-
         hctx.fillStyle = '#ececec';
         hctx.fillRect(x * 0.5, y * 0.5, w * 0.5, h * 0.5);
       }
@@ -431,7 +608,6 @@ function createWallTexturesForTheme(theme) {
   return { wallMap, wallNormal };
 }
 
-// --- 1024x1024 High-Detail PBR Conveyor Belt (Real PBR Override + Procedural Fallback) ---
 function createBeltTexturesForTheme(theme) {
   if (realTextures.belt && realTextures.belt.beltMap && realTextures.belt.beltNormal && realTextures.belt.beltRoughness) {
     return {
@@ -571,8 +747,6 @@ export function createKitchenTextures(theme) {
     checkerMap
   };
 }
-
-// --- Specialized Textures for the 10 Distinct 3D Kitchen Architectures ---
 
 export function createDropGapTexture() {
   const [c, ctx] = makeCanvas(512, 128);
@@ -785,7 +959,7 @@ export function createBrandSignTexture(name, theme) {
   return configureTexture(new THREE.CanvasTexture(c), { isColor: true, clamp: true });
 }
 
-// --- High-Resolution Procedural Food Fallback Textures (used for items without a .glb) ---
+// --- High-Resolution Procedural Food & Whole-Market Produce Textures ---
 export function createFoodTextures() {
   const makeFoodTex = (canvas) => configureTexture(new THREE.CanvasTexture(canvas), { isColor: true });
 
@@ -811,7 +985,7 @@ export function createFoodTextures() {
   const bunMap = makeFoodTex(bunC);
   const bunNormal = heightCanvasToNormalMap(bunH, 1.5);
 
-  // 2. 1024x1024 Flame-Seared Juicy Beef Patty + Deep Grill-Mark Normal
+  // 2. 1024x1024 Flame-Seared Beef Patty + Normal
   const [pattyC, pattyCtx] = makeCanvas(1024, 1024);
   const [pattyH, pattyHCtx] = makeCanvas(512, 512);
   pattyCtx.fillStyle = '#4c1d0d';
@@ -1044,7 +1218,7 @@ export function createFoodTextures() {
   }
   const caramelizedOnionMap = makeFoodTex(coC);
 
-  // 12. Tomato
+  // 12-15. Tomato, Lemon, Pickle, Lettuce Slices
   const [tomC, tomCtx] = makeCanvas(512, 512);
   tomCtx.fillStyle = '#b91c1c';
   tomCtx.fillRect(0, 0, 512, 512);
@@ -1074,7 +1248,6 @@ export function createFoodTextures() {
   tomCtx.fill();
   const tomatoMap = makeFoodTex(tomC);
 
-  // 13. Lemon
   const [lemC, lemCtx] = makeCanvas(512, 512);
   lemCtx.fillStyle = '#eab308';
   lemCtx.fillRect(0, 0, 512, 512);
@@ -1098,7 +1271,6 @@ export function createFoodTextures() {
   lemCtx.fill();
   const lemonMap = makeFoodTex(lemC);
 
-  // 14. Pickle
   const [picC, picCtx] = makeCanvas(512, 512);
   picCtx.fillStyle = '#14532d';
   picCtx.fillRect(0, 0, 512, 512);
@@ -1112,7 +1284,6 @@ export function createFoodTextures() {
   picCtx.fill();
   const pickleMap = makeFoodTex(picC);
 
-  // 15. Lettuce
   const [letC, letCtx] = makeCanvas(512, 512);
   const lg = letCtx.createRadialGradient(256, 256, 24, 256, 256, 256);
   lg.addColorStop(0, '#d9f99d');
@@ -1122,7 +1293,76 @@ export function createFoodTextures() {
   letCtx.fillRect(0, 0, 512, 512);
   const lettuceMap = makeFoodTex(letC);
 
-  // 16-19. Specialty Sauces
+  // 16-19. Whole-Market Produce Skins (Potato, Red Onion, Avocado, Lemon Peel)
+  const [potC, potCtx] = makeCanvas(256, 256);
+  const [potH, potHCtx] = makeCanvas(128, 128);
+  potCtx.fillStyle = '#b98952';
+  potCtx.fillRect(0, 0, 256, 256);
+  potHCtx.fillStyle = '#808080';
+  potHCtx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 1400; i++) {
+    const px = Math.random() * 256, py = Math.random() * 256;
+    potCtx.fillStyle = Math.random() > 0.35 ? 'rgba(130,88,42,0.28)' : 'rgba(224,186,132,0.22)';
+    potCtx.fillRect(px, py, 3, 3);
+    potHCtx.fillStyle = Math.random() > 0.5 ? '#666666' : '#9c9c9c';
+    potHCtx.fillRect(px * 0.5, py * 0.5, 2, 2);
+  }
+  for (let e = 0; e < 24; e++) {
+    const ex = Math.random() * 256, ey = Math.random() * 256;
+    potCtx.fillStyle = '#6c4720';
+    potCtx.beginPath();
+    potCtx.ellipse(ex, ey, 5, 2.5, Math.random() * Math.PI, 0, Math.PI * 2);
+    potCtx.fill();
+  }
+  const potatoMap = makeFoodTex(potC);
+  const potatoNormal = heightCanvasToNormalMap(potH, 1.8);
+
+  const [roC, roCtx] = makeCanvas(256, 256);
+  roCtx.fillStyle = '#7e2256';
+  roCtx.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 6) {
+    roCtx.fillStyle = (x / 6) % 2 === 0 ? 'rgba(162, 28, 108, 0.45)' : 'rgba(76, 12, 52, 0.35)';
+    roCtx.fillRect(x, 0, 3, 256);
+  }
+  const redOnionSkinMap = makeFoodTex(roC);
+
+  const [avC, avCtx] = makeCanvas(256, 256);
+  const [avH, avHCtx] = makeCanvas(128, 128);
+  avCtx.fillStyle = '#26381c';
+  avCtx.fillRect(0, 0, 256, 256);
+  avHCtx.fillStyle = '#707070';
+  avHCtx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 1600; i++) {
+    const ax = Math.random() * 256, ay = Math.random() * 256;
+    avCtx.fillStyle = Math.random() > 0.5 ? '#1c2b14' : '#3a5426';
+    avCtx.beginPath();
+    avCtx.arc(ax, ay, 2 + Math.random() * 2.5, 0, Math.PI * 2);
+    avCtx.fill();
+    avHCtx.fillStyle = Math.random() > 0.5 ? '#353535' : '#dcdcdc';
+    avHCtx.beginPath();
+    avHCtx.arc(ax * 0.5, ay * 0.5, 2, 0, Math.PI * 2);
+    avHCtx.fill();
+  }
+  const avocadoSkinMap = makeFoodTex(avC);
+  const avocadoSkinNormal = heightCanvasToNormalMap(avH, 2.4);
+
+  const [lrC, lrCtx] = makeCanvas(256, 256);
+  const [lrH, lrHCtx] = makeCanvas(128, 128);
+  lrCtx.fillStyle = '#facc15';
+  lrCtx.fillRect(0, 0, 256, 256);
+  lrHCtx.fillStyle = '#888888';
+  lrHCtx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 1100; i++) {
+    const lx = Math.random() * 256, ly = Math.random() * 256;
+    lrCtx.fillStyle = 'rgba(202, 138, 4, 0.25)';
+    lrCtx.fillRect(lx, ly, 2.5, 2.5);
+    lrHCtx.fillStyle = '#484848';
+    lrHCtx.fillRect(lx * 0.5, ly * 0.5, 1.5, 1.5);
+  }
+  const lemonRindMap = makeFoodTex(lrC);
+  const lemonRindNormal = heightCanvasToNormalMap(lrH, 1.9);
+
+  // 20-23. Specialty Sauce Swirl Maps
   const [ranC, ranCtx] = makeCanvas(256, 256);
   ranCtx.fillStyle = '#f8fafc';
   ranCtx.fillRect(0, 0, 256, 256);
@@ -1165,7 +1405,7 @@ export function createFoodTextures() {
   }
   const truffleMayoMap = makeFoodTex(truC);
 
-  // 20. Spoiled / Hazard Textures
+  // 24. Spoiled / Hazard Textures
   const [molC, molCtx] = makeCanvas(256, 256);
   molCtx.fillStyle = '#c5c77e';
   molCtx.fillRect(0, 0, 256, 256);
@@ -1239,6 +1479,10 @@ export function createFoodTextures() {
     hashBrownMap, hashBrownNormal,
     caramelizedOnionMap,
     tomatoMap, lemonMap, pickleMap, lettuceMap,
+    potatoMap, potatoNormal,
+    redOnionSkinMap,
+    avocadoSkinMap, avocadoSkinNormal,
+    lemonRindMap, lemonRindNormal,
     ranchMap, garlicMayoMap, tartarMap, truffleMayoMap,
     moldyCheeseMap, spoiledTomatoMap, spoiledSauceMap, spoiledFishMap, burntMap
   };
