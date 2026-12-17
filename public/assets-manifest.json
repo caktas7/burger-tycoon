@@ -2,12 +2,7 @@
   "dracoPath": "./draco/",
   "models": {},
   "textures": {
-    "belt": {
-      "map": "belt_color.jpg",
-      "normal": "belt_normal.jpg",
-      "roughness": "belt_rough.jpg",
-      "repeat": [1, 11.5]
-    },
+    "belt": null,
     "steel": {
       "normal": "steel_normal.jpg",
       "repeat": [2, 2]
@@ -24,7 +19,14 @@
         "repeat": [3.0, 2.0]
       }
     },
-    "backdrops": {}
+    "backdrops": {},
+    "beltSprites": {
+      "tomato": "sprites/tomato.png",
+      "cheese": "sprites/cheese.png",
+      "ketchup": "sprites/ketchup.png"
+    },
+    "food": {},
+    "labels": {}
   },
   "hdris": {
     "warm": "warm.hdr",
