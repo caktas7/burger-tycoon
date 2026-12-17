@@ -8,6 +8,7 @@ import {
   createSauceLabelTexture,
   createJarLabelTexture,
   clearLabelTextureCache,
+  getBeltSpriteConfig,
   createBrandSignTexture,
   createDropGapTexture,
   createOceanHorizonTexture,
@@ -65,7 +66,6 @@ const SAUCE_BOTTLE_STYLES = {
   spoiledSauce: { body: 0x4d7c0f, cap: 0x18181b, labelBg: '#ecfccb', bandColor: '#facc15', badgeBg: '#3f6212', textColor: '#14532d', icon: '☠️', burstHex: 0x84cc16, hazard: true }
 };
 
-// Arrival animation & burst metadata consumed by src/main.js
 const SLICE_KEYS = new Set([
   'tomato', 'onion', 'lettuce', 'arugula', 'spinach', 'lemon', 'avocado',
   'mushroom', 'jalapeno', 'roastedPepper', 'pickles', 'caramelizedOnion',
@@ -77,6 +77,10 @@ const SEAR_KEYS = new Set([
   'patty', 'chicken', 'sausage', 'bacon', 'fish', 'salmon',
   'friedEgg', 'hashBrown', 'onionRings',
   'burntPatty', 'burntSausage', 'spoiledFish'
+]);
+
+const SPOILED_HAZARD_KEYS = new Set([
+  'spoiledTomato', 'rottenLettuce', 'moldyCheese', 'rottenOnion', 'spoiledSauce', 'spoiledFish'
 ]);
 
 const INGREDIENT_BURST_COLORS = {
@@ -194,6 +198,72 @@ function addSpoiledAura(group, colorHex, withFlies = false, heightOffset = 0.0) 
   }
 }
 
+/**
+ * Builds a glossy, camera-angled 2.5D transparent PNG cutout standee for the conveyor belt.
+ * - Uses alphaTest so Three.js casts an exact silhouette shadow onto the belt.
+ * - Tilts 20 deg back toward the overhead gameplay camera so artwork stays bold & un-foreshortened.
+ */
+function buildBeltSpriteStandee(type, spriteCfg) {
+  const group = new THREE.Group();
+  const isBottleOrJar = Boolean(SAUCE_BOTTLE_STYLES[type]) || type === 'pickles' || type === 'caramelizedOnion';
+  const isJoker = type === 'jokerTime' || type === 'jokerTurbo' || type === 'jokerClean';
+
+  const baseH = typeof spriteCfg.height === 'number'
+    ? spriteCfg.height
+    : (isBottleOrJar ? 0.96 : 0.86);
+
+  const scaleMult = spriteCfg.scale || 1.0;
+  let cardH = baseH * scaleMult;
+  let cardW = cardH * spriteCfg.aspect;
+
+  // Clamp width so wide illustrations stay neatly inside their 1.30-unit conveyor lane
+  const maxW = 1.12 * scaleMult;
+  if (cardW > maxW) {
+    const shrink = maxW / cardW;
+    cardW *= shrink;
+    cardH *= shrink;
+  }
+
+  const mat = new THREE.MeshStandardMaterial({
+    map: spriteCfg.texture,
+    transparent: true,
+    alphaTest: 0.14,
+    roughness: 0.42,
+    metalness: 0.0,
+    side: THREE.DoubleSide
+  });
+
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(cardW, cardH), mat);
+  card.castShadow = true;
+  card.receiveShadow = false;
+
+  if (isJoker) {
+    // Let jokers still gently hover/bob via jokerSpinRoot if overridden by a PNG
+    const spinRoot = new THREE.Group();
+    spinRoot.name = 'jokerSpinRoot';
+    spinRoot.position.y = cardH * 0.5 + 0.14 + (spriteCfg.yOffset || 0);
+    card.rotation.x = -0.34;
+    spinRoot.add(card);
+    group.add(spinRoot);
+    group.userData.isJoker = true;
+  } else {
+    card.position.y = cardH * 0.48 + 0.03 + (spriteCfg.yOffset || 0);
+    card.rotation.x = -0.34;
+    group.add(card);
+  }
+
+  if (type.startsWith('burnt')) {
+    addSpoiledAura(group, 0x262626, false, 0.22);
+  } else if (SPOILED_HAZARD_KEYS.has(type)) {
+    addSpoiledAura(group, 0x84cc16, true, 0.24);
+  }
+
+  group.userData.layerHeight = 0.09;
+  group.userData.shadowRadius = Math.max(0.36, Math.min(0.56, cardW * 0.48));
+  group.userData.isBeltSprite = true;
+  return group;
+}
+
 // --- Reusable Shared Sculpted Bottle & Jar Geometries ---
 let sharedBottleLatheGeo = null;
 function getBottleBodyGeometry() {
@@ -211,10 +281,6 @@ function getBottleBodyGeometry() {
   return sharedBottleLatheGeo;
 }
 
-/**
- * Builds a chunky, supermarket-style 3D squeeze bottle for any sauce on the belt,
- * wrapped in a crisp dual-sided localized label (TR/EN) that reads cleanly at 3.1x speed.
- */
 function buildMarketSauceBottle(sauceKey) {
   const style = SAUCE_BOTTLE_STYLES[sauceKey] || SAUCE_BOTTLE_STYLES.ketchup;
   const group = new THREE.Group();
@@ -231,7 +297,6 @@ function buildMarketSauceBottle(sauceKey) {
   body.castShadow = body.receiveShadow = true;
   group.add(body);
 
-  // Wraparound label sleeve (U=0 faces +Z directly toward the camera; zero mirroring!)
   const labelTex = createSauceLabelTexture(sauceKey, tIngredient(sauceKey, true), style);
   const labelMat = new THREE.MeshStandardMaterial({
     map: labelTex,
@@ -242,7 +307,6 @@ function buildMarketSauceBottle(sauceKey) {
   labelSleeve.position.y = 0.31;
   group.add(labelSleeve);
 
-  // Threaded collar + tapered squeeze nozzle cap
   const capMat = new THREE.MeshPhysicalMaterial({
     color: style.cap,
     roughness: 0.28,
@@ -258,7 +322,6 @@ function buildMarketSauceBottle(sauceKey) {
   group.add(collar, nozzle);
 
   if (style.hazard) {
-    // Oozing toxic lime drip + green fumes & flies on spoiled sauce bottle
     const oozeMat = new THREE.MeshPhysicalMaterial({ color: 0x84cc16, emissive: 0x365314, emissiveIntensity: 0.4, roughness: 0.12, clearcoat: 1.0 });
     const drip = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), oozeMat);
     drip.scale.set(1.1, 1.5, 1.1);
@@ -272,19 +335,14 @@ function buildMarketSauceBottle(sauceKey) {
   return group;
 }
 
-/**
- * Builds a clear glass supermarket jar filled with visible ingredients + metal screw lid + localized label.
- */
 function buildMarketGlassJar(jarKey, fillHex, lidHex, labelStyle) {
   const group = new THREE.Group();
 
-  // Inner visible contents
   const contentMat = new THREE.MeshStandardMaterial({ color: fillHex, roughness: 0.36 });
   const core = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.50, 20), contentMat);
   core.position.y = 0.30;
   group.add(core);
 
-  // Chunky bits pressed against glass inside
   const chunkMat = new THREE.MeshStandardMaterial({ color: fillHex, roughness: 0.25 });
   chunkMat.color.offsetHSL(0, 0.1, 0.12);
   for (let i = 0; i < 6; i++) {
@@ -294,7 +352,6 @@ function buildMarketGlassJar(jarKey, fillHex, lidHex, labelStyle) {
     group.add(bit);
   }
 
-  // Glossy clear glass jar shell
   const glassMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     roughness: 0.06,
@@ -308,7 +365,6 @@ function buildMarketGlassJar(jarKey, fillHex, lidHex, labelStyle) {
   glass.castShadow = true;
   group.add(glass);
 
-  // Crisp wraparound jar label
   const labelTex = createJarLabelTexture(jarKey, tIngredient(jarKey, true), labelStyle);
   const label = new THREE.Mesh(
     new THREE.CylinderGeometry(0.306, 0.306, 0.28, 26, 1, true),
@@ -317,7 +373,6 @@ function buildMarketGlassJar(jarKey, fillHex, lidHex, labelStyle) {
   label.position.y = 0.30;
   group.add(label);
 
-  // Brushed metallic twist-off lid
   const lid = new THREE.Mesh(
     new THREE.CylinderGeometry(0.25, 0.26, 0.11, 24),
     new THREE.MeshStandardMaterial({ color: lidHex, metalness: 0.72, roughness: 0.24 })
@@ -331,10 +386,6 @@ function buildMarketGlassJar(jarKey, fillHex, lidHex, labelStyle) {
   return group;
 }
 
-/**
- * Builds whole-market groceries for the belt (`stacked === false`).
- * Returns null if the ingredient already reads best using its standard sculpted cut/bun mesh.
- */
 function buildWholeMarketTemplate(type) {
   if (SAUCE_BOTTLE_STYLES[type]) {
     return buildMarketSauceBottle(type);
@@ -380,7 +431,6 @@ function buildWholeMarketTemplate(type) {
     body.castShadow = body.receiveShadow = true;
     group.add(body);
 
-    // 5-pointed green leafy calyx + stem
     const stemMat = new THREE.MeshStandardMaterial({ color: isSpoiled ? 0x4b5320 : 0x15803d, roughness: 0.55 });
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2;
@@ -422,7 +472,6 @@ function buildWholeMarketTemplate(type) {
     body.castShadow = body.receiveShadow = true;
     group.add(body);
 
-    // Papery green/tan top sprout
     const sprout = new THREE.Mesh(
       new THREE.CylinderGeometry(0.028, 0.068, 0.18, 10),
       new THREE.MeshStandardMaterial({ color: isSpoiled ? 0x3f4722 : 0x65a30d, roughness: 0.6 })
@@ -457,7 +506,6 @@ function buildWholeMarketTemplate(type) {
     core.castShadow = core.receiveShadow = true;
     group.add(core);
 
-    // Wrapping outer crisp leaves
     const leafMat = new THREE.MeshStandardMaterial({
       color: isSpoiled ? 0x3f4a1d : 0x22c55e,
       roughness: 0.38,
@@ -478,7 +526,6 @@ function buildWholeMarketTemplate(type) {
   }
 
   if (type === 'arugula' || type === 'spinach') {
-    // Fresh tied farmer's market greens bunch
     const isSpinach = type === 'spinach';
     const leafColor = isSpinach ? 0x065f46 : 0x15803d;
     const leafMat = new THREE.MeshPhysicalMaterial({
@@ -490,7 +537,6 @@ function buildWholeMarketTemplate(type) {
     const stemMat = new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.45 });
     const twineMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.85 });
 
-    // Tied stalk base
     const stalks = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 0.28, 12), stemMat);
     stalks.position.y = 0.15;
     stalks.rotation.z = 0.25;
@@ -499,7 +545,6 @@ function buildWholeMarketTemplate(type) {
     twine.position.set(-0.03, 0.16, 0);
     group.add(stalks, twine);
 
-    // Blooming bouquet of fresh leaves above the twine
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2;
       const blade = new THREE.Mesh(
@@ -572,7 +617,6 @@ function buildWholeMarketTemplate(type) {
     avo.castShadow = avo.receiveShadow = true;
     group.add(avo);
 
-    // Little halved accent glow or stem nub so it reads unmistakably as avocado
     const nub = new THREE.Mesh(
       new THREE.CylinderGeometry(0.03, 0.04, 0.07, 8),
       new THREE.MeshStandardMaterial({ color: 0x5c3419, roughness: 0.85 })
@@ -644,7 +688,6 @@ function buildWholeMarketTemplate(type) {
   }
 
   if (type === 'roastedPepper') {
-    // Glossy whole ribbed red bell pepper
     const pepperMat = new THREE.MeshPhysicalMaterial({ color: 0xe11d48, roughness: 0.10, clearcoat: 0.96 });
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
@@ -668,7 +711,6 @@ function buildWholeMarketTemplate(type) {
   }
 
   if (type === 'hashBrown') {
-    // Whole earthy russet potato on the belt -> pops into crispy golden Hash Brown on arrival!
     const geo = new THREE.SphereGeometry(0.32, 22, 16);
     geo.scale(1.42, 0.84, 0.96);
     const pos = geo.attributes.position;
@@ -698,7 +740,6 @@ function buildWholeMarketTemplate(type) {
   }
 
   if (type === 'friedEgg') {
-    // Whole brown farm egg nestled in a kraft market egg cup -> cracks into Fried Egg on landing!
     const cup = new THREE.Mesh(
       new THREE.CylinderGeometry(0.24, 0.18, 0.18, 16),
       new THREE.MeshStandardMaterial({ color: 0xc8a472, roughness: 0.88 })
@@ -728,7 +769,6 @@ function buildWholeMarketTemplate(type) {
   }
 
   if (type === 'cheese' || type === 'swissCheese' || type === 'moldyCheese') {
-    // Classic triangular supermarket cheese wedge -> slices cleanly onto the burger!
     const isSwiss = type === 'swissCheese';
     const isMoldy = type === 'moldyCheese';
 
@@ -752,7 +792,9 @@ function buildWholeMarketTemplate(type) {
       ? new THREE.MeshStandardMaterial({ map: tex.moldyCheeseMap, roughness: 0.82 })
       : isSwiss
         ? new THREE.MeshPhysicalMaterial({ map: tex.swissCheeseMap, roughness: 0.24, clearcoat: 0.45 })
-        : new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, roughness: 0.22, clearcoat: 0.55 });
+        : tex.cheeseMap
+          ? new THREE.MeshPhysicalMaterial({ map: tex.cheeseMap, roughness: 0.22, clearcoat: 0.55 })
+          : new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, roughness: 0.22, clearcoat: 0.55 });
 
     const wedge = new THREE.Mesh(wedgeGeo, wedgeMat);
     wedge.position.y = 0.18;
@@ -767,7 +809,6 @@ function buildWholeMarketTemplate(type) {
   }
 
   if (type === 'halloumi') {
-    // Thick white block of market halloumi cheese wrapped in a red/gold ribbon band
     const block = new THREE.Mesh(
       new THREE.BoxGeometry(0.64, 0.24, 0.44),
       new THREE.MeshPhysicalMaterial({ map: tex.halloumiMap, normalMap: tex.halloumiNormal, roughness: 0.28, clearcoat: 0.45 })
@@ -792,9 +833,6 @@ function buildWholeMarketTemplate(type) {
   return null;
 }
 
-/**
- * Builds the 3 unmistakable elevated, spinning, glowing 3D Platform Joker Pickups.
- */
 function buildJokerTokenTemplate(type) {
   const group = new THREE.Group();
   const spinRoot = new THREE.Group();
@@ -940,21 +978,19 @@ function buildJokerTokenTemplate(type) {
 
 /**
  * Builds and caches a reusable PBR template per (type, slot):
- * - slot === 'belt': checks custom `:belt` .glb first, then whole-market item (bottle/jar/whole produce), then sculpted slice.
- * - slot === 'stack': checks custom `:stack` .glb first, then sculpted flat burger layer / glossy sauce swirl.
+ * - slot === 'belt':
+ *   1. Custom `:belt` .glb (if registered)
+ *   2. Uploaded 2.5D transparent PNG standee (`textures.beltSprites`)
+ *   3. Platform 3D Joker / Whole-Market 3D grocery / Sculpted slice fallback
+ * - slot === 'stack':
+ *   1. Custom `:stack` .glb (if registered)
+ *   2. Solid 3D burger layer / glossy sauce swirl (auto-textured with `textures.food` overrides)
  */
 function buildFoodTemplate(type, slot = 'stack') {
   const customGlb = getCustomModelClone(type, slot);
   if (customGlb) {
     if (type.startsWith('burnt')) addSpoiledAura(customGlb, 0x262626, false);
-    if (
-      type === 'spoiledTomato' ||
-      type === 'rottenLettuce' ||
-      type === 'moldyCheese' ||
-      type === 'rottenOnion' ||
-      type === 'spoiledSauce' ||
-      type === 'spoiledFish'
-    ) {
+    if (SPOILED_HAZARD_KEYS.has(type)) {
       addSpoiledAura(customGlb, 0x84cc16, true, slot === 'belt' ? 0.24 : 0.0);
     }
     if (!customGlb.userData.shadowRadius) customGlb.userData.shadowRadius = 0.55;
@@ -962,6 +998,13 @@ function buildFoodTemplate(type, slot = 'stack') {
       customGlb.userData.isJoker = true;
     }
     return customGlb;
+  }
+
+  if (slot === 'belt') {
+    const spriteCfg = getBeltSpriteConfig(type);
+    if (spriteCfg) {
+      return buildBeltSpriteStandee(type, spriteCfg);
+    }
   }
 
   if (type === 'jokerTime' || type === 'jokerTurbo' || type === 'jokerClean') {
@@ -1198,7 +1241,9 @@ function buildFoodTemplate(type, slot = 'stack') {
     geo.computeVertexNormals();
     const mat = type === 'swissCheese'
       ? new THREE.MeshPhysicalMaterial({ map: tex.swissCheeseMap, roughness: 0.18, clearcoat: 0.62 })
-      : new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, roughness: 0.14, clearcoat: 0.82 });
+      : tex.cheeseMap
+        ? new THREE.MeshPhysicalMaterial({ map: tex.cheeseMap, roughness: 0.16, clearcoat: 0.78 })
+        : new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, roughness: 0.14, clearcoat: 0.82 });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.y = 0.048;
     mesh.rotation.y = Math.PI / 4;
@@ -1634,11 +1679,6 @@ function buildFoodTemplate(type, slot = 'stack') {
   return group;
 }
 
-/**
- * Clones from the per-(type, slot, lang) PBR template cache.
- * - `stacked: false` -> Whole-Market grocery / branded sauce bottle / glass jar / `:belt` .glb
- * - `stacked: true`  -> Flat burger slice / glossy sauce swirl / `:stack` .glb
- */
 export function createFoodMesh(type, options = {}) {
   const withShadow = options.withShadow !== false;
   const stacked = Boolean(options.stacked);
@@ -1656,6 +1696,7 @@ export function createFoodMesh(type, options = {}) {
   clone.userData.layerHeight = template.userData.layerHeight;
   clone.userData.shadowRadius = template.userData.shadowRadius || 0.54;
   clone.userData.isJoker = Boolean(template.userData.isJoker);
+  clone.userData.isBeltSprite = Boolean(template.userData.isBeltSprite);
 
   const puffs = [];
   const flies = [];
