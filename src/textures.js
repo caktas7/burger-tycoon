@@ -6,7 +6,10 @@ const realTextures = {
   belt: null,
   steel: null,
   walls: {},
-  backdrops: {}
+  backdrops: {},
+  beltSprites: {}, // { [ingredientKey]: { texture, aspect, scale, height, yOffset } }
+  food: {},        // { [foodSlotKey]: Texture } e.g. bun, patty, tomato, cheese, lettuce...
+  labels: {}       // { [sauceOrJarKey]: Texture } custom wraparound PNG/JPG label overrides
 };
 
 const labelTexCache = new Map();
@@ -20,6 +23,14 @@ export function clearLabelTextureCache() {
     try { tex.dispose(); } catch { /* ignore */ }
   });
   labelTexCache.clear();
+}
+
+export function getBeltSpriteConfig(key) {
+  return realTextures.beltSprites[key] || null;
+}
+
+export function getCustomLabelTexture(key) {
+  return realTextures.labels[key] || null;
 }
 
 function configureTexture(tex, { isColor = true, repeat = null, clamp = false } = {}) {
@@ -60,6 +71,7 @@ export async function preloadRealTextures(manifest, onProgress) {
   const tasks = [];
   const loader = new THREE.TextureLoader();
 
+  // 1. Conveyor Belt PBR Set
   if (texCfg.belt && typeof texCfg.belt === 'object') {
     const rep = texCfg.belt.repeat || [1, 11.5];
     tasks.push(async () => {
@@ -74,6 +86,7 @@ export async function preloadRealTextures(manifest, onProgress) {
     });
   }
 
+  // 2. Brushed Steel Normal Map
   if (texCfg.steel && typeof texCfg.steel === 'object') {
     const rep = texCfg.steel.repeat || [2, 2];
     tasks.push(async () => {
@@ -82,6 +95,7 @@ export async function preloadRealTextures(manifest, onProgress) {
     });
   }
 
+  // 3. Per-Chapter Wall PBR Sets
   if (texCfg.walls && typeof texCfg.walls === 'object') {
     for (const [wallStyle, cfg] of Object.entries(texCfg.walls)) {
       if (!cfg || typeof cfg !== 'object') continue;
@@ -98,12 +112,59 @@ export async function preloadRealTextures(manifest, onProgress) {
     }
   }
 
+  // 4. Backdrops (ocean, sunset)
   if (texCfg.backdrops && typeof texCfg.backdrops === 'object') {
     for (const [bKey, rawPath] of Object.entries(texCfg.backdrops)) {
       if (typeof rawPath !== 'string' || !rawPath.trim()) continue;
       tasks.push(async () => {
         const tex = await loadImageTexture(loader, rawPath, { isColor: true, clamp: true });
         if (tex) realTextures.backdrops[bKey] = tex;
+      });
+    }
+  }
+
+  // 5. Hybrid 2.5D Transparent PNG Belt Sprites (e.g. "tomato": "sprites/tomato.png")
+  if (texCfg.beltSprites && typeof texCfg.beltSprites === 'object') {
+    for (const [itemKey, entry] of Object.entries(texCfg.beltSprites)) {
+      if (!entry) continue;
+      const isObj = typeof entry === 'object';
+      const rawPath = isObj ? entry.file : entry;
+      if (typeof rawPath !== 'string' || !rawPath.trim()) continue;
+
+      tasks.push(async () => {
+        const tex = await loadImageTexture(loader, rawPath, { isColor: true, clamp: true });
+        if (!tex) return;
+        const imgW = tex.image?.naturalWidth || tex.image?.width || 1;
+        const imgH = tex.image?.naturalHeight || tex.image?.height || 1;
+        realTextures.beltSprites[itemKey] = {
+          texture: tex,
+          aspect: Math.max(0.35, Math.min(2.5, imgW / Math.max(1, imgH))),
+          scale: isObj && typeof entry.scale === 'number' ? entry.scale : 1.0,
+          height: isObj && typeof entry.height === 'number' ? entry.height : null,
+          yOffset: isObj && typeof entry.yOffset === 'number' ? entry.yOffset : 0
+        };
+      });
+    }
+  }
+
+  // 6. Hybrid High-Res PNG/JPG Surface Textures for 3D Burger Stack Layers
+  if (texCfg.food && typeof texCfg.food === 'object') {
+    for (const [foodKey, rawPath] of Object.entries(texCfg.food)) {
+      if (typeof rawPath !== 'string' || !rawPath.trim()) continue;
+      tasks.push(async () => {
+        const tex = await loadImageTexture(loader, rawPath, { isColor: true });
+        if (tex) realTextures.food[foodKey] = tex;
+      });
+    }
+  }
+
+  // 7. Custom PNG/JPG Wraparound Bottle & Jar Labels
+  if (texCfg.labels && typeof texCfg.labels === 'object') {
+    for (const [lblKey, rawPath] of Object.entries(texCfg.labels)) {
+      if (typeof rawPath !== 'string' || !rawPath.trim()) continue;
+      tasks.push(async () => {
+        const tex = await loadImageTexture(loader, rawPath, { isColor: true });
+        if (tex) realTextures.labels[lblKey] = tex;
       });
     }
   }
@@ -148,12 +209,10 @@ function drawRoundedRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-/**
- * Generates a crisp 1024x256 supermarket wraparound sauce bottle label.
- * Drawn centered at BOTH U=0.5 (512) and U=0/1 seam (0 & 1024) so the text stays
- * sharp and upright from any angle on the rolling conveyor belt.
- */
 export function createSauceLabelTexture(sauceKey, labelText, style = {}) {
+  const customTex = getCustomLabelTexture(sauceKey);
+  if (customTex) return customTex;
+
   const cleanText = String(labelText || sauceKey).toUpperCase();
   const cacheKey = `sauce:${sauceKey}:${cleanText}`;
   if (labelTexCache.has(cacheKey)) return labelTexCache.get(cacheKey);
@@ -170,13 +229,11 @@ export function createSauceLabelTexture(sauceKey, labelText, style = {}) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 1024, 256);
 
-  // Top & bottom bold supermarket trim stripes
   ctx.fillStyle = band;
   ctx.fillRect(0, 0, 1024, 34);
   ctx.fillRect(0, 222, 1024, 34);
 
   if (isHazard) {
-    // Diagonal yellow/black warning stripes for spoiled sauce bottle
     ctx.fillStyle = '#18181b';
     for (let x = -256; x < 1280; x += 64) {
       ctx.beginPath();
@@ -197,7 +254,6 @@ export function createSauceLabelTexture(sauceKey, labelText, style = {}) {
     }
   }
 
-  // Split long multi-word labels (e.g. "BALLI HARDAL") onto 2 chunky lines for instant readability
   const words = cleanText.split(' ').filter(Boolean);
   const lines = words.length >= 2 && cleanText.length > 8
     ? [words[0], words.slice(1).join(' ')]
@@ -209,7 +265,6 @@ export function createSauceLabelTexture(sauceKey, labelText, style = {}) {
     const px = cx - pw / 2;
     const py = 49;
 
-    // Outer rounded supermarket badge frame
     drawRoundedRect(ctx, px, py, pw, ph, 26);
     ctx.fillStyle = badgeBg;
     ctx.fill();
@@ -217,7 +272,6 @@ export function createSauceLabelTexture(sauceKey, labelText, style = {}) {
     ctx.strokeStyle = isHazard ? '#facc15' : '#ffffff';
     ctx.stroke();
 
-    // Inner bright label pill
     drawRoundedRect(ctx, px + 14, py + 14, pw - 28, ph - 28, 18);
     ctx.fillStyle = bg;
     ctx.fill();
@@ -244,7 +298,6 @@ export function createSauceLabelTexture(sauceKey, labelText, style = {}) {
       ctx.fillText(lines[1], cx, icon ? py + 118 : py + 108);
     }
 
-    // Tiny decorative side stars/dots matching badge color
     ctx.fillStyle = badgeText === '#ffffff' ? band : badgeText;
     ctx.beginPath();
     ctx.arc(px + 34, py + ph / 2, 7, 0, Math.PI * 2);
@@ -261,10 +314,10 @@ export function createSauceLabelTexture(sauceKey, labelText, style = {}) {
   return tex;
 }
 
-/**
- * Generates a crisp 1024x192 glass-jar wraparound label (for Pickles, Jalapeño, Roasted Pepper, Caramelized Onion).
- */
 export function createJarLabelTexture(jarKey, labelText, style = {}) {
+  const customTex = getCustomLabelTexture(jarKey);
+  if (customTex) return customTex;
+
   const cleanText = String(labelText || jarKey).toUpperCase();
   const cacheKey = `jar:${jarKey}:${cleanText}`;
   if (labelTexCache.has(cacheKey)) return labelTexCache.get(cacheKey);
@@ -390,7 +443,6 @@ export function createContactShadowTexture() {
   return contactShadowCache;
 }
 
-// --- Wall PBR Fallback Generator ---
 function createWallTexturesForTheme(theme) {
   const style = theme?.wallStyle || 'corrugated';
   const realWall = realTextures.walls[style];
@@ -959,11 +1011,18 @@ export function createBrandSignTexture(name, theme) {
   return configureTexture(new THREE.CanvasTexture(c), { isColor: true, clamp: true });
 }
 
-// --- High-Resolution Procedural Food & Whole-Market Produce Textures ---
+// --- High-Resolution Food Textures (Uploaded PNG/JPG Overrides + Procedural Fallbacks) ---
 export function createFoodTextures() {
   const makeFoodTex = (canvas) => configureTexture(new THREE.CanvasTexture(canvas), { isColor: true });
+  const customFood = realTextures.food || {};
+  const pickFood = (keys, fallbackTex) => {
+    for (const k of keys) {
+      if (customFood[k]) return customFood[k];
+    }
+    return fallbackTex;
+  };
 
-  // 1. 1024x1024 Golden-Toasted Brioche Bun + Normal
+  // 1. Golden-Toasted Brioche Bun + Normal
   const [bunC, bunCtx] = makeCanvas(1024, 1024);
   const [bunH, bunHCtx] = makeCanvas(512, 512);
   const bunGrad = bunCtx.createLinearGradient(0, 0, 0, 1024);
@@ -982,10 +1041,10 @@ export function createFoodTextures() {
     bunHCtx.fillStyle = Math.random() > 0.5 ? '#646464' : '#a8a8a8';
     bunHCtx.fillRect(x * 0.5, y * 0.5, 2, 2);
   }
-  const bunMap = makeFoodTex(bunC);
+  const bunMap = pickFood(['bun', 'bunMap'], makeFoodTex(bunC));
   const bunNormal = heightCanvasToNormalMap(bunH, 1.5);
 
-  // 2. 1024x1024 Flame-Seared Beef Patty + Normal
+  // 2. Flame-Seared Beef Patty + Normal
   const [pattyC, pattyCtx] = makeCanvas(1024, 1024);
   const [pattyH, pattyHCtx] = makeCanvas(512, 512);
   pattyCtx.fillStyle = '#4c1d0d';
@@ -1017,7 +1076,7 @@ export function createFoodTextures() {
     pattyHCtx.lineTo((d + 1024) * 0.5, 512);
     pattyHCtx.stroke();
   }
-  const pattyMap = makeFoodTex(pattyC);
+  const pattyMap = pickFood(['patty', 'pattyMap'], makeFoodTex(pattyC));
   const pattyNormal = heightCanvasToNormalMap(pattyH, 3.0);
 
   // 3. Crispy Chicken
@@ -1039,7 +1098,7 @@ export function createFoodTextures() {
     chkHCtx.arc(x * 0.5, y * 0.5, r * 0.55, 0, Math.PI * 2);
     chkHCtx.fill();
   }
-  const chickenMap = makeFoodTex(chkC);
+  const chickenMap = pickFood(['chicken', 'chickenMap'], makeFoodTex(chkC));
   const chickenNormal = heightCanvasToNormalMap(chkH, 3.1);
 
   // 4. Crispy Fish
@@ -1065,7 +1124,7 @@ export function createFoodTextures() {
     fishCtx.fillStyle = '#15803d';
     fishCtx.fillRect(Math.random() * 512, Math.random() * 512, 4, 3);
   }
-  const fishMap = makeFoodTex(fishC);
+  const fishMap = pickFood(['fish', 'fishMap'], makeFoodTex(fishC));
   const fishNormal = heightCanvasToNormalMap(fishH, 2.8);
 
   // 5. Grilled Salmon
@@ -1101,7 +1160,7 @@ export function createFoodTextures() {
     salCtx.lineTo(d + 220, 512);
     salCtx.stroke();
   }
-  const salmonMap = makeFoodTex(salC);
+  const salmonMap = pickFood(['salmon', 'salmonMap'], makeFoodTex(salC));
   const salmonNormal = heightCanvasToNormalMap(salH, 2.1);
 
   // 6. Sausage
@@ -1120,7 +1179,7 @@ export function createFoodTextures() {
     sauCtx.lineTo(512, y + 34);
     sauCtx.stroke();
   }
-  const sausageMap = makeFoodTex(sauC);
+  const sausageMap = pickFood(['sausage', 'sausageMap'], makeFoodTex(sauC));
 
   // 7. Bacon
   const [bacC, bacCtx] = makeCanvas(512, 256);
@@ -1131,7 +1190,10 @@ export function createFoodTextures() {
   bacCtx.fillRect(0, 148, 512, 40);
   bacCtx.fillStyle = '#991b1b';
   bacCtx.fillRect(0, 84, 512, 64);
-  const baconMap = makeFoodTex(bacC);
+  const baconMap = pickFood(['bacon', 'baconMap'], makeFoodTex(bacC));
+
+  // Optional custom Cheddar texture (null uses vibrant glossy solid cheddar)
+  const cheeseMap = pickFood(['cheese', 'cheddar', 'cheeseMap'], null);
 
   // 8. Swiss Cheese
   const [swiC, swiCtx] = makeCanvas(512, 512);
@@ -1150,7 +1212,7 @@ export function createFoodTextures() {
     swiCtx.arc(hx + 4, hy + 4, hr * 0.72, 0, Math.PI * 2);
     swiCtx.fill();
   });
-  const swissCheeseMap = makeFoodTex(swiC);
+  const swissCheeseMap = pickFood(['swissCheese', 'swissCheeseMap'], makeFoodTex(swiC));
 
   // 9. Halloumi
   const [halC, halCtx] = makeCanvas(512, 512);
@@ -1171,7 +1233,7 @@ export function createFoodTextures() {
     halHCtx.fillStyle = '#404040';
     halHCtx.fillRect(0, (y + 4) * 0.5, 256, 12);
   }
-  const halloumiMap = makeFoodTex(halC);
+  const halloumiMap = pickFood(['halloumi', 'halloumiMap'], makeFoodTex(halC));
   const halloumiNormal = heightCanvasToNormalMap(halH, 2.2);
 
   // 10. Hash Brown
@@ -1200,7 +1262,7 @@ export function createFoodTextures() {
     hbHCtx.lineTo((x + Math.cos(ang) * len) * 0.5, (y + Math.sin(ang) * len) * 0.5);
     hbHCtx.stroke();
   }
-  const hashBrownMap = makeFoodTex(hbC);
+  const hashBrownMap = pickFood(['hashBrown', 'hashBrownMap'], makeFoodTex(hbC));
   const hashBrownNormal = heightCanvasToNormalMap(hbH, 2.5);
 
   // 11. Caramelized Onion
@@ -1216,7 +1278,7 @@ export function createFoodTextures() {
     coCtx.arc(sx, sy, 26 + Math.random() * 40, 0, Math.PI * 1.1);
     coCtx.stroke();
   }
-  const caramelizedOnionMap = makeFoodTex(coC);
+  const caramelizedOnionMap = pickFood(['caramelizedOnion', 'caramelizedOnionMap'], makeFoodTex(coC));
 
   // 12-15. Tomato, Lemon, Pickle, Lettuce Slices
   const [tomC, tomCtx] = makeCanvas(512, 512);
@@ -1246,7 +1308,7 @@ export function createFoodTextures() {
   tomCtx.beginPath();
   tomCtx.arc(256, 256, 42, 0, Math.PI * 2);
   tomCtx.fill();
-  const tomatoMap = makeFoodTex(tomC);
+  const tomatoMap = pickFood(['tomato', 'tomatoMap'], makeFoodTex(tomC));
 
   const [lemC, lemCtx] = makeCanvas(512, 512);
   lemCtx.fillStyle = '#eab308';
@@ -1269,7 +1331,7 @@ export function createFoodTextures() {
   lemCtx.beginPath();
   lemCtx.arc(256, 256, 32, 0, Math.PI * 2);
   lemCtx.fill();
-  const lemonMap = makeFoodTex(lemC);
+  const lemonMap = pickFood(['lemon', 'lemonMap'], makeFoodTex(lemC));
 
   const [picC, picCtx] = makeCanvas(512, 512);
   picCtx.fillStyle = '#14532d';
@@ -1282,7 +1344,7 @@ export function createFoodTextures() {
   picCtx.beginPath();
   picCtx.arc(256, 256, 144, 0, Math.PI * 2);
   picCtx.fill();
-  const pickleMap = makeFoodTex(picC);
+  const pickleMap = pickFood(['pickles', 'pickle', 'pickleMap'], makeFoodTex(picC));
 
   const [letC, letCtx] = makeCanvas(512, 512);
   const lg = letCtx.createRadialGradient(256, 256, 24, 256, 256, 256);
@@ -1291,9 +1353,9 @@ export function createFoodTextures() {
   lg.addColorStop(1, '#15803d');
   letCtx.fillStyle = lg;
   letCtx.fillRect(0, 0, 512, 512);
-  const lettuceMap = makeFoodTex(letC);
+  const lettuceMap = pickFood(['lettuce', 'lettuceMap'], makeFoodTex(letC));
 
-  // 16-19. Whole-Market Produce Skins (Potato, Red Onion, Avocado, Lemon Peel)
+  // 16-19. Whole-Market Produce Skins
   const [potC, potCtx] = makeCanvas(256, 256);
   const [potH, potHCtx] = makeCanvas(128, 128);
   potCtx.fillStyle = '#b98952';
@@ -1314,7 +1376,7 @@ export function createFoodTextures() {
     potCtx.ellipse(ex, ey, 5, 2.5, Math.random() * Math.PI, 0, Math.PI * 2);
     potCtx.fill();
   }
-  const potatoMap = makeFoodTex(potC);
+  const potatoMap = pickFood(['potato', 'potatoMap'], makeFoodTex(potC));
   const potatoNormal = heightCanvasToNormalMap(potH, 1.8);
 
   const [roC, roCtx] = makeCanvas(256, 256);
@@ -1324,7 +1386,7 @@ export function createFoodTextures() {
     roCtx.fillStyle = (x / 6) % 2 === 0 ? 'rgba(162, 28, 108, 0.45)' : 'rgba(76, 12, 52, 0.35)';
     roCtx.fillRect(x, 0, 3, 256);
   }
-  const redOnionSkinMap = makeFoodTex(roC);
+  const redOnionSkinMap = pickFood(['redOnion', 'redOnionSkinMap'], makeFoodTex(roC));
 
   const [avC, avCtx] = makeCanvas(256, 256);
   const [avH, avHCtx] = makeCanvas(128, 128);
@@ -1343,7 +1405,7 @@ export function createFoodTextures() {
     avHCtx.arc(ax * 0.5, ay * 0.5, 2, 0, Math.PI * 2);
     avHCtx.fill();
   }
-  const avocadoSkinMap = makeFoodTex(avC);
+  const avocadoSkinMap = pickFood(['avocado', 'avocadoSkinMap'], makeFoodTex(avC));
   const avocadoSkinNormal = heightCanvasToNormalMap(avH, 2.4);
 
   const [lrC, lrCtx] = makeCanvas(256, 256);
@@ -1359,7 +1421,7 @@ export function createFoodTextures() {
     lrHCtx.fillStyle = '#484848';
     lrHCtx.fillRect(lx * 0.5, ly * 0.5, 1.5, 1.5);
   }
-  const lemonRindMap = makeFoodTex(lrC);
+  const lemonRindMap = pickFood(['lemonRind', 'lemonRindMap'], makeFoodTex(lrC));
   const lemonRindNormal = heightCanvasToNormalMap(lrH, 1.9);
 
   // 20-23. Specialty Sauce Swirl Maps
@@ -1372,7 +1434,7 @@ export function createFoodTextures() {
     ranCtx.arc(Math.random() * 256, Math.random() * 256, 2.2 + Math.random() * 2.5, 0, Math.PI * 2);
     ranCtx.fill();
   }
-  const ranchMap = makeFoodTex(ranC);
+  const ranchMap = pickFood(['ranch', 'ranchMap'], makeFoodTex(ranC));
 
   const [gmC, gmCtx] = makeCanvas(256, 256);
   gmCtx.fillStyle = '#fef9e7';
@@ -1383,7 +1445,7 @@ export function createFoodTextures() {
     gmCtx.arc(Math.random() * 256, Math.random() * 256, 2.0 + Math.random() * 2.5, 0, Math.PI * 2);
     gmCtx.fill();
   }
-  const garlicMayoMap = makeFoodTex(gmC);
+  const garlicMayoMap = pickFood(['garlicMayo', 'garlicMayoMap'], makeFoodTex(gmC));
 
   const [tarC, tarCtx] = makeCanvas(256, 256);
   tarCtx.fillStyle = '#f7fee7';
@@ -1394,7 +1456,7 @@ export function createFoodTextures() {
     tarCtx.arc(Math.random() * 256, Math.random() * 256, 2.6 + Math.random() * 3.8, 0, Math.PI * 2);
     tarCtx.fill();
   }
-  const tartarMap = makeFoodTex(tarC);
+  const tartarMap = pickFood(['tartar', 'tartarMap'], makeFoodTex(tarC));
 
   const [truC, truCtx] = makeCanvas(256, 256);
   truCtx.fillStyle = '#ede3d1';
@@ -1403,7 +1465,7 @@ export function createFoodTextures() {
     truCtx.fillStyle = Math.random() > 0.3 ? '#1c1917' : '#57534e';
     truCtx.fillRect(Math.random() * 256, Math.random() * 256, 3 + Math.random() * 3, 2 + Math.random() * 3);
   }
-  const truffleMayoMap = makeFoodTex(truC);
+  const truffleMayoMap = pickFood(['truffleMayo', 'truffleMayoMap'], makeFoodTex(truC));
 
   // 24. Spoiled / Hazard Textures
   const [molC, molCtx] = makeCanvas(256, 256);
@@ -1415,7 +1477,7 @@ export function createFoodTextures() {
     molCtx.arc(Math.random() * 256, Math.random() * 256, 8 + Math.random() * 22, 0, Math.PI * 2);
     molCtx.fill();
   }
-  const moldyCheeseMap = makeFoodTex(molC);
+  const moldyCheeseMap = pickFood(['moldyCheese', 'moldyCheeseMap'], makeFoodTex(molC));
 
   const [spTomC, spTomCtx] = makeCanvas(256, 256);
   spTomCtx.fillStyle = '#5c3a21';
@@ -1426,7 +1488,7 @@ export function createFoodTextures() {
     spTomCtx.arc(Math.random() * 256, Math.random() * 256, 8 + Math.random() * 22, 0, Math.PI * 2);
     spTomCtx.fill();
   }
-  const spoiledTomatoMap = makeFoodTex(spTomC);
+  const spoiledTomatoMap = pickFood(['spoiledTomato', 'spoiledTomatoMap'], makeFoodTex(spTomC));
 
   const [spSauC, spSauCtx] = makeCanvas(256, 256);
   spSauCtx.fillStyle = '#4d7c0f';
@@ -1437,7 +1499,7 @@ export function createFoodTextures() {
     spSauCtx.arc(Math.random() * 256, Math.random() * 256, 5 + Math.random() * 14, 0, Math.PI * 2);
     spSauCtx.fill();
   }
-  const spoiledSauceMap = makeFoodTex(spSauC);
+  const spoiledSauceMap = pickFood(['spoiledSauce', 'spoiledSauceMap'], makeFoodTex(spSauC));
 
   const [spFishC, spFishCtx] = makeCanvas(256, 256);
   spFishCtx.fillStyle = '#657267';
@@ -1448,7 +1510,7 @@ export function createFoodTextures() {
     spFishCtx.arc(Math.random() * 256, Math.random() * 256, 6 + Math.random() * 16, 0, Math.PI * 2);
     spFishCtx.fill();
   }
-  const spoiledFishMap = makeFoodTex(spFishC);
+  const spoiledFishMap = pickFood(['spoiledFish', 'spoiledFishMap'], makeFoodTex(spFishC));
 
   const [burnC, burnCtx] = makeCanvas(256, 256);
   burnCtx.fillStyle = '#111111';
@@ -1465,7 +1527,7 @@ export function createFoodTextures() {
     burnCtx.lineTo(Math.random() * 256, Math.random() * 256);
     burnCtx.stroke();
   }
-  const burntMap = makeFoodTex(burnC);
+  const burntMap = pickFood(['burnt', 'burntMap'], makeFoodTex(burnC));
 
   return {
     bunMap, bunNormal,
@@ -1474,6 +1536,7 @@ export function createFoodTextures() {
     fishMap, fishNormal,
     salmonMap, salmonNormal,
     sausageMap, baconMap,
+    cheeseMap,
     swissCheeseMap,
     halloumiMap, halloumiNormal,
     hashBrownMap, hashBrownNormal,
