@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {
   getLang,
   setLang,
@@ -299,14 +303,16 @@ const btnResultRevive = document.getElementById('btn-result-revive');
 const btnResultPrimary = document.getElementById('btn-result-primary');
 const btnResultSecondary = document.getElementById('btn-result-secondary');
 
-// --- Renderer + Hardware Anisotropy + Real HDRI Environment Bank ---
+// --- High-Resolution Arcade Renderer + Punchy ACESFilmic Tone Mapping ---
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+renderer.setPixelRatio(renderPixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.06;
+// ACESFilmic keeps bright arcade yellows, reds, and greens punchy and appetizing
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.14;
 
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 setTextureAnisotropy(maxAniso);
@@ -314,6 +320,47 @@ setModelTextureAnisotropy(maxAniso);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bd0f5);
+
+const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 75);
+
+// --- Subtle HDR Bloom + 4x MSAA Post-Processing Pipeline (Safe WebView Fallback) ---
+let composer = null;
+let bloomPass = null;
+try {
+  const initW = Math.max(1, window.innerWidth);
+  const initH = Math.max(1, window.innerHeight);
+  const rtOptions = {
+    type: THREE.HalfFloatType,
+    samples: renderer.capabilities.isWebGL2 ? 4 : 0
+  };
+  const renderTarget = new THREE.WebGLRenderTarget(
+    Math.floor(initW * renderPixelRatio),
+    Math.floor(initH * renderPixelRatio),
+    rtOptions
+  );
+
+  composer = new EffectComposer(renderer, renderTarget);
+  composer.setPixelRatio(renderPixelRatio);
+  composer.setSize(initW, initH);
+
+  const renderPass = new RenderPass(scene, camera);
+  // Subtle bloom catches neon tubes, spinning belt jokers, fire glow, and bright bun/sauce glints
+  bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(initW, initH),
+    0.26, // strength
+    0.42, // radius
+    0.90  // threshold (keeps normal food crisp, only glowing & bright highlights bloom)
+  );
+  const outputPass = new OutputPass();
+
+  composer.addPass(renderPass);
+  composer.addPass(bloomPass);
+  composer.addPass(outputPass);
+} catch (ppErr) {
+  console.warn('Post-processing bloom skipped, using direct crisp render:', ppErr);
+  composer = null;
+  bloomPass = null;
+}
 
 const hdriEnvMaps = new Map();
 let fallbackRoomEnv = null;
@@ -325,7 +372,7 @@ async function preloadHdris(manifest, onProgress) {
   try {
     fallbackRoomEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = fallbackRoomEnv;
-    scene.environmentIntensity = 0.62;
+    scene.environmentIntensity = 0.80;
   } catch (envErr) {
     console.warn('RoomEnvironment skipped:', envErr);
   }
@@ -380,17 +427,17 @@ function applyHdriForChapter(chapterId) {
 
   if (realEnv) {
     scene.environment = realEnv;
-    scene.environmentIntensity = mood === 'night' ? 0.78 : (mood === 'luxury' ? 1.05 : 0.90);
+    scene.environmentIntensity = mood === 'night' ? 0.88 : (mood === 'luxury' ? 1.18 : 1.02);
   } else if (fallbackRoomEnv) {
     scene.environment = fallbackRoomEnv;
-    scene.environmentIntensity = 0.62;
+    scene.environmentIntensity = 0.80;
   }
 }
 
-const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 75);
-
 function updateCameraForAspect() {
-  const aspect = window.innerWidth / window.innerHeight;
+  const w = Math.max(1, window.innerWidth);
+  const h = Math.max(1, window.innerHeight);
+  const aspect = w / h;
   camera.aspect = aspect;
   camera.fov = 56;
 
@@ -423,42 +470,65 @@ function updateCameraForAspect() {
     camera.lookAt(gameplayCamLook);
   }
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const pr = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(pr);
+  renderer.setSize(w, h);
+  if (composer) {
+    composer.setPixelRatio(pr);
+    composer.setSize(w, h);
+  }
+  if (bloomPass) {
+    bloomPass.setSize(w, h);
+  }
 }
 updateCameraForAspect();
 
-// --- Theme-Synced Multi-Point Lighting + Warm Back Rim Light ---
-const hemiLight = new THREE.HemisphereLight(0xfff4d6, 0x6b4c35, 0.80);
+// --- Food-Studio 3-Point Lighting + Crisp Tight 2048x2048 Shadows ---
+const hemiLight = new THREE.HemisphereLight(0xfff8eb, 0x7c5438, 0.94);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xffe9bd, 1.25);
-sunLight.position.set(-4.2, 12.5, 5.8);
+// 1. Warm Golden Key Light with razor-sharp 2048x2048 shadow map tightly framing the belt & burger
+const sunLight = new THREE.DirectionalLight(0xfff0d4, 1.48);
+sunLight.position.set(-4.0, 12.2, 5.5);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(1024, 1024);
-sunLight.shadow.bias = -0.0005;
-sunLight.shadow.camera.near = 1;
-sunLight.shadow.camera.far = 38;
-sunLight.shadow.camera.left = -7.2;
-sunLight.shadow.camera.right = 7.2;
-sunLight.shadow.camera.top = 16.0;
-sunLight.shadow.camera.bottom = -16.0;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.bias = -0.0003;
+sunLight.shadow.normalBias = 0.022;
+sunLight.shadow.camera.near = 2;
+sunLight.shadow.camera.far = 32;
+sunLight.shadow.camera.left = -4.2;
+sunLight.shadow.camera.right = 4.2;
+sunLight.shadow.camera.top = 10.5;
+sunLight.shadow.camera.bottom = -14.8;
 scene.add(sunLight);
 
-const rimLight = new THREE.DirectionalLight(0xfff1d6, 0.58);
-rimLight.position.set(2.5, 6.5, -14.0);
+// 2. Clean Cool-Sky Fill Light from opposite side (prevents muddy shadows & makes colors pop)
+const coolFillLight = new THREE.DirectionalLight(0xbae0ff, 0.62);
+coolFillLight.position.set(6.8, 6.2, 3.8);
+scene.add(coolFillLight);
+
+// 3. Bright Back Rim Light (traces crisp specular glints around buns, lettuce & glossy bottles)
+const rimLight = new THREE.DirectionalLight(0xfff5db, 1.05);
+rimLight.position.set(2.0, 7.2, -13.5);
 scene.add(rimLight);
 
-const warmBackLamp = new THREE.PointLight(0xffc66d, 1.50, 18);
+// Overhead Kitchen Accent Lamps + Dedicated Foreground Burger Hero Light
+const warmBackLamp = new THREE.PointLight(0xffcb77, 1.65, 19);
 warmBackLamp.position.set(0, 4.6, -10.5);
 scene.add(warmBackLamp);
 
-const warmMidLamp = new THREE.PointLight(0xffcf7a, 1.30, 17);
+const warmMidLamp = new THREE.PointLight(0xffd488, 1.45, 18);
 warmMidLamp.position.set(0, 4.5, -4.5);
 scene.add(warmMidLamp);
 
-const warmFrontLamp = new THREE.PointLight(0xffd990, 1.15, 14);
-warmFrontLamp.position.set(0, 3.8, 3.4);
+const warmFrontLamp = new THREE.PointLight(0xffe1a3, 1.50, 15);
+warmFrontLamp.position.set(0, 3.9, 3.8);
 scene.add(warmFrontLamp);
+
+const heroBurgerLight = new THREE.PointLight(0xfff6e0, 1.25, 10);
+heroBurgerLight.position.set(0.8, 3.3, SELECT_HAND_Z + 1.4);
+scene.add(heroBurgerLight);
 
 const sceneLights = {
   hemi: hemiLight,
@@ -498,7 +568,6 @@ for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
   });
 }
 
-// Pooled luminous diagonal slash arcs (Market whole veggies/cheese -> flat slice flash)
 const slashGeo = new THREE.RingGeometry(0.38, 0.54, 20, 1, 0, Math.PI * 0.85);
 const slashPool = [];
 for (let i = 0; i < 6; i++) {
@@ -515,7 +584,6 @@ for (let i = 0; i < 6; i++) {
   slashPool.push({ mesh, active: false, life: 0, maxLife: 0.18, startRotZ: 0 });
 }
 
-// Pooled expanding sear/crack shockwave rings (Egg/Potato/Proteins pop on landing)
 const popRingGeo = new THREE.RingGeometry(0.32, 0.48, 24);
 popRingGeo.rotateX(-Math.PI / 2);
 const popRingPool = [];
@@ -635,12 +703,45 @@ function triggerCameraShake(amount = 0.14) {
   cameraShake = Math.max(cameraShake, amount);
 }
 
-// --- Chapter 3D Architecture, Theme & HDRI Lighting Switcher ---
+// --- Chapter 3D Architecture, Theme, Studio Lighting & HDRI Switcher ---
+function tuneStudioLightingForChapter(chapterId) {
+  // Keep key light lively & crisp across every chapter
+  sunLight.intensity = Math.max(1.38, sunLight.intensity * 1.18);
+
+  const mood = CHAPTER_HDRI_MOOD[chapterId] || 'warm';
+  if (mood === 'night') {
+    coolFillLight.color.setHex(0x88d4ff);
+    coolFillLight.intensity = 0.72;
+    rimLight.color.setHex(0xffb8e6);
+    rimLight.intensity = 1.15;
+    if (bloomPass) bloomPass.strength = 0.34;
+  } else if (mood === 'daylight') {
+    coolFillLight.color.setHex(0xbfe8ff);
+    coolFillLight.intensity = 0.68;
+    rimLight.color.setHex(0xfffbe6);
+    rimLight.intensity = 1.05;
+    if (bloomPass) bloomPass.strength = 0.22;
+  } else if (mood === 'luxury') {
+    coolFillLight.color.setHex(0xd6e4ff);
+    coolFillLight.intensity = 0.56;
+    rimLight.color.setHex(0xffe8a3);
+    rimLight.intensity = 1.15;
+    if (bloomPass) bloomPass.strength = 0.30;
+  } else {
+    coolFillLight.color.setHex(0xb8dcff);
+    coolFillLight.intensity = 0.62;
+    rimLight.color.setHex(0xfff2cc);
+    rimLight.intensity = 1.05;
+    if (bloomPass) bloomPass.strength = 0.26;
+  }
+}
+
 function applyChapterThemeForLevel(levelNumber) {
   if (!kitchen) return;
   const ch = getChapterForLevel(levelNumber);
   kitchen.applyTheme(ch.id, ch.arch, ch.theme, tChapter(ch.id), scene, sceneLights);
   applyHdriForChapter(ch.id);
+  tuneStudioLightingForChapter(ch.id);
 }
 
 function applyChapterThemeById(chapterId) {
@@ -648,6 +749,7 @@ function applyChapterThemeById(chapterId) {
   const ch = CHAPTERS.find((c) => c.id === chapterId) || CHAPTERS[0];
   kitchen.applyTheme(ch.id, ch.arch, ch.theme, tChapter(ch.id), scene, sceneLights);
   applyHdriForChapter(ch.id);
+  tuneStudioLightingForChapter(ch.id);
 }
 
 // --- Full Live Language Application (TR <-> EN) ---
@@ -1295,7 +1397,6 @@ function launchItemArrivalAnimation(item, fromSlideCatch = false) {
   const meta = getArrivalEffectMeta(item.type);
 
   if (meta.kind === 'squeeze') {
-    // Sauce bottle zips over burger, flips upside-down, squeezes droplets, then pops away
     magnetAnimations.push({
       item,
       kind: 'squeeze',
@@ -1310,7 +1411,6 @@ function launchItemArrivalAnimation(item, fromSlideCatch = false) {
   }
 
   if (fromSlideCatch) {
-    // Slide-mode immediate transform flash for whole veggies/cheese/cooked items
     const landPos = new THREE.Vector3(handX, 0.16 + activeStackHeight, currentHandZ);
     if (meta.kind === 'slice') {
       spawnSlashVfx(landPos, meta.colorHex);
@@ -1324,7 +1424,6 @@ function launchItemArrivalAnimation(item, fromSlideCatch = false) {
     return;
   }
 
-  // Select-mode crisp parabolic arc with mid-air slice / sear transform on arrival
   magnetAnimations.push({
     item,
     kind: meta.kind,
@@ -1413,7 +1512,6 @@ function handleIngredientLanded(item) {
     scoreMultiplier
   });
 
-  // Always lands as the flat burger slice / glossy sauce swirl (`stacked: true`)
   const placed = createFoodMesh(item.type, { withShadow: true, stacked: true });
   placed.position.y = activeStackHeight;
   activeStackGroup.add(placed);
@@ -2236,6 +2334,7 @@ function animate() {
       const desiredZ = settings.controlMode === 'slide' ? SLIDE_HAND_Z : SELECT_HAND_Z;
       currentHandZ += (desiredZ - currentHandZ) * (1 - Math.exp(-14 * dt));
       chefHandGroup.position.z = currentHandZ;
+      heroBurgerLight.position.set(handX * 0.6 + 0.7, 3.2, currentHandZ + 1.2);
       updateStackWobblePhysics(dt, elapsed, smoothedHandVelX);
     }
   }
@@ -2302,7 +2401,6 @@ function animate() {
         const hoverPos = new THREE.Vector3(handX, 0.16 + activeStackHeight + 1.08, currentHandZ);
 
         if (p < 0.42) {
-          // 1. Zip up above burger and flip bottle upside-down
           const k = p / 0.42;
           const ease = 1 - Math.pow(1 - k, 2);
           mesh.position.lerpVectors(mag.start, hoverPos, ease);
@@ -2311,7 +2409,6 @@ function animate() {
           mesh.rotation.x = THREE.MathUtils.lerp(0, 0.25, ease);
           mesh.scale.setScalar(1);
         } else if (p < 0.74) {
-          // 2. Hover upside-down, squash bottle & spray colored sauce droplets onto burger
           const k = (p - 0.42) / 0.32;
           const sq = Math.sin(k * Math.PI);
           mesh.position.copy(hoverPos);
@@ -2329,7 +2426,6 @@ function animate() {
             handleIngredientLanded(mag.item);
           }
         } else {
-          // 3. Pop away cleanly upward
           const k = (p - 0.74) / 0.26;
           mesh.position.copy(hoverPos);
           mesh.position.y += k * 0.65;
@@ -2347,7 +2443,6 @@ function animate() {
         continue;
       }
 
-      // Standard Parabolic Arc (Veggies/Cheese/Jars -> Mid-Air Slice | Cooked/Egg -> Sear Pop)
       const ease = 1 - Math.pow(1 - p, 2);
       const dest = new THREE.Vector3(handX, 0.16 + activeStackHeight, currentHandZ);
       mesh.position.lerpVectors(mag.start, dest, ease);
@@ -2355,7 +2450,6 @@ function animate() {
       mesh.rotation.y += dt * 11;
       mesh.rotation.x *= 0.85;
 
-      // Trigger crisp diagonal knife-slash right before landing!
       if (!mag.fxFired && p >= 0.76) {
         mag.fxFired = true;
         if (mag.kind === 'slice') {
@@ -2367,7 +2461,6 @@ function animate() {
         }
       }
 
-      // Brief shrink-pop during final 18% of flight as whole grocery transforms into flat slice
       if ((mag.kind === 'slice' || mag.kind === 'sear') && p > 0.82) {
         const s = 1 - ((p - 0.82) / 0.18) * 0.35;
         mesh.scale.set(1 + (1 - s) * 0.5, s, 1 + (1 - s) * 0.5);
@@ -2548,7 +2641,11 @@ function animate() {
     }
   }
 
-  renderer.render(scene, camera);
+  if (composer) {
+    composer.render();
+  } else {
+    renderer.render(scene, camera);
+  }
 }
 
 // --- Safe Manifest-Driven Splash Boot Sequence ---
