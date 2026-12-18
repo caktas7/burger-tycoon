@@ -39,7 +39,7 @@ function getContactShadowMat(stacked) {
     sharedShadowMatBelt = new THREE.MeshBasicMaterial({
       map: createContactShadowTexture(),
       transparent: true,
-      opacity: 0.66,
+      opacity: 0.62,
       depthWrite: false
     });
     sharedShadowMatStack = new THREE.MeshBasicMaterial({
@@ -67,42 +67,53 @@ const SAUCE_BOTTLE_STYLES = {
   spoiledSauce: { body: 0x4d7c0f, cap: 0x18181b, labelBg: '#ecfccb', bandColor: '#facc15', badgeBg: '#3f6212', textColor: '#14532d', icon: '☠️', burstHex: 0x84cc16, hazard: true }
 };
 
-// Consistent width & vertical stacking step for 2.5D PNG burger layers
+// Tight, uniform width band so all stacked burger layers line up cleanly edge-to-edge
 const STACK_SPRITE_SPECS = {
-  bottomBun:        { width: 1.12, layerHeight: 0.155 },
-  topBun:           { width: 1.18, layerHeight: 0.240 },
-  patty:            { width: 1.16, layerHeight: 0.150 },
-  chicken:          { width: 1.16, layerHeight: 0.150 },
-  sausage:          { width: 1.10, layerHeight: 0.115 },
-  fish:             { width: 1.16, layerHeight: 0.145 },
-  salmon:           { width: 1.12, layerHeight: 0.145 },
-  cheese:           { width: 1.18, layerHeight: 0.068 },
-  swissCheese:      { width: 1.18, layerHeight: 0.068 },
-  halloumi:         { width: 1.08, layerHeight: 0.110 },
-  bacon:            { width: 1.16, layerHeight: 0.075 },
-  friedEgg:         { width: 1.14, layerHeight: 0.095 },
-  onionRings:       { width: 1.10, layerHeight: 0.105 },
-  hashBrown:        { width: 1.12, layerHeight: 0.120 },
-  caramelizedOnion: { width: 1.06, layerHeight: 0.085 },
-  lettuce:          { width: 1.24, layerHeight: 0.085 },
-  arugula:          { width: 1.20, layerHeight: 0.072 },
-  spinach:          { width: 1.18, layerHeight: 0.070 },
-  pickles:          { width: 1.06, layerHeight: 0.065 },
-  tomato:           { width: 1.08, layerHeight: 0.072 },
-  onion:            { width: 1.06, layerHeight: 0.068 },
-  jalapeno:         { width: 1.06, layerHeight: 0.065 },
-  roastedPepper:    { width: 1.08, layerHeight: 0.072 },
-  lemon:            { width: 1.04, layerHeight: 0.065 },
-  avocado:          { width: 1.08, layerHeight: 0.075 },
-  mushroom:         { width: 1.06, layerHeight: 0.068 },
-  burntPatty:       { width: 1.12, layerHeight: 0.145 },
-  burntBread:       { width: 1.16, layerHeight: 0.220 },
-  burntSausage:     { width: 1.08, layerHeight: 0.115 },
-  spoiledTomato:    { width: 1.04, layerHeight: 0.075 },
-  rottenLettuce:    { width: 1.16, layerHeight: 0.082 },
-  moldyCheese:      { width: 1.14, layerHeight: 0.068 },
-  rottenOnion:      { width: 1.04, layerHeight: 0.070 },
-  spoiledFish:      { width: 1.12, layerHeight: 0.140 }
+  bottomBun:        { width: 1.15, maxH: 0.66, layerHeight: 0.125 },
+  topBun:           { width: 1.16, maxH: 0.72, layerHeight: 0.175 },
+  patty:            { width: 1.14, maxH: 0.70, layerHeight: 0.135 },
+  chicken:          { width: 1.14, maxH: 0.70, layerHeight: 0.135 },
+  sausage:          { width: 1.12, maxH: 0.66, layerHeight: 0.100 },
+  fish:             { width: 1.14, maxH: 0.68, layerHeight: 0.130 },
+  salmon:           { width: 1.13, maxH: 0.68, layerHeight: 0.130 },
+  cheese:           { width: 1.16, maxH: 0.64, layerHeight: 0.062 },
+  swissCheese:      { width: 1.16, maxH: 0.64, layerHeight: 0.062 },
+  halloumi:         { width: 1.11, maxH: 0.66, layerHeight: 0.100 },
+  bacon:            { width: 1.15, maxH: 0.64, layerHeight: 0.070 },
+  friedEgg:         { width: 1.14, maxH: 0.66, layerHeight: 0.088 },
+  onionRings:       { width: 1.12, maxH: 0.66, layerHeight: 0.095 },
+  hashBrown:        { width: 1.13, maxH: 0.66, layerHeight: 0.110 },
+  caramelizedOnion: { width: 1.11, maxH: 0.64, layerHeight: 0.078 },
+  lettuce:          { width: 1.20, maxH: 0.66, layerHeight: 0.078 },
+  arugula:          { width: 1.18, maxH: 0.65, layerHeight: 0.068 },
+  spinach:          { width: 1.17, maxH: 0.65, layerHeight: 0.066 },
+  pickles:          { width: 1.10, maxH: 0.62, layerHeight: 0.060 },
+  tomato:           { width: 1.11, maxH: 0.62, layerHeight: 0.066 },
+  onion:            { width: 1.10, maxH: 0.62, layerHeight: 0.064 },
+  jalapeno:         { width: 1.10, maxH: 0.62, layerHeight: 0.060 },
+  roastedPepper:    { width: 1.11, maxH: 0.62, layerHeight: 0.066 },
+  lemon:            { width: 1.09, maxH: 0.60, layerHeight: 0.060 },
+  avocado:          { width: 1.11, maxH: 0.64, layerHeight: 0.070 },
+  mushroom:         { width: 1.10, maxH: 0.62, layerHeight: 0.064 },
+  ketchup:          { width: 1.08, maxH: 0.56, layerHeight: 0.050 },
+  mayo:             { width: 1.08, maxH: 0.56, layerHeight: 0.050 },
+  mustard:          { width: 1.08, maxH: 0.56, layerHeight: 0.050 },
+  ranch:            { width: 1.08, maxH: 0.56, layerHeight: 0.050 },
+  bbq:              { width: 1.08, maxH: 0.56, layerHeight: 0.050 },
+  sriracha:         { width: 1.08, maxH: 0.56, layerHeight: 0.050 },
+  garlicMayo:       { width: 1.08, maxH: 0.56, layerHeight: 0.050 },
+  honeyMustard:     { width: 1.08, maxH: 0.56, layerHeight: 0.050 },
+  tartar:           { width: 1.08, maxH: 0.56, layerHeight: 0.050 },
+  truffleMayo:      { width: 1.08, maxH: 0.56, layerHeight: 0.050 },
+  spoiledSauce:     { width: 1.08, maxH: 0.58, layerHeight: 0.054 },
+  burntPatty:       { width: 1.13, maxH: 0.68, layerHeight: 0.130 },
+  burntBread:       { width: 1.15, maxH: 0.70, layerHeight: 0.170 },
+  burntSausage:     { width: 1.11, maxH: 0.66, layerHeight: 0.100 },
+  spoiledTomato:    { width: 1.10, maxH: 0.62, layerHeight: 0.066 },
+  rottenLettuce:    { width: 1.16, maxH: 0.65, layerHeight: 0.074 },
+  moldyCheese:      { width: 1.14, maxH: 0.64, layerHeight: 0.062 },
+  rottenOnion:      { width: 1.10, maxH: 0.62, layerHeight: 0.064 },
+  spoiledFish:      { width: 1.13, maxH: 0.68, layerHeight: 0.128 }
 };
 
 const SLICE_KEYS = new Set([
@@ -214,7 +225,6 @@ function createSauceSwirl(material, withBubbles = false) {
     });
   }
 
-  // Tuck slightly back so 3D sauce swirls nest cleanly between 2.5D PNG burger layers
   grp.scale.set(0.95, 1.0, 0.72);
   grp.position.z = -0.10;
   return grp;
@@ -241,7 +251,7 @@ function addSpoiledAura(group, colorHex, withFlies = false, heightOffset = 0.0) 
 }
 
 /**
- * Builds a glossy, camera-angled 2.5D transparent PNG cutout standee for the conveyor belt.
+ * Builds a warm, glossy, camera-angled 2.5D transparent PNG cutout standee for the wider conveyor belt.
  */
 function buildBeltSpriteStandee(type, spriteCfg) {
   const group = new THREE.Group();
@@ -250,13 +260,13 @@ function buildBeltSpriteStandee(type, spriteCfg) {
 
   const baseH = typeof spriteCfg.height === 'number'
     ? spriteCfg.height
-    : (isBottleOrJar ? 0.96 : 0.86);
+    : (isBottleOrJar ? 1.06 : 0.96);
 
   const scaleMult = spriteCfg.scale || 1.0;
   let cardH = baseH * scaleMult;
   let cardW = cardH * spriteCfg.aspect;
 
-  const maxW = 1.12 * scaleMult;
+  const maxW = 1.28 * scaleMult;
   if (cardW > maxW) {
     const shrink = maxW / cardW;
     cardW *= shrink;
@@ -265,9 +275,14 @@ function buildBeltSpriteStandee(type, spriteCfg) {
 
   const mat = new THREE.MeshStandardMaterial({
     map: spriteCfg.texture,
+    color: 0xfff3de,
+    emissive: 0xffe4bc,
+    emissiveMap: spriteCfg.texture,
+    emissiveIntensity: 0.24,
+    envMapIntensity: 0.32,
     transparent: true,
     alphaTest: 0.14,
-    roughness: 0.42,
+    roughness: 0.46,
     metalness: 0.0,
     side: THREE.DoubleSide
   });
@@ -297,45 +312,43 @@ function buildBeltSpriteStandee(type, spriteCfg) {
   }
 
   group.userData.layerHeight = 0.09;
-  group.userData.shadowRadius = Math.max(0.36, Math.min(0.56, cardW * 0.48));
+  group.userData.shadowRadius = Math.max(0.40, Math.min(0.62, cardW * 0.48));
   group.userData.isBeltSprite = true;
   return group;
 }
 
 /**
- * Builds a crisp 2.5D PNG burger layer anchored at its bottom edge (y=0, z=0) and tilted
- * back toward the overhead camera so every upper layer is guaranteed strictly in front
- * of every lower layer with zero z-fighting regardless of aspect ratio.
+ * Builds a warm, uniformly-sized 2.5D PNG burger layer anchored at its bottom edge (y=0, z=0).
+ * Width stays locked in a tight band across all ingredients while height is capped independently
+ * so every layer aligns evenly from bottom bun to top bun.
  */
 function buildStackSpriteLayer(type, spriteCfg) {
   const group = new THREE.Group();
-  const spec = STACK_SPRITE_SPECS[type] || { width: 1.10, layerHeight: 0.085 };
+  const spec = STACK_SPRITE_SPECS[type] || { width: 1.12, maxH: 0.66, layerHeight: 0.075 };
   const scaleMult = spriteCfg.scale || 1.0;
 
-  let cardW = (typeof spriteCfg.width === 'number' ? spriteCfg.width : spec.width) * scaleMult;
-  let cardH = cardW / Math.max(0.45, spriteCfg.aspect || 1.0);
-
-  // Clamp very square/tall sprites so they don't tower awkwardly inside the stack
-  const maxH = (type === 'topBun' || type === 'burntBread') ? 0.96 : 0.84;
-  if (cardH > maxH) {
-    const shrink = maxH / cardH;
-    cardH *= shrink;
-    cardW *= shrink;
-  }
+  const cardW = (typeof spriteCfg.width === 'number' ? spriteCfg.width : spec.width) * scaleMult;
+  const naturalH = cardW / Math.max(0.45, spriteCfg.aspect || 1.0);
+  const maxH = (spec.maxH || 0.68) * scaleMult;
+  const cardH = Math.min(naturalH, maxH);
 
   const tilt = 0.42; // ~24 deg back toward camera
   const mat = new THREE.MeshStandardMaterial({
     map: spriteCfg.texture,
+    color: 0xfff3de,
+    emissive: 0xffe4bc,
+    emissiveMap: spriteCfg.texture,
+    emissiveIntensity: 0.24,
+    envMapIntensity: 0.32,
     transparent: true,
     alphaTest: 0.14,
-    roughness: 0.44,
+    roughness: 0.46,
     metalness: 0.0,
     side: THREE.DoubleSide
   });
 
   const card = new THREE.Mesh(new THREE.PlaneGeometry(cardW, cardH), mat);
   card.rotation.x = -tilt;
-  // Anchor bottom edge exactly at (y = 0, z = 0) so higher layers strictly overlap lower layers
   card.position.y = (cardH * 0.5) * Math.cos(tilt) + (spriteCfg.yOffset || 0);
   card.position.z = -(cardH * 0.5) * Math.sin(tilt);
   card.castShadow = true;
@@ -351,7 +364,7 @@ function buildStackSpriteLayer(type, spriteCfg) {
   group.userData.layerHeight = typeof spriteCfg.layerHeight === 'number'
     ? spriteCfg.layerHeight
     : spec.layerHeight;
-  group.userData.shadowRadius = Math.max(0.46, Math.min(0.62, cardW * 0.50));
+  group.userData.shadowRadius = Math.max(0.48, Math.min(0.62, cardW * 0.50));
   group.userData.isStackSprite = true;
   return group;
 }
@@ -1069,17 +1082,6 @@ function buildJokerTokenTemplate(type) {
   return group;
 }
 
-/**
- * Builds and caches a reusable PBR template per (type, slot):
- * - slot === 'belt':
- *   1. Custom `:belt` .glb (if registered)
- *   2. Uploaded 2.5D transparent PNG standee (`textures.beltSprites`)
- *   3. Platform 3D Joker / Whole-Market 3D grocery / Sculpted slice fallback
- * - slot === 'stack':
- *   1. Custom `:stack` .glb (if registered)
- *   2. Uploaded 2.5D transparent PNG flat slice (`textures.stackSprites`)
- *   3. Solid 3D burger layer / glossy 3D sauce swirl fallback
- */
 function buildFoodTemplate(type, slot = 'stack') {
   const customGlb = getCustomModelClone(type, slot);
   if (customGlb) {
@@ -1814,7 +1816,6 @@ export function createFoodMesh(type, options = {}) {
   if (puffs.length > 0) clone.userData.spoiledPuffs = puffs;
   if (flies.length > 0) clone.userData.flies = flies;
 
-  // Ground shadow on belt items, 3D layers, and the bottom bun (omit between stacked 2.5D PNG slices)
   const addDisc = withShadow && (!stacked || type === 'bottomBun' || !clone.userData.isStackSprite);
   if (addDisc) {
     const r = clone.userData.shadowRadius;
@@ -1857,11 +1858,11 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
   });
 
   if (arch === 'foodTruck') {
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(20, 12.5), wallMat);
     backWall.position.set(0, 4.0, backZ);
     grp.add(backWall);
 
-    [-6.6, 6.6].forEach((sx, idx) => {
+    [-7.2, 7.2].forEach((sx, idx) => {
       const side = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
       side.position.set(sx, 4.0, -3.0);
       side.rotation.y = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -1870,7 +1871,7 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
 
     const skyBackdrop = new THREE.Mesh(
       new THREE.PlaneGeometry(5.6, 2.3),
-      new THREE.MeshBasicMaterial({ color: 0x7dd3fc })
+      new THREE.MeshBasicMaterial({ color: 0xfde68a })
     );
     skyBackdrop.position.set(0, 3.05, backZ + 0.08);
     grp.add(skyBackdrop);
@@ -1893,13 +1894,13 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
       new THREE.PlaneGeometry(2.6, 1.35),
       new THREE.MeshStandardMaterial({ map: createMenuBoardTexture(), roughness: 0.5 })
     );
-    menuBoard.position.set(-4.35, 3.65, backZ + 0.14);
+    menuBoard.position.set(-4.55, 3.65, backZ + 0.14);
     grp.add(menuBoard);
 
     const crateMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6 });
     [0, 1].forEach((cIdx) => {
       const crate = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.72, 0.9), crateMat);
-      crate.position.set(4.5, 0.55 + cIdx * 0.74, backZ + 0.9);
+      crate.position.set(4.7, 0.55 + cIdx * 0.74, backZ + 0.9);
       crate.rotation.y = cIdx * 0.15;
       grp.add(crate);
     });
@@ -1910,11 +1911,11 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
       grp.add(b);
     });
   } else if (arch === 'retroDiner') {
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(20, 12.5), wallMat);
     backWall.position.set(0, 4.0, backZ);
     grp.add(backWall);
 
-    [-6.6, 6.6].forEach((sx, idx) => {
+    [-7.2, 7.2].forEach((sx, idx) => {
       const side = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
       side.position.set(sx, 4.0, -3.0);
       side.rotation.y = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -1932,7 +1933,7 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
     grp.add(n1, n2);
 
     const boothMat = new THREE.MeshPhysicalMaterial({ map: createDinerBoothTexture(), roughness: 0.25, clearcoat: 0.7 });
-    [-4.1, 4.1].forEach((bx) => {
+    [-4.3, 4.3].forEach((bx) => {
       const seatBack = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.55, 0.42), boothMat);
       seatBack.position.set(bx, 1.65, backZ + 0.55);
       const chromeTop = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.45, 12), steelMat);
@@ -1945,17 +1946,17 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
       new THREE.BoxGeometry(1.45, 2.2, 0.9),
       new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.18, clearcoat: 0.9 })
     );
-    jukeBody.position.set(-4.6, 1.3, -9.8);
+    jukeBody.position.set(-5.0, 1.3, -9.8);
     const jukeArch = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.12, 12, 24, Math.PI), pinkNeon);
-    jukeArch.position.set(-4.6, 2.38, -9.35);
+    jukeArch.position.set(-5.0, 2.38, -9.35);
     grp.add(jukeBody, jukeArch);
 
     const redVinyl = new THREE.MeshPhysicalMaterial({ color: 0xef4444, roughness: 0.22, clearcoat: 0.8 });
     [-10.2, -7.8, -5.4].forEach((sz) => {
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.22, 1.05, 12), steelMat);
-      leg.position.set(4.5, 0.55, sz);
+      leg.position.set(5.0, 0.55, sz);
       const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.18, 20), redVinyl);
-      cushion.position.set(4.5, 1.15, sz);
+      cushion.position.set(5.0, 1.15, sz);
       grp.add(leg, cushion);
     });
   } else if (arch === 'coastalPier') {
@@ -1967,25 +1968,25 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
     grp.add(oceanBackdrop);
 
     const ropeMat = new THREE.MeshStandardMaterial({ color: 0xe7d3a7, roughness: 0.9 });
-    [-5.4, -3.2, -1.0, 1.0, 3.2, 5.4].forEach((px) => {
+    [-5.6, -3.3, -1.1, 1.1, 3.3, 5.6].forEach((px) => {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 3.8, 12), woodDarkMat);
       post.position.set(px, 1.6, backZ + 0.3);
       grp.add(post);
     });
-    const topRope = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 11.4, 10), ropeMat);
+    const topRope = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 11.8, 10), ropeMat);
     topRope.rotation.z = Math.PI / 2;
     topRope.position.set(0, 2.75, backZ + 0.35);
     grp.add(topRope);
 
     [-11.5, -7.5, -3.5].forEach((bz) => {
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(12.5, 0.28, 0.32), woodLightMat);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(13.5, 0.28, 0.32), woodLightMat);
       beam.position.set(0, 5.85, bz);
       grp.add(beam);
     });
 
     const buoyMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 });
     const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
-    [-4.6, 4.6].forEach((bx) => {
+    [-5.0, 5.0].forEach((bx) => {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 6.2, 12), woodDarkMat);
       post.position.set(bx, 3.0, -7.8);
       const buoy = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.13, 12, 24), buoyMat);
@@ -1995,11 +1996,11 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
       grp.add(post, buoy, stripe);
     });
   } else if (arch === 'smokehouse') {
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(20, 12.5), wallMat);
     backWall.position.set(0, 4.0, backZ);
     grp.add(backWall);
 
-    [-6.6, 6.6].forEach((sx, idx) => {
+    [-7.2, 7.2].forEach((sx, idx) => {
       const side = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
       side.position.set(sx, 4.0, -3.0);
       side.rotation.y = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -2025,7 +2026,7 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
     grp.add(ovenArchRing);
 
     const logMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.92 });
-    [-4.3, 4.3].forEach((lx) => {
+    [-4.5, 4.5].forEach((lx) => {
       for (let row = 0; row < 3; row++) {
         for (let col = 0; col < 3 - (row % 2); col++) {
           const log = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 1.25, 10), logMat);
@@ -2038,7 +2039,7 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
 
     const emberMat = new THREE.MeshBasicMaterial({ color: 0xfb923c });
     [-10.5, -6.2, -1.8].forEach((bz) => {
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(13.0, 0.34, 0.34), darkSteelMat);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(14.0, 0.34, 0.34), darkSteelMat);
       beam.position.set(0, 5.75, bz);
       grp.add(beam);
 
@@ -2049,11 +2050,11 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
       });
     });
   } else if (arch === 'tokyoIzakaya') {
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(20, 12.5), wallMat);
     backWall.position.set(0, 4.0, backZ);
     grp.add(backWall);
 
-    [-6.6, 6.6].forEach((sx, idx) => {
+    [-7.2, 7.2].forEach((sx, idx) => {
       const side = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
       side.position.set(sx, 4.0, -3.0);
       side.rotation.y = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -2061,7 +2062,7 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
     });
 
     const kanjiMat = new THREE.MeshBasicMaterial({ map: createTokyoAlleySignTexture() });
-    [-4.4, 4.4].forEach((kx) => {
+    [-4.6, 4.6].forEach((kx) => {
       const signBox = new THREE.Mesh(new THREE.BoxGeometry(1.45, 3.1, 0.16), kanjiMat);
       signBox.position.set(kx, 3.3, backZ + 0.35);
       grp.add(signBox);
@@ -2088,7 +2089,7 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
     });
 
     [-10.8, -7.0, -3.2].forEach((lz, rowIdx) => {
-      [-3.1, 0, 3.1].forEach((lx, colIdx) => {
+      [-3.2, 0, 3.2].forEach((lx, colIdx) => {
         const lanGrp = new THREE.Group();
         lanGrp.position.set(lx, 5.25, lz);
         const body = new THREE.Mesh(
@@ -2106,25 +2107,25 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
       });
     });
   } else if (arch === 'industrialLoft') {
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(20, 12.5), wallMat);
     backWall.position.set(0, 4.0, backZ);
     grp.add(backWall);
 
-    [-6.6, 6.6].forEach((sx, idx) => {
+    [-7.2, 7.2].forEach((sx, idx) => {
       const side = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
       side.position.set(sx, 4.0, -3.0);
       side.rotation.y = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
       grp.add(side);
     });
 
-    [-3.6, 3.6].forEach((dx) => {
+    [-3.8, 3.8].forEach((dx) => {
       const duct = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 18, 18), steelMat);
       duct.rotation.x = Math.PI / 2;
       duct.position.set(dx, 6.0, -5.5);
       grp.add(duct);
     });
 
-    [-4.1, 4.1].forEach((wx) => {
+    [-4.3, 4.3].forEach((wx) => {
       const frame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.2, 0.14), darkSteelMat);
       frame.position.set(wx, 3.4, backZ + 0.12);
       const pane = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.9), glassMat);
@@ -2144,18 +2145,18 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
       grp.add(pan);
     });
   } else if (arch === 'parisianBistro') {
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(20, 12.5), wallMat);
     backWall.position.set(0, 4.0, backZ);
     grp.add(backWall);
 
-    [-6.6, 6.6].forEach((sx, idx) => {
+    [-7.2, 7.2].forEach((sx, idx) => {
       const side = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
       side.position.set(sx, 4.0, -3.0);
       side.rotation.y = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
       grp.add(side);
     });
 
-    [-4.1, 0, 4.1].forEach((ax) => {
+    [-4.3, 0, 4.3].forEach((ax) => {
       const archRing = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.10, 12, 24, Math.PI), brassMat);
       archRing.position.set(ax, 3.85, backZ + 0.18);
       const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.7, 0.14), brassMat);
@@ -2169,7 +2170,7 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
 
     const bottleGreen = new THREE.MeshPhysicalMaterial({ color: 0x15803d, roughness: 0.1, clearcoat: 1.0 });
     const bottleAmber = new THREE.MeshPhysicalMaterial({ color: 0xd97706, roughness: 0.1, clearcoat: 1.0 });
-    [-4.1, 4.1].forEach((sx) => {
+    [-4.3, 4.3].forEach((sx) => {
       const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 0.55), brassMat);
       shelf.position.set(sx, 2.0, backZ + 0.45);
       grp.add(shelf);
@@ -2201,13 +2202,13 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
     skylineBackdrop.position.set(0, 4.3, backZ - 1.2);
     grp.add(skylineBackdrop);
 
-    const glassRail = new THREE.Mesh(new THREE.BoxGeometry(13.5, 1.85, 0.08), glassMat);
+    const glassRail = new THREE.Mesh(new THREE.BoxGeometry(14.5, 1.85, 0.08), glassMat);
     glassRail.position.set(0, 1.55, backZ + 0.35);
-    const railCap = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.10, 0.16), steelMat);
+    const railCap = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.10, 0.16), steelMat);
     railCap.position.set(0, 2.52, backZ + 0.35);
     grp.add(glassRail, railCap);
 
-    [-5.6, -2.8, 0, 2.8, 5.6].forEach((px) => {
+    [-5.8, -2.9, 0, 2.9, 5.8].forEach((px) => {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.95, 0.14), darkSteelMat);
       post.position.set(px, 1.55, backZ + 0.36);
       grp.add(post);
@@ -2215,7 +2216,7 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
 
     const planterMat = new THREE.MeshStandardMaterial({ color: 0xc25938, roughness: 0.65 });
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.5 });
-    [-4.8, 4.8].forEach((px) => {
+    [-5.2, 5.2].forEach((px) => {
       const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.34, 0.85, 14), planterMat);
       pot.position.set(px, 0.65, -8.5);
       const tree = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.1, 12), leafMat);
@@ -2224,7 +2225,7 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
     });
 
     [-11.2, -7.4, -3.6].forEach((bz) => {
-      const slat = new THREE.Mesh(new THREE.BoxGeometry(13.0, 0.20, 0.24), woodDarkMat);
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(14.0, 0.20, 0.24), woodDarkMat);
       slat.position.set(0, 5.85, bz);
       grp.add(slat);
       for (let bx = -4.2; bx <= 4.2; bx += 1.4) {
@@ -2234,11 +2235,11 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
       }
     });
   } else if (arch === 'obsidianSteakhouse') {
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(20, 12.5), wallMat);
     backWall.position.set(0, 4.0, backZ);
     grp.add(backWall);
 
-    [-6.6, 6.6].forEach((sx, idx) => {
+    [-7.2, 7.2].forEach((sx, idx) => {
       const side = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
       side.position.set(sx, 4.0, -3.0);
       side.rotation.y = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -2246,7 +2247,7 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
     });
 
     const pillarMat = new THREE.MeshPhysicalMaterial({ color: 0x18181b, roughness: 0.18, metalness: 0.35, clearcoat: 0.85 });
-    [-4.8, 4.8].forEach((cx) => {
+    [-5.2, 5.2].forEach((cx) => {
       [-12.2, -7.2, -2.2].forEach((cz) => {
         const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 7.6, 16), pillarMat);
         col.position.set(cx, 3.6, cz);
@@ -2260,7 +2261,7 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
     });
 
     const vaultGlow = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.28 });
-    [-3.6, 3.6].forEach((vx) => {
+    [-3.8, 3.8].forEach((vx) => {
       const frame = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.6, 0.24), brassMat);
       frame.position.set(vx, 3.1, backZ + 0.20);
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 3.35), vaultGlow);
@@ -2268,11 +2269,11 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
       grp.add(frame, glow);
     });
   } else {
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12.5), wallMat);
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(20, 12.5), wallMat);
     backWall.position.set(0, 4.0, backZ);
     grp.add(backWall);
 
-    [-6.6, 6.6].forEach((sx, idx) => {
+    [-7.2, 7.2].forEach((sx, idx) => {
       const side = new THREE.Mesh(new THREE.PlaneGeometry(24, 12.5), wallMat);
       side.position.set(sx, 4.0, -3.0);
       side.rotation.y = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -2280,7 +2281,7 @@ function buildArchitectureGroup(arch, wallMat, steelMat, darkSteelMat, checkerMa
     });
 
     const whiteMarbleMat = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.14, clearcoat: 0.92 });
-    [-4.8, 4.8].forEach((cx) => {
+    [-5.2, 5.2].forEach((cx) => {
       [-12.2, -7.2, -2.2].forEach((cz) => {
         const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 7.6, 20), whiteMarbleMat);
         col.position.set(cx, 3.6, cz);
@@ -2333,16 +2334,16 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
   const tex = createKitchenTextures(initialTheme);
 
   const steelMat = new THREE.MeshStandardMaterial({
-    color: initialTheme?.metalColor ?? 0xdbe3ec,
+    color: initialTheme?.metalColor ?? 0xe8dfd2,
     normalMap: tex.steelNormal,
     normalScale: new THREE.Vector2(0.4, 0.4),
-    metalness: initialTheme?.metalMetalness ?? 0.80,
-    roughness: initialTheme?.metalRoughness ?? 0.24
+    metalness: initialTheme?.metalMetalness ?? 0.78,
+    roughness: initialTheme?.metalRoughness ?? 0.25
   });
   const darkSteelMat = new THREE.MeshStandardMaterial({
-    color: 0x1f2633,
-    metalness: 0.84,
-    roughness: 0.28
+    color: 0x26211e,
+    metalness: 0.80,
+    roughness: 0.30
   });
   const wallMat = new THREE.MeshPhysicalMaterial({
     map: tex.tileMap,
@@ -2352,7 +2353,9 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
     clearcoat: 0.34
   });
 
-  const beltWidth = 5.20;
+  // Automatically scales platform width to the 4 lanes (e.g. 6.00 wide for 1.50 lanes)
+  const laneSpacing = lanes.length >= 2 ? Math.abs(lanes[1] - lanes[0]) : 1.50;
+  const beltWidth = laneSpacing * lanes.length;
   const beltLength = 16.4;
   const beltStartZ = -13.70;
   const beltEndZ = 2.70;
@@ -2371,8 +2374,9 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
     normalMap: tex.beltNormal,
     normalScale: new THREE.Vector2(1.3, 1.3),
     roughnessMap: tex.beltRoughness,
-    roughness: 0.85,
-    metalness: 0.22
+    color: 0xfff0db,
+    roughness: 0.84,
+    metalness: 0.20
   });
 
   const beltMesh = new THREE.Mesh(new THREE.BoxGeometry(beltWidth, 0.14, beltLength), beltMat);
@@ -2380,13 +2384,29 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
   beltMesh.receiveShadow = true;
   scene.add(beltMesh);
 
+  // Subtle chapter-colored lane divider strips keep the 4 lanes crisp even over real belt textures
+  const laneDividerMat = new THREE.MeshBasicMaterial({
+    color: 0xfbbf24,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false
+  });
+  const dividerGeo = new THREE.PlaneGeometry(0.055, beltLength - 0.15);
+  for (let i = 0; i < lanes.length - 1; i++) {
+    const midX = (lanes[i] + lanes[i + 1]) * 0.5;
+    const strip = new THREE.Mesh(dividerGeo, laneDividerMat);
+    strip.rotation.x = -Math.PI / 2;
+    strip.position.set(midX, 0.148, beltCenterZ);
+    scene.add(strip);
+  }
+
   const slatCount = 26;
   const slatSpacing = beltLength / slatCount;
   const slatGeo = new THREE.BoxGeometry(beltWidth - 0.10, 0.022, 0.11);
   const slatMat = new THREE.MeshStandardMaterial({
-    color: initialTheme?.beltSlatColor ?? 0x2c3340,
-    metalness: 0.55,
-    roughness: 0.32
+    color: initialTheme?.beltSlatColor ?? 0x352c26,
+    metalness: 0.52,
+    roughness: 0.34
   });
   const beltSlats = [];
   for (let i = 0; i < slatCount; i++) {
@@ -2416,7 +2436,7 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
   const railGlowMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     emissive: initialTheme?.railGlowColor ?? 0xf59e0b,
-    emissiveIntensity: initialTheme?.railGlowIntensity ?? 0.25,
+    emissiveIntensity: initialTheme?.railGlowIntensity ?? 0.35,
     roughness: 0.16
   });
   const railGlowStrips = [];
@@ -2439,7 +2459,7 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
   });
 
   const laneHighlightMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.16, 1.85),
+    new THREE.PlaneGeometry(laneSpacing * 0.88, 1.95),
     new THREE.MeshBasicMaterial({
       color: 0xfbbf24,
       transparent: true,
@@ -2453,13 +2473,13 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
   scene.add(laneHighlightMesh);
 
   lanes.forEach((laneX) => {
-    const chute = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.44, 1.45, 22), steelMat);
+    const chute = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.48, 1.45, 22), steelMat);
     chute.position.set(laneX, 2.38, -13.50);
     chute.rotation.x = 0.28;
     chute.castShadow = true;
     scene.add(chute);
 
-    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.04, 10, 22), darkSteelMat);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.042, 10, 22), darkSteelMat);
     lip.position.set(laneX, 1.70, -13.28);
     lip.rotation.x = Math.PI / 2 + 0.28;
     scene.add(lip);
@@ -2496,14 +2516,17 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
 
   ensureArchVisible(initialArch);
 
+  const warmWhiteRef = new THREE.Color(0xfff0d8);
+  const tmpBeltTint = new THREE.Color();
+
   return {
     beltTexture: tex.beltMap,
     beltNormal: tex.beltNormal,
     beltRoughness: tex.beltRoughness,
     frontRoller,
     laneHighlightMesh,
-    trashTargetPos: new THREE.Vector3(4.15, 0.45, 4.10),
-    serveTargetPos: new THREE.Vector3(-4.15, 0.35, 4.25),
+    trashTargetPos: new THREE.Vector3(4.55, 0.45, 4.10),
+    serveTargetPos: new THREE.Vector3(-4.55, 0.35, 4.25),
     activeThemeId: -1,
     activeSignTitle: '',
 
@@ -2570,19 +2593,34 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
         beltMat.map = tPack.beltMap;
         beltMat.normalMap = tPack.beltNormal;
         beltMat.roughnessMap = tPack.beltRoughness;
+
+        // Blend chapter platform color softly into warm white so real belt_color.jpg keeps detail + chapter hue
+        try {
+          tmpBeltTint.set(theme.beltBg || '#3a2f26');
+          tmpBeltTint.lerp(warmWhiteRef, 0.72);
+          beltMat.color.copy(tmpBeltTint);
+        } catch {
+          beltMat.color.copy(warmWhiteRef);
+        }
         beltMat.needsUpdate = true;
         this.beltTexture = tPack.beltMap;
         this.beltNormal = tPack.beltNormal;
         this.beltRoughness = tPack.beltRoughness;
 
-        slatMat.color.setHex(theme.beltSlatColor ?? 0x2c3340);
+        try {
+          laneDividerMat.color.set(theme.signBorder || theme.wallAccent || '#fbbf24');
+        } catch {
+          laneDividerMat.color.setHex(0xfbbf24);
+        }
 
-        steelMat.color.setHex(theme.metalColor ?? 0xdbe3ec);
-        steelMat.metalness = theme.metalMetalness ?? 0.80;
-        steelMat.roughness = theme.metalRoughness ?? 0.24;
+        slatMat.color.setHex(theme.beltSlatColor ?? 0x352c26);
 
-        const glowInt = theme.railGlowIntensity ?? 0;
-        railGlowMat.emissive.setHex(theme.railGlowColor ?? 0x000000);
+        steelMat.color.setHex(theme.metalColor ?? 0xe8dfd2);
+        steelMat.metalness = theme.metalMetalness ?? 0.78;
+        steelMat.roughness = theme.metalRoughness ?? 0.25;
+
+        const glowInt = theme.railGlowIntensity ?? 0.28;
+        railGlowMat.emissive.setHex(theme.railGlowColor ?? 0xf59e0b);
         railGlowMat.emissiveIntensity = glowInt;
         railGlowStrips.forEach((s) => { s.visible = glowInt > 0.01; });
 
@@ -2591,16 +2629,21 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
         }
 
         if (lights) {
+          const warmSky = new THREE.Color(theme.hemiSky ?? 0xffe4b5).lerp(new THREE.Color(0xffe0ad), 0.35);
+          const warmGround = new THREE.Color(theme.hemiGround ?? 0x7c4f2b).lerp(new THREE.Color(0x875229), 0.35);
+          const warmSun = new THREE.Color(theme.sunColor ?? 0xffd599).lerp(new THREE.Color(0xffcf8b), 0.35);
+
           if (lights.hemi) {
-            lights.hemi.color.setHex(theme.hemiSky ?? 0xffe9b8);
-            lights.hemi.groundColor.setHex(theme.hemiGround ?? 0x6b4b32);
+            lights.hemi.color.copy(warmSky);
+            lights.hemi.groundColor.copy(warmGround);
           }
           if (lights.sun) {
-            lights.sun.color.setHex(theme.sunColor ?? 0xffe7b8);
-            lights.sun.intensity = theme.sunIntensity ?? 1.22;
+            lights.sun.color.copy(warmSun);
+            lights.sun.intensity = Math.max(1.24, theme.sunIntensity ?? 1.28);
           }
           if (Array.isArray(lights.points)) {
-            lights.points.forEach((pt) => pt.color.setHex(theme.pointColor ?? 0xffbe5c));
+            const warmPt = new THREE.Color(theme.pointColor ?? 0xffb85c).lerp(new THREE.Color(0xffb44d), 0.35);
+            lights.points.forEach((pt) => pt.color.copy(warmPt));
           }
         }
       }
