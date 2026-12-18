@@ -18,6 +18,7 @@ const EMPTY_MANIFEST = {
     walls: {},
     backdrops: {},
     beltSprites: {},
+    stackSprites: {},
     food: {},
     labels: {}
   },
@@ -121,6 +122,7 @@ export async function loadAssetManifest() {
         walls: asObj(tCfg.walls),
         backdrops: asObj(tCfg.backdrops),
         beltSprites: asObj(tCfg.beltSprites),
+        stackSprites: asObj(tCfg.stackSprites),
         food: asObj(tCfg.food),
         labels: asObj(tCfg.labels)
       },
