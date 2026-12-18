@@ -2604,7 +2604,7 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
         // Blend chapter platform color softly into warm white so real belt_color.jpg keeps detail + chapter hue
         try {
           tmpBeltTint.set(theme.beltBg || '#3a2f26');
-          tmpBeltTint.lerp(warmWhiteRef, 0.72);
+          tmpBeltTint.lerp(warmWhiteRef, 0.48);
           beltMat.color.copy(tmpBeltTint);
         } catch {
           beltMat.color.copy(warmWhiteRef);
