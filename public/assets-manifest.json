@@ -26,18 +26,26 @@
     },
     "backdrops": {},
     "beltSprites": {
+
+
+
+
+      "patty": "sprites/patty_raw.png",
+      "chicken": "sprites/chicken_raw.png",
+      "fish": "sprites/fish_raw.png",
+      "friedEgg": "sprites/friedEgg_raw.png",
+      
       "topBun": "sprites/topBun.png",
       "bottomBun": "sprites/bottomBun.png",
-      "patty": "sprites/patty.png",
-      "chicken": "sprites/chicken.png",
+     
       "sausage": "sprites/sausage.png",
-      "fish": "sprites/fish.png",
+      
       "salmon": "sprites/salmon.png",
       "cheese": "sprites/cheese.png",
       "swissCheese": "sprites/swissCheese.png",
       "halloumi": "sprites/halloumi.png",
       "bacon": "sprites/bacon.png",
-      "friedEgg": "sprites/friedEgg.png",
+      
       "onionRings": "sprites/onionRings.png",
       "caramelizedOnion": "sprites/caramelizedOnion.png",
       "tomato": "sprites/tomato.png",
