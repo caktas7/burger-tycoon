@@ -253,6 +253,37 @@ function addSpoiledAura(group, colorHex, withFlies = false, heightOffset = 0.0) 
 /**
  * Builds a warm, glossy, camera-angled 2.5D transparent PNG cutout standee for the wider conveyor belt.
  */
+function createVibrantSpriteMaterial(texture) {
+  const mat = new THREE.MeshBasicMaterial({
+    map: texture,
+    color: 0xffffff,
+    transparent: true,
+    alphaTest: 0.14,
+    side: THREE.DoubleSide,
+    toneMapped: false
+  });
+
+  mat.onBeforeCompile = (shader) => {
+    if (!shader.fragmentShader.includes('#include <map_fragment>')) return;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      vec3 sCol = pow(max(diffuseColor.rgb, vec3(0.0001)), vec3(0.454545));
+      float sLuma = dot(sCol, vec3(0.2126, 0.7152, 0.0722));
+      float sSat = max(sCol.r, max(sCol.g, sCol.b)) - min(sCol.r, min(sCol.g, sCol.b));
+      float vibBoost = 1.0 + 0.38 * (1.0 - sSat * 0.40);
+      sCol = mix(vec3(sLuma), sCol, vibBoost);
+      sCol = (sCol - 0.5) * 1.08 + 0.5;
+      sCol *= vec3(1.03, 1.01, 0.96);
+      diffuseColor.rgb = pow(clamp(sCol, 0.0001, 1.0), vec3(2.2));`
+    );
+  };
+  mat.customProgramCacheKey = () => 'vibrant-food-sprite-v1';
+  return mat;
+}
+
+
+
 function buildBeltSpriteStandee(type, spriteCfg) {
   const group = new THREE.Group();
   const isBottleOrJar = Boolean(SAUCE_BOTTLE_STYLES[type]) || type === 'pickles' || type === 'caramelizedOnion';
