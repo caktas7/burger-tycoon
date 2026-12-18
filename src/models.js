@@ -304,19 +304,7 @@ function buildBeltSpriteStandee(type, spriteCfg) {
     cardH *= shrink;
   }
 
-  const mat = new THREE.MeshStandardMaterial({
-    map: spriteCfg.texture,
-    color: 0xfff3de,
-    emissive: 0xffe4bc,
-    emissiveMap: spriteCfg.texture,
-    emissiveIntensity: 0.24,
-    envMapIntensity: 0.32,
-    transparent: true,
-    alphaTest: 0.14,
-    roughness: 0.46,
-    metalness: 0.0,
-    side: THREE.DoubleSide
-  });
+  const mat = createVibrantSpriteMaterial(spriteCfg.texture);
 
   const card = new THREE.Mesh(new THREE.PlaneGeometry(cardW, cardH), mat);
   card.castShadow = true;
@@ -364,19 +352,7 @@ function buildStackSpriteLayer(type, spriteCfg) {
   const cardH = Math.min(naturalH, maxH);
 
   const tilt = 0.42; // ~24 deg back toward camera
-  const mat = new THREE.MeshStandardMaterial({
-    map: spriteCfg.texture,
-    color: 0xfff3de,
-    emissive: 0xffe4bc,
-    emissiveMap: spriteCfg.texture,
-    emissiveIntensity: 0.24,
-    envMapIntensity: 0.32,
-    transparent: true,
-    alphaTest: 0.14,
-    roughness: 0.46,
-    metalness: 0.0,
-    side: THREE.DoubleSide
-  });
+const mat = createVibrantSpriteMaterial(spriteCfg.texture);
 
   const card = new THREE.Mesh(new THREE.PlaneGeometry(cardW, cardH), mat);
   card.rotation.x = -tilt;
