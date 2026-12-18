@@ -49,6 +49,12 @@ import {
   clearFoodTemplateCache,
   buildKitchenEnvironment
 } from './models.js';
+import {
+  initIngredientsGuide,
+  refreshIngredientsGuideLanguage,
+  closeIngredientsGuide,
+  isIngredientsGuideOpen
+} from './ingredientsGuide.js';
 
 // --- On-Screen Startup / Runtime Diagnostics (Prevents Silent Freezes on Android) ---
 function showFatalError(label, err) {
@@ -67,24 +73,24 @@ function showFatalError(label, err) {
 window.addEventListener('error', (e) => showFatalError('ERROR', e.error || e.message));
 window.addEventListener('unhandledrejection', (e) => showFatalError('PROMISE', e.reason));
 
-// --- Full-Width (5.20) & Long (16.4) 4-Lane Conveyor Constants ---
-const LANES = [-1.95, -0.65, 0.65, 1.95];
+// --- Extra-Wide (6.00) & Long (16.4) Playability-First 4-Lane Conveyor Constants ---
+const LANES = [-2.25, -0.75, 0.75, 2.25];
 const SPAWN_Z = -13.30;
 const BELT_END_Z = 2.70;
 const BELT_Y = 0.16;
 const SELECT_HAND_Z = 4.42;
 const SLIDE_HAND_Z = 3.16;
-const SLIDE_CLAMP_X = 2.02;
-const SLIDE_CATCH_RADIUS = 0.72;
+const SLIDE_CLAMP_X = 2.32;
+const SLIDE_CATCH_RADIUS = 0.82;
 
 const JOKER_TIME_BONUS = 10;
 const JOKER_TURBO_DURATION = 10.0;
 const JOKER_CLEAN_DURATION = 15.0;
 const MAX_TURBO_BELT_SPEED = 9.2;
 
-// Maps the 10 kitchen chapters to 4 HDRI lighting moods
+// Maps the 10 kitchen chapters to 4 HDRI lighting moods (warm default for cozy restaurant feel)
 const CHAPTER_HDRI_MOOD = {
-  1: 'daylight', // Street Food Truck
+  1: 'warm',     // Street Food Truck
   2: 'warm',     // 50s Chrome Diner
   3: 'daylight', // Coastal Pier Grill
   4: 'warm',     // Wood-Fired Smokehouse
@@ -134,7 +140,7 @@ let targetHandX = 0;
 let currentHandZ = SELECT_HAND_Z;
 let cameraShake = 0;
 
-// Per-layer Tall-Stack Wobble & Ripple Tracking
+// Per-layer Calm Tall-Stack Wobble & Ripple Tracking
 let stackLayerEntries = [];
 let stackInertiaX = 0;
 let stackInertiaVelX = 0;
@@ -170,7 +176,7 @@ const showcaseState = {
   stage: 'idle',
   recipeIdx: 0,
   queue: [],
-  nextDropTimer: 0.25,
+  nextDropTimer: 0.30,
   stageTimer: 0,
   fallingPiece: null,
   layers: [],
@@ -299,21 +305,21 @@ const btnResultRevive = document.getElementById('btn-result-revive');
 const btnResultPrimary = document.getElementById('btn-result-primary');
 const btnResultSecondary = document.getElementById('btn-result-secondary');
 
-// --- Clean Balanced AgX PBR Renderer + Hardware Anisotropy ---
+// --- Warm, Balanced AgX PBR Renderer + Hardware Anisotropy ---
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.06;
+renderer.toneMappingExposure = 1.10;
 
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 setTextureAnisotropy(maxAniso);
 setModelTextureAnisotropy(maxAniso);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9bd0f5);
+scene.background = new THREE.Color(0xd99b52);
 
 const hdriEnvMaps = new Map();
 let fallbackRoomEnv = null;
@@ -325,7 +331,7 @@ async function preloadHdris(manifest, onProgress) {
   try {
     fallbackRoomEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = fallbackRoomEnv;
-    scene.environmentIntensity = 0.62;
+    scene.environmentIntensity = 0.56;
   } catch (envErr) {
     console.warn('RoomEnvironment skipped:', envErr);
   }
@@ -380,10 +386,10 @@ function applyHdriForChapter(chapterId) {
 
   if (realEnv) {
     scene.environment = realEnv;
-    scene.environmentIntensity = mood === 'night' ? 0.78 : (mood === 'luxury' ? 1.05 : 0.90);
+    scene.environmentIntensity = mood === 'night' ? 0.72 : (mood === 'luxury' ? 0.96 : 0.82);
   } else if (fallbackRoomEnv) {
     scene.environment = fallbackRoomEnv;
-    scene.environmentIntensity = 0.62;
+    scene.environmentIntensity = 0.56;
   }
 }
 
@@ -402,8 +408,10 @@ function updateCameraForAspect() {
   const pitchFront = THREE.MathUtils.degToRad(47.5);
   const camPitch = pitchFront - alphaBelow;
 
-  const desiredHalfWidth = 2.86;
-  const effectiveAspect = Math.min(aspect, 0.72);
+  // Tighter framing than the 6.00-wide belt so the bottom platform corners bleed off-screen
+  // and all 4 lanes fill almost the entire phone width for maximum playability
+  const desiredHalfWidth = 2.50;
+  const effectiveAspect = Math.min(aspect, 0.68);
   const zCam = desiredHalfWidth / (tanHalfV * effectiveAspect);
   const distFront = zCam / Math.cos(alphaBelow);
 
@@ -417,7 +425,7 @@ function updateCameraForAspect() {
     camZ - 17 * Math.cos(camPitch)
   );
 
-  homeCamPos.set(0, 2.35, SELECT_HAND_Z + 2.85);
+  homeCamPos.set(0, 2.30, SELECT_HAND_Z + 2.75);
   homeCamLook.set(0, 0.85, SELECT_HAND_Z - 1.2);
 
   if (!introSwoopActive && phase !== 'home' && phase !== 'onboarding') {
@@ -430,11 +438,11 @@ function updateCameraForAspect() {
 }
 updateCameraForAspect();
 
-// --- Balanced Theme-Synced Lighting + Crisp Tight 2048x2048 Shadows ---
-const hemiLight = new THREE.HemisphereLight(0xfff4d6, 0x6b4c35, 0.80);
+// --- Warm Golden Restaurant Lighting + Crisp 2048x2048 Shadows ---
+const hemiLight = new THREE.HemisphereLight(0xffe4b3, 0x8a5228, 0.86);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xffe9bd, 1.25);
+const sunLight = new THREE.DirectionalLight(0xffd08a, 1.32);
 sunLight.position.set(-4.2, 12.5, 5.8);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
@@ -442,25 +450,25 @@ sunLight.shadow.bias = -0.0003;
 sunLight.shadow.normalBias = 0.022;
 sunLight.shadow.camera.near = 2;
 sunLight.shadow.camera.far = 34;
-sunLight.shadow.camera.left = -4.5;
-sunLight.shadow.camera.right = 4.5;
+sunLight.shadow.camera.left = -5.2;
+sunLight.shadow.camera.right = 5.2;
 sunLight.shadow.camera.top = 10.5;
 sunLight.shadow.camera.bottom = -15.0;
 scene.add(sunLight);
 
-const rimLight = new THREE.DirectionalLight(0xfff1d6, 0.58);
+const rimLight = new THREE.DirectionalLight(0xffc978, 0.65);
 rimLight.position.set(2.5, 6.5, -14.0);
 scene.add(rimLight);
 
-const warmBackLamp = new THREE.PointLight(0xffc66d, 1.50, 18);
+const warmBackLamp = new THREE.PointLight(0xffb854, 1.55, 19);
 warmBackLamp.position.set(0, 4.6, -10.5);
 scene.add(warmBackLamp);
 
-const warmMidLamp = new THREE.PointLight(0xffcf7a, 1.30, 17);
+const warmMidLamp = new THREE.PointLight(0xffc266, 1.35, 18);
 warmMidLamp.position.set(0, 4.5, -4.5);
 scene.add(warmMidLamp);
 
-const warmFrontLamp = new THREE.PointLight(0xffd990, 1.15, 14);
+const warmFrontLamp = new THREE.PointLight(0xffcf80, 1.25, 15);
 warmFrontLamp.position.set(0, 3.8, 3.4);
 scene.add(warmFrontLamp);
 
@@ -731,6 +739,7 @@ function applyLanguageToDOM() {
   syncSettingsUI();
   updateControlModeVisuals();
   refreshHomeText();
+  refreshIngredientsGuideLanguage();
   updateBuffPillsUI();
 
   if (phase === 'playing' || phase === 'paused') {
@@ -899,7 +908,7 @@ function getEffectiveBeltSpeed() {
   return base;
 }
 
-// --- Live Pre-Game Self-Building Burger Showcase (Front-Facing Sway for 2.5D Sprites) ---
+// --- Live Pre-Game Self-Building Burger Showcase (Slow, Calm Front-Facing Float) ---
 function clearShowcaseBurger() {
   if (showcaseState.fallingPiece) {
     chefHandGroup.remove(showcaseState.fallingPiece.mesh);
@@ -928,7 +937,7 @@ function startShowcaseLoop() {
   showcaseState.recipeIdx += 1;
   showcaseState.queue = ['bottomBun', ...recipe, 'topBun'];
   showcaseState.stage = 'building';
-  showcaseState.nextDropTimer = 0.18;
+  showcaseState.nextDropTimer = 0.28;
   showcaseState.stageTimer = 0;
   showcaseState.tapBounce = 0;
 }
@@ -936,16 +945,16 @@ function startShowcaseLoop() {
 function updateShowcaseLoop(dt, elapsed) {
   if (phase !== 'home' && phase !== 'onboarding') return;
 
-  // Front-facing gentle sway, tilt & float (keeps 2.5D stacked PNGs facing the camera)
-  activeStackGroup.rotation.y = Math.sin(elapsed * 1.45) * 0.20;
-  activeStackGroup.rotation.z = Math.sin(elapsed * 1.10) * 0.045;
-  activeStackGroup.rotation.x = Math.cos(elapsed * 1.65) * 0.035;
-  activeStackGroup.position.y = Math.sin(elapsed * 1.90) * 0.045;
+  // Slow, calm breathing float so the burger stays steady and appetizing
+  activeStackGroup.rotation.y = Math.sin(elapsed * 0.55) * 0.09;
+  activeStackGroup.rotation.z = Math.sin(elapsed * 0.45) * 0.018;
+  activeStackGroup.rotation.x = Math.cos(elapsed * 0.60) * 0.014;
+  activeStackGroup.position.y = Math.sin(elapsed * 0.85) * 0.024;
 
   if (showcaseState.tapBounce > 0) {
-    showcaseState.tapBounce = Math.max(0, showcaseState.tapBounce - dt * 4.5);
-    const s = Math.sin(showcaseState.tapBounce * Math.PI) * 0.18;
-    activeStackGroup.scale.set(1 + s * 0.5, 1 - s, 1 + s * 0.5);
+    showcaseState.tapBounce = Math.max(0, showcaseState.tapBounce - dt * 3.0);
+    const s = Math.sin(showcaseState.tapBounce * Math.PI) * 0.10;
+    activeStackGroup.scale.set(1 + s * 0.4, 1 - s, 1 + s * 0.4);
   } else {
     activeStackGroup.scale.set(1, 1, 1);
   }
@@ -958,9 +967,9 @@ function updateShowcaseLoop(dt, elapsed) {
     fp.mesh.position.y = THREE.MathUtils.lerp(fp.startY, fp.targetY, ease);
 
     if (fp.mesh.userData.isStackSprite) {
-      fp.mesh.rotation.z = Math.sin(p * Math.PI * 2) * 0.14;
+      fp.mesh.rotation.z = Math.sin(p * Math.PI * 1.5) * 0.06;
     } else {
-      fp.mesh.rotation.y += dt * 5.2;
+      fp.mesh.rotation.y += dt * 3.0;
     }
 
     if (p >= 1) {
@@ -973,7 +982,7 @@ function updateShowcaseLoop(dt, elapsed) {
         mesh: placed,
         baseY: showcaseState.height,
         height: placed.userData.layerHeight,
-        impact: 1.0,
+        impact: 0.75,
         phase: Math.random() * Math.PI * 2
       });
       triggerDominoRipple();
@@ -982,11 +991,11 @@ function updateShowcaseLoop(dt, elapsed) {
       showcaseState.fallingPiece = null;
 
       if (fp.type === 'topBun') {
-        spawn3DBurst(new THREE.Vector3(0, 0.35 + showcaseState.height, SELECT_HAND_Z), 0xfde047, 16, 1.8);
+        spawn3DBurst(new THREE.Vector3(0, 0.35 + showcaseState.height, SELECT_HAND_Z), 0xfde047, 14, 1.5);
         showcaseState.stage = 'admire';
-        showcaseState.stageTimer = 1.65;
+        showcaseState.stageTimer = 2.15;
       } else {
-        spawn3DBurst(new THREE.Vector3(0, 0.25 + showcaseState.height, SELECT_HAND_Z), 0xfef3c7, 5, 0.9);
+        spawn3DBurst(new THREE.Vector3(0, 0.25 + showcaseState.height, SELECT_HAND_Z), 0xfef3c7, 5, 0.8);
       }
     }
   } else if (showcaseState.stage === 'building') {
@@ -994,7 +1003,7 @@ function updateShowcaseLoop(dt, elapsed) {
     if (showcaseState.nextDropTimer <= 0 && showcaseState.queue.length > 0) {
       const nextType = showcaseState.queue.shift();
       const dropMesh = createFoodMesh(nextType, { withShadow: false, stacked: true });
-      const startY = showcaseState.height + 2.4;
+      const startY = showcaseState.height + 2.2;
       dropMesh.position.set(0, startY, 0);
       chefHandGroup.add(dropMesh);
 
@@ -1004,19 +1013,19 @@ function updateShowcaseLoop(dt, elapsed) {
         startY,
         targetY: showcaseState.height,
         t: 0,
-        duration: nextType === 'bottomBun' ? 0.24 : 0.30
+        duration: nextType === 'bottomBun' ? 0.32 : 0.40
       };
-      showcaseState.nextDropTimer = nextType === 'bottomBun' ? 0.22 : 0.34;
+      showcaseState.nextDropTimer = nextType === 'bottomBun' ? 0.30 : 0.46;
     }
   } else if (showcaseState.stage === 'admire') {
     showcaseState.stageTimer -= dt;
     if (showcaseState.stageTimer <= 0) {
-      flingStackTo(new THREE.Vector3(-4.2, 0.4, SELECT_HAND_Z), false);
+      flingStackTo(new THREE.Vector3(-4.5, 0.4, SELECT_HAND_Z), false);
       activeStackGroup = new THREE.Group();
       chefHandGroup.add(activeStackGroup);
       stackLayerEntries = [];
       showcaseState.stage = 'serving';
-      showcaseState.stageTimer = 0.55;
+      showcaseState.stageTimer = 0.65;
     }
   } else if (showcaseState.stage === 'serving') {
     showcaseState.stageTimer -= dt;
@@ -1028,13 +1037,13 @@ function updateShowcaseLoop(dt, elapsed) {
   updateStackWobblePhysics(dt, elapsed, 0);
 }
 
-// --- Tall-Stack Spring Wobble, Shake, Depth Ordering & Slide-Mode Inertia Physics ---
+// --- Calm, Weighty Stack Wobble, Depth Ordering & Slide-Mode Inertia Physics ---
 function triggerDominoRipple() {
   const n = stackLayerEntries.length;
   for (let i = 0; i < n; i++) {
     const distFromTop = (n - 1) - i;
-    if (distFromTop <= 4) {
-      const strength = Math.pow(0.68, distFromTop);
+    if (distFromTop <= 3) {
+      const strength = Math.pow(0.60, distFromTop);
       stackLayerEntries[i].impact = Math.max(stackLayerEntries[i].impact, strength);
     }
   }
@@ -1044,12 +1053,13 @@ function updateStackWobblePhysics(dt, elapsed, handVelX) {
   const n = stackLayerEntries.length;
   if (n === 0) return;
 
-  const targetLean = THREE.MathUtils.clamp(-handVelX * 0.085, -0.55, 0.55);
-  const springAccel = (targetLean - stackInertiaX) * 58 - stackInertiaVelX * 9.5;
+  // Soft, weighty lean when sliding left/right (no snappy whips or high-frequency jitter)
+  const targetLean = THREE.MathUtils.clamp(-handVelX * 0.035, -0.22, 0.22);
+  const springAccel = (targetLean - stackInertiaX) * 26 - stackInertiaVelX * 8.5;
   stackInertiaVelX += springAccel * dt;
   stackInertiaX += stackInertiaVelX * dt;
 
-  const tallness = Math.max(0, (n - 3) / 6);
+  const tallness = Math.max(0, (n - 3) / 7);
 
   let runningY = 0.02;
   for (let i = 0; i < n; i++) {
@@ -1058,22 +1068,18 @@ function updateStackWobblePhysics(dt, elapsed, handVelX) {
     const isSprite = Boolean(m.userData.isStackSprite);
 
     if (entry.impact > 0.001) {
-      entry.impact = Math.max(0, entry.impact - dt * 5.8);
+      entry.impact = Math.max(0, entry.impact - dt * 3.6);
     }
-    const squash = Math.sin(entry.impact * Math.PI) * 0.22;
-    m.scale.set(1 + squash * 0.55, 1 - squash, 1 + squash * 0.55);
+    const squash = Math.sin(entry.impact * Math.PI) * 0.11;
+    m.scale.set(1 + squash * 0.45, 1 - squash, 1 + squash * 0.45);
 
     const heightRatio = i / Math.max(1, n - 1);
     const curve = heightRatio * heightRatio;
 
-    const swayAmp = tallness * 0.075 * curve;
-    const microShake = tallness > 0.25
-      ? Math.sin(elapsed * 22 + entry.phase) * 0.014 * tallness * curve
-      : 0;
-
-    const swayX = Math.sin(elapsed * 4.4 + i * 0.42) * swayAmp + microShake;
-    const swayZ = Math.cos(elapsed * 3.7 + i * 0.48) * (swayAmp * (isSprite ? 0.18 : 0.55));
-    const inertiaOffsetX = stackInertiaX * curve * 0.48;
+    const swayAmp = tallness * 0.024 * curve;
+    const swayX = Math.sin(elapsed * 1.45 + i * 0.28) * swayAmp;
+    const swayZ = Math.cos(elapsed * 1.20 + i * 0.32) * (swayAmp * (isSprite ? 0.12 : 0.35));
+    const inertiaOffsetX = stackInertiaX * curve * 0.26;
 
     // Tiny forward Z step per layer guarantees upper 2.5D PNG slices always sit cleanly in front
     const zLayerStep = i * 0.012;
@@ -1082,12 +1088,10 @@ function updateStackWobblePhysics(dt, elapsed, handVelX) {
     m.position.z = zLayerStep + swayZ;
     m.position.y = runningY;
 
-    m.rotation.z = -(swayX + inertiaOffsetX) * 0.65;
-    m.rotation.x = isSprite
-      ? Math.sin(entry.impact * Math.PI) * 0.03 * (i % 2 === 0 ? 1 : -1)
-      : swayZ * 0.55 + Math.sin(entry.impact * Math.PI) * 0.08 * (i % 2 === 0 ? 1 : -1);
+    m.rotation.z = -(swayX + inertiaOffsetX) * 0.28;
+    m.rotation.x = isSprite ? 0 : swayZ * 0.25;
 
-    runningY += entry.height * (1 - squash * 0.35);
+    runningY += entry.height * (1 - squash * 0.25);
   }
 }
 
@@ -1112,7 +1116,7 @@ function resetHandWithBottomBun() {
     mesh: bun,
     baseY: activeStackHeight,
     height: bun.userData.layerHeight,
-    impact: 0.7,
+    impact: 0.55,
     phase: 0
   });
   activeStackHeight += bun.userData.layerHeight;
@@ -1134,7 +1138,7 @@ function flingStackTo(targetPos, isTrash) {
     start: worldStart.clone(),
     end: targetPos.clone(),
     t: 0,
-    duration: isTrash ? 0.52 : 0.48,
+    duration: isTrash ? 0.58 : 0.56,
     isTrash
   });
 }
@@ -1239,7 +1243,7 @@ function updateTimerUI() {
 }
 
 // --- 4-Lane Anti-Clumping, Platform-Joker & Cleanse-Aware Spawner ---
-const hitSphereGeo = new THREE.SphereGeometry(0.84, 8, 8);
+const hitSphereGeo = new THREE.SphereGeometry(0.94, 8, 8);
 const hitSphereMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
 
 function spawnNextConveyorItem() {
@@ -1287,7 +1291,7 @@ function spawnNextConveyorItem() {
   mesh.position.set(LANES[laneIdx], 1.62, SPAWN_Z);
 
   const hitMesh = new THREE.Mesh(hitSphereGeo, hitSphereMat);
-  hitMesh.position.y = isJokerKey(type) ? 0.36 : 0.28;
+  hitMesh.position.y = isJokerKey(type) ? 0.36 : 0.30;
   mesh.add(hitMesh);
 
   scene.add(mesh);
@@ -1389,7 +1393,7 @@ function triggerLevelFail(reason, isTimeout = false) {
     soundEngine.playTimeOutFail();
   } else {
     soundEngine.playTrashFail();
-    triggerCameraShake(0.22);
+    triggerCameraShake(0.20);
   }
 
   spawnFloatText(isTimeout ? t('timeUp') : t('trashed'), 'bad');
@@ -1430,7 +1434,7 @@ function handleIngredientLanded(item) {
     scoreMultiplier
   });
 
-  // Uses Option A flat 2.5D slice PNG (`stackSprites`) or glossy 3D sauce swirl (`stacked: true`)
+  // Uses Option A flat 2.5D slice / sauce swirl PNG (`stackSprites`)
   const placed = createFoodMesh(item.type, { withShadow: true, stacked: true });
   placed.position.y = activeStackHeight;
   activeStackGroup.add(placed);
@@ -1439,7 +1443,7 @@ function handleIngredientLanded(item) {
     mesh: placed,
     baseY: activeStackHeight,
     height: placed.userData.layerHeight,
-    impact: 1.0,
+    impact: 0.85,
     phase: Math.random() * Math.PI * 2
   });
   activeStackHeight += placed.userData.layerHeight;
@@ -1458,7 +1462,7 @@ function handleIngredientLanded(item) {
 
   if (evalRes.status === 'top_bun_win') {
     const prevTitleKey = currentOrder.titleKey;
-    const serveTarget = kitchen ? kitchen.serveTargetPos : new THREE.Vector3(-4.15, 0.35, 4.25);
+    const serveTarget = kitchen ? kitchen.serveTargetPos : new THREE.Vector3(-4.55, 0.35, 4.25);
     spawn3DBurst(new THREE.Vector3(handX, activeStackHeight + 0.30, currentHandZ), 0xfde047, 18, 2.2);
 
     if (gameMode === 'endless') {
@@ -1560,6 +1564,7 @@ function hideAllOverlays() {
   modalPause.classList.add('hidden');
   modalSettings.classList.add('hidden');
   modalResult.classList.add('hidden');
+  closeIngredientsGuide();
 }
 
 function openOnboardingModal() {
@@ -1797,6 +1802,7 @@ function openPauseMenu() {
 function resumeFromPause() {
   if (phase !== 'paused') return;
   soundEngine.playUiClick();
+  closeIngredientsGuide();
   modalPause.classList.add('hidden');
   soundEngine.setPaused(false);
   clock.getDelta();
@@ -1867,6 +1873,7 @@ function openCampaignResultModal(won, reasonText, resultInfo = null) {
   phase = 'result';
   hudEl.classList.add('hidden');
   modalPause.classList.add('hidden');
+  closeIngredientsGuide();
 
   const bestScoreForLevel = progress.bestScores[currentLevelConfig.level] || 0;
   lblStatTime.textContent = t('statTimeLeft');
@@ -1943,6 +1950,7 @@ function openEndlessResultModal(reasonText, summary) {
   phase = 'result';
   hudEl.classList.add('hidden');
   modalPause.classList.add('hidden');
+  closeIngredientsGuide();
   clearStarTimers();
   resultStarsRow.classList.add('hidden');
   resultExtraNote.classList.add('hidden');
@@ -1982,7 +1990,7 @@ let activeSlidePointerId = null;
 
 function mapScreenXToLaneWorld(clientX) {
   const norm = (clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-  return Math.max(-SLIDE_CLAMP_X, Math.min(SLIDE_CLAMP_X, norm * 2.55));
+  return Math.max(-SLIDE_CLAMP_X, Math.min(SLIDE_CLAMP_X, norm * 2.95));
 }
 
 function raycastFallingIngredient(clientX, clientY) {
@@ -2003,13 +2011,19 @@ function raycastFallingIngredient(clientX, clientY) {
 
 window.addEventListener('pointerdown', (e) => {
   soundEngine.init();
-  if (e.target.closest('button') || e.target.closest('.modal-card')) return;
+  if (
+    e.target.closest('button') ||
+    e.target.closest('.modal-card') ||
+    e.target.closest('#modal-ingredients')
+  ) {
+    return;
+  }
 
   if (phase === 'home') {
     showcaseState.tapBounce = 1.0;
     triggerDominoRipple();
     soundEngine.playShowcaseBounce();
-    spawn3DBurst(new THREE.Vector3(0, 0.35 + showcaseState.height * 0.7, SELECT_HAND_Z), 0xfde047, 10, 1.5);
+    spawn3DBurst(new THREE.Vector3(0, 0.35 + showcaseState.height * 0.7, SELECT_HAND_Z), 0xfde047, 10, 1.4);
     return;
   }
 
@@ -2046,8 +2060,14 @@ window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   keys[k] = true;
   if (k === 'escape') {
-    if (phase === 'playing') openPauseMenu();
-    else if (phase === 'paused' && modalSettings.classList.contains('hidden')) resumeFromPause();
+    if (isIngredientsGuideOpen()) {
+      soundEngine.playUiClick();
+      closeIngredientsGuide();
+    } else if (phase === 'playing') {
+      openPauseMenu();
+    } else if (phase === 'paused' && modalSettings.classList.contains('hidden')) {
+      resumeFromPause();
+    }
   }
 });
 window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
@@ -2211,10 +2231,10 @@ function animate() {
   const isFrozen = phase === 'paused';
 
   if (introSwoopActive) {
-    introSwoopProgress = Math.min(1, introSwoopProgress + dt / 1.15);
+    introSwoopProgress = Math.min(1, introSwoopProgress + dt / 1.25);
     const ease = 1 - Math.pow(1 - introSwoopProgress, 3);
-    const startPos = new THREE.Vector3(0, homeCamPos.y + 3.2, homeCamPos.z + 2.8);
-    const startLook = new THREE.Vector3(0, homeCamLook.y + 1.4, homeCamLook.z - 2.0);
+    const startPos = new THREE.Vector3(0, homeCamPos.y + 2.8, homeCamPos.z + 2.4);
+    const startLook = new THREE.Vector3(0, homeCamLook.y + 1.2, homeCamLook.z - 1.8);
     camera.position.lerpVectors(startPos, homeCamPos, ease);
     const curLook = new THREE.Vector3().lerpVectors(startLook, homeCamLook, ease);
     camera.lookAt(curLook);
@@ -2223,8 +2243,8 @@ function animate() {
     }
   } else if (phase === 'home' || phase === 'onboarding') {
     camera.position.set(
-      homeCamPos.x + Math.sin(elapsed * 0.55) * 0.42,
-      homeCamPos.y + Math.cos(elapsed * 0.40) * 0.08,
+      homeCamPos.x + Math.sin(elapsed * 0.30) * 0.18,
+      homeCamPos.y + Math.cos(elapsed * 0.25) * 0.04,
       homeCamPos.z
     );
     camera.lookAt(homeCamLook);
@@ -2242,7 +2262,7 @@ function animate() {
   }
 
   if (kitchen && !isFrozen) {
-    const activeSpeed = phase === 'playing' ? getEffectiveBeltSpeed() : 0.75;
+    const activeSpeed = phase === 'playing' ? getEffectiveBeltSpeed() : 0.70;
     kitchen.updateBelt(dt, activeSpeed, elapsed);
   }
 
@@ -2251,7 +2271,7 @@ function animate() {
       updateShowcaseLoop(dt, elapsed);
     } else {
       const desiredZ = settings.controlMode === 'slide' ? SLIDE_HAND_Z : SELECT_HAND_Z;
-      currentHandZ += (desiredZ - currentHandZ) * (1 - Math.exp(-14 * dt));
+      currentHandZ += (desiredZ - currentHandZ) * (1 - Math.exp(-12 * dt));
       chefHandGroup.position.z = currentHandZ;
       updateStackWobblePhysics(dt, elapsed, smoothedHandVelX);
     }
@@ -2368,7 +2388,7 @@ function animate() {
       mesh.position.y += Math.sin(p * Math.PI) * 0.82;
 
       if (isSprite) {
-        mesh.rotation.z = Math.sin(p * Math.PI * 2.5) * 0.26;
+        mesh.rotation.z = Math.sin(p * Math.PI * 2.0) * 0.18;
         mesh.rotation.x *= 0.85;
       } else {
         mesh.rotation.y += dt * 11;
@@ -2403,15 +2423,14 @@ function animate() {
       anim.t += dt / anim.duration;
       const p = Math.min(1, anim.t);
       anim.mesh.position.lerpVectors(anim.start, anim.end, p);
-      anim.mesh.position.y += Math.sin(p * Math.PI) * (anim.isTrash ? 1.65 : 0.88);
+      anim.mesh.position.y += Math.sin(p * Math.PI) * (anim.isTrash ? 1.55 : 0.78);
 
       if (anim.isTrash) {
-        anim.mesh.rotation.z += dt * 8.5;
+        anim.mesh.rotation.z += dt * 6.5;
         anim.mesh.scale.setScalar(1 - 0.35 * p);
       } else {
-        // Keep served burger facing camera with a celebratory tilt instead of a 360 spin
-        anim.mesh.rotation.z = Math.sin(p * Math.PI * 2.5) * 0.22;
-        anim.mesh.rotation.y = Math.sin(p * Math.PI) * 0.28;
+        anim.mesh.rotation.z = Math.sin(p * Math.PI * 1.5) * 0.12;
+        anim.mesh.rotation.y = Math.sin(p * Math.PI) * 0.14;
         anim.mesh.scale.setScalar(1 - 0.25 * p);
       }
 
@@ -2442,19 +2461,19 @@ function animate() {
     }
 
     if (settings.controlMode === 'slide') {
-      if (keys['arrowleft'] || keys['a']) targetHandX = Math.max(-SLIDE_CLAMP_X, targetHandX - dt * 4.8);
-      if (keys['arrowright'] || keys['d']) targetHandX = Math.min(SLIDE_CLAMP_X, targetHandX + dt * 4.8);
+      if (keys['arrowleft'] || keys['a']) targetHandX = Math.max(-SLIDE_CLAMP_X, targetHandX - dt * 5.2);
+      if (keys['arrowright'] || keys['d']) targetHandX = Math.min(SLIDE_CLAMP_X, targetHandX + dt * 5.2);
     } else {
       targetHandX = 0;
     }
 
     prevHandX = handX;
-    const smoothLerp = 1 - Math.exp(-32 * dt);
+    const smoothLerp = 1 - Math.exp(-18 * dt);
     handX += (targetHandX - handX) * smoothLerp;
     chefHandGroup.position.x = handX;
 
     const instVelX = dt > 0.0001 ? (handX - prevHandX) / dt : 0;
-    smoothedHandVelX += (instVelX - smoothedHandVelX) * (1 - Math.exp(-16 * dt));
+    smoothedHandVelX += (instVelX - smoothedHandVelX) * (1 - Math.exp(-12 * dt));
 
     if (kitchen && kitchen.laneHighlightMesh && settings.controlMode === 'slide') {
       kitchen.laneHighlightMesh.visible = true;
@@ -2467,7 +2486,7 @@ function animate() {
           nearestLaneX = lx;
         }
       }
-      kitchen.laneHighlightMesh.position.x += (nearestLaneX - kitchen.laneHighlightMesh.position.x) * (1 - Math.exp(-26 * dt));
+      kitchen.laneHighlightMesh.position.x += (nearestLaneX - kitchen.laneHighlightMesh.position.x) * (1 - Math.exp(-22 * dt));
     }
 
     levelTimer -= dt;
@@ -2500,15 +2519,15 @@ function animate() {
         const spinRoot = item.mesh.userData.jokerSpinRoot;
         if (spinRoot) {
           if (item.mesh.userData.isBeltSprite) {
-            spinRoot.rotation.y = Math.sin(elapsed * 3.0 + item.laneIdx) * 0.32;
+            spinRoot.rotation.y = Math.sin(elapsed * 2.4 + item.laneIdx) * 0.26;
           } else {
-            spinRoot.rotation.y += dt * 3.4;
+            spinRoot.rotation.y += dt * 3.0;
           }
-          spinRoot.position.y = 0.44 + Math.sin(elapsed * 5.2 + item.laneIdx) * 0.09;
+          spinRoot.position.y = 0.44 + Math.sin(elapsed * 4.2 + item.laneIdx) * 0.08;
         }
         const halo = item.mesh.userData.jokerHaloRing;
         if (halo) {
-          const pulse = 1.0 + Math.sin(elapsed * 6.5) * 0.12;
+          const pulse = 1.0 + Math.sin(elapsed * 5.5) * 0.10;
           halo.scale.set(pulse, pulse, 1);
         }
       }
@@ -2579,6 +2598,16 @@ function animate() {
 async function bootGame() {
   try {
     const startMs = performance.now();
+
+    initIngredientsGuide({
+      onClickSound: () => {
+        soundEngine.init();
+        soundEngine.playUiClick();
+      },
+      homeAnchorBtn: btnHomeLevels,
+      pauseAnchorBtn: btnPauseSettings
+    });
+
     applyLanguageToDOM();
     splashBarFill.style.width = '14%';
     splashStatus.textContent = t('splashBuilding');
