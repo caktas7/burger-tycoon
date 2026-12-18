@@ -9,6 +9,7 @@ import {
   createJarLabelTexture,
   clearLabelTextureCache,
   getBeltSpriteConfig,
+  getStackSpriteConfig,
   createBrandSignTexture,
   createDropGapTexture,
   createOceanHorizonTexture,
@@ -44,7 +45,7 @@ function getContactShadowMat(stacked) {
     sharedShadowMatStack = new THREE.MeshBasicMaterial({
       map: createContactShadowTexture(),
       transparent: true,
-      opacity: 0.36,
+      opacity: 0.42,
       depthWrite: false
     });
   }
@@ -66,15 +67,53 @@ const SAUCE_BOTTLE_STYLES = {
   spoiledSauce: { body: 0x4d7c0f, cap: 0x18181b, labelBg: '#ecfccb', bandColor: '#facc15', badgeBg: '#3f6212', textColor: '#14532d', icon: '☠️', burstHex: 0x84cc16, hazard: true }
 };
 
+// Consistent width & vertical stacking step for 2.5D PNG burger layers
+const STACK_SPRITE_SPECS = {
+  bottomBun:        { width: 1.12, layerHeight: 0.155 },
+  topBun:           { width: 1.18, layerHeight: 0.240 },
+  patty:            { width: 1.16, layerHeight: 0.150 },
+  chicken:          { width: 1.16, layerHeight: 0.150 },
+  sausage:          { width: 1.10, layerHeight: 0.115 },
+  fish:             { width: 1.16, layerHeight: 0.145 },
+  salmon:           { width: 1.12, layerHeight: 0.145 },
+  cheese:           { width: 1.18, layerHeight: 0.068 },
+  swissCheese:      { width: 1.18, layerHeight: 0.068 },
+  halloumi:         { width: 1.08, layerHeight: 0.110 },
+  bacon:            { width: 1.16, layerHeight: 0.075 },
+  friedEgg:         { width: 1.14, layerHeight: 0.095 },
+  onionRings:       { width: 1.10, layerHeight: 0.105 },
+  hashBrown:        { width: 1.12, layerHeight: 0.120 },
+  caramelizedOnion: { width: 1.06, layerHeight: 0.085 },
+  lettuce:          { width: 1.24, layerHeight: 0.085 },
+  arugula:          { width: 1.20, layerHeight: 0.072 },
+  spinach:          { width: 1.18, layerHeight: 0.070 },
+  pickles:          { width: 1.06, layerHeight: 0.065 },
+  tomato:           { width: 1.08, layerHeight: 0.072 },
+  onion:            { width: 1.06, layerHeight: 0.068 },
+  jalapeno:         { width: 1.06, layerHeight: 0.065 },
+  roastedPepper:    { width: 1.08, layerHeight: 0.072 },
+  lemon:            { width: 1.04, layerHeight: 0.065 },
+  avocado:          { width: 1.08, layerHeight: 0.075 },
+  mushroom:         { width: 1.06, layerHeight: 0.068 },
+  burntPatty:       { width: 1.12, layerHeight: 0.145 },
+  burntBread:       { width: 1.16, layerHeight: 0.220 },
+  burntSausage:     { width: 1.08, layerHeight: 0.115 },
+  spoiledTomato:    { width: 1.04, layerHeight: 0.075 },
+  rottenLettuce:    { width: 1.16, layerHeight: 0.082 },
+  moldyCheese:      { width: 1.14, layerHeight: 0.068 },
+  rottenOnion:      { width: 1.04, layerHeight: 0.070 },
+  spoiledFish:      { width: 1.12, layerHeight: 0.140 }
+};
+
 const SLICE_KEYS = new Set([
   'tomato', 'onion', 'lettuce', 'arugula', 'spinach', 'lemon', 'avocado',
   'mushroom', 'jalapeno', 'roastedPepper', 'pickles', 'caramelizedOnion',
-  'cheese', 'swissCheese', 'halloumi',
+  'cheese', 'swissCheese', 'halloumi', 'sausage',
   'spoiledTomato', 'rottenOnion', 'rottenLettuce', 'moldyCheese'
 ]);
 
 const SEAR_KEYS = new Set([
-  'patty', 'chicken', 'sausage', 'bacon', 'fish', 'salmon',
+  'patty', 'chicken', 'bacon', 'fish', 'salmon',
   'friedEgg', 'hashBrown', 'onionRings',
   'burntPatty', 'burntSausage', 'spoiledFish'
 ]);
@@ -149,8 +188,8 @@ function createSauceSwirl(material, withBubbles = false) {
   for (let i = 0; i <= 36; i++) {
     const t = i / 36;
     const angle = t * Math.PI * 5.2;
-    const r = 0.055 + t * 0.35;
-    pts.push(new THREE.Vector3(Math.cos(angle) * r, 0.034 + Math.sin(t * Math.PI) * 0.020, Math.sin(angle) * r));
+    const r = 0.055 + t * 0.34;
+    pts.push(new THREE.Vector3(Math.cos(angle) * r, 0.036 + Math.sin(t * Math.PI) * 0.020, Math.sin(angle) * r));
   }
   const curve = new THREE.CatmullRomCurve3(pts);
   const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 44, 0.044, 10, false), material);
@@ -162,7 +201,7 @@ function createSauceSwirl(material, withBubbles = false) {
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + 0.4;
     const drop = new THREE.Mesh(dropGeo, material);
-    drop.position.set(Math.cos(a) * 0.40, 0.025, Math.sin(a) * 0.40);
+    drop.position.set(Math.cos(a) * 0.38, 0.026, Math.sin(a) * 0.38);
     grp.add(drop);
   }
 
@@ -175,6 +214,9 @@ function createSauceSwirl(material, withBubbles = false) {
     });
   }
 
+  // Tuck slightly back so 3D sauce swirls nest cleanly between 2.5D PNG burger layers
+  grp.scale.set(0.95, 1.0, 0.72);
+  grp.position.z = -0.10;
   return grp;
 }
 
@@ -200,8 +242,6 @@ function addSpoiledAura(group, colorHex, withFlies = false, heightOffset = 0.0) 
 
 /**
  * Builds a glossy, camera-angled 2.5D transparent PNG cutout standee for the conveyor belt.
- * - Uses alphaTest so Three.js casts an exact silhouette shadow onto the belt.
- * - Tilts 20 deg back toward the overhead gameplay camera so artwork stays bold & un-foreshortened.
  */
 function buildBeltSpriteStandee(type, spriteCfg) {
   const group = new THREE.Group();
@@ -216,7 +256,6 @@ function buildBeltSpriteStandee(type, spriteCfg) {
   let cardH = baseH * scaleMult;
   let cardW = cardH * spriteCfg.aspect;
 
-  // Clamp width so wide illustrations stay neatly inside their 1.30-unit conveyor lane
   const maxW = 1.12 * scaleMult;
   if (cardW > maxW) {
     const shrink = maxW / cardW;
@@ -238,7 +277,6 @@ function buildBeltSpriteStandee(type, spriteCfg) {
   card.receiveShadow = false;
 
   if (isJoker) {
-    // Let jokers still gently hover/bob via jokerSpinRoot if overridden by a PNG
     const spinRoot = new THREE.Group();
     spinRoot.name = 'jokerSpinRoot';
     spinRoot.position.y = cardH * 0.5 + 0.14 + (spriteCfg.yOffset || 0);
@@ -261,6 +299,60 @@ function buildBeltSpriteStandee(type, spriteCfg) {
   group.userData.layerHeight = 0.09;
   group.userData.shadowRadius = Math.max(0.36, Math.min(0.56, cardW * 0.48));
   group.userData.isBeltSprite = true;
+  return group;
+}
+
+/**
+ * Builds a crisp 2.5D PNG burger layer anchored at its bottom edge (y=0, z=0) and tilted
+ * back toward the overhead camera so every upper layer is guaranteed strictly in front
+ * of every lower layer with zero z-fighting regardless of aspect ratio.
+ */
+function buildStackSpriteLayer(type, spriteCfg) {
+  const group = new THREE.Group();
+  const spec = STACK_SPRITE_SPECS[type] || { width: 1.10, layerHeight: 0.085 };
+  const scaleMult = spriteCfg.scale || 1.0;
+
+  let cardW = (typeof spriteCfg.width === 'number' ? spriteCfg.width : spec.width) * scaleMult;
+  let cardH = cardW / Math.max(0.45, spriteCfg.aspect || 1.0);
+
+  // Clamp very square/tall sprites so they don't tower awkwardly inside the stack
+  const maxH = (type === 'topBun' || type === 'burntBread') ? 0.96 : 0.84;
+  if (cardH > maxH) {
+    const shrink = maxH / cardH;
+    cardH *= shrink;
+    cardW *= shrink;
+  }
+
+  const tilt = 0.42; // ~24 deg back toward camera
+  const mat = new THREE.MeshStandardMaterial({
+    map: spriteCfg.texture,
+    transparent: true,
+    alphaTest: 0.14,
+    roughness: 0.44,
+    metalness: 0.0,
+    side: THREE.DoubleSide
+  });
+
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(cardW, cardH), mat);
+  card.rotation.x = -tilt;
+  // Anchor bottom edge exactly at (y = 0, z = 0) so higher layers strictly overlap lower layers
+  card.position.y = (cardH * 0.5) * Math.cos(tilt) + (spriteCfg.yOffset || 0);
+  card.position.z = -(cardH * 0.5) * Math.sin(tilt);
+  card.castShadow = true;
+  card.receiveShadow = false;
+  group.add(card);
+
+  if (type.startsWith('burnt')) {
+    addSpoiledAura(group, 0x262626, false, 0.08);
+  } else if (SPOILED_HAZARD_KEYS.has(type)) {
+    addSpoiledAura(group, 0x84cc16, true, 0.08);
+  }
+
+  group.userData.layerHeight = typeof spriteCfg.layerHeight === 'number'
+    ? spriteCfg.layerHeight
+    : spec.layerHeight;
+  group.userData.shadowRadius = Math.max(0.46, Math.min(0.62, cardW * 0.50));
+  group.userData.isStackSprite = true;
   return group;
 }
 
@@ -494,7 +586,6 @@ function buildWholeMarketTemplate(type) {
       roughness: isSpoiled ? 0.90 : 0.32,
       clearcoat: isSpoiled ? 0.0 : 0.36
     });
-
     const coreGeo = new THREE.IcosahedronGeometry(0.34, 2);
     const pos = coreGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -504,8 +595,6 @@ function buildWholeMarketTemplate(type) {
     }
     coreGeo.computeVertexNormals();
     const core = new THREE.Mesh(coreGeo, baseMat);
-
-    
     core.position.y = 0.31;
     core.castShadow = core.receiveShadow = true;
     group.add(core);
@@ -988,7 +1077,8 @@ function buildJokerTokenTemplate(type) {
  *   3. Platform 3D Joker / Whole-Market 3D grocery / Sculpted slice fallback
  * - slot === 'stack':
  *   1. Custom `:stack` .glb (if registered)
- *   2. Solid 3D burger layer / glossy sauce swirl (auto-textured with `textures.food` overrides)
+ *   2. Uploaded 2.5D transparent PNG flat slice (`textures.stackSprites`)
+ *   3. Solid 3D burger layer / glossy 3D sauce swirl fallback
  */
 function buildFoodTemplate(type, slot = 'stack') {
   const customGlb = getCustomModelClone(type, slot);
@@ -1008,6 +1098,11 @@ function buildFoodTemplate(type, slot = 'stack') {
     const spriteCfg = getBeltSpriteConfig(type);
     if (spriteCfg) {
       return buildBeltSpriteStandee(type, spriteCfg);
+    }
+  } else {
+    const stackSpriteCfg = getStackSpriteConfig(type);
+    if (stackSpriteCfg) {
+      return buildStackSpriteLayer(type, stackSpriteCfg);
     }
   }
 
@@ -1701,6 +1796,7 @@ export function createFoodMesh(type, options = {}) {
   clone.userData.shadowRadius = template.userData.shadowRadius || 0.54;
   clone.userData.isJoker = Boolean(template.userData.isJoker);
   clone.userData.isBeltSprite = Boolean(template.userData.isBeltSprite);
+  clone.userData.isStackSprite = Boolean(template.userData.isStackSprite);
 
   const puffs = [];
   const flies = [];
@@ -1718,7 +1814,9 @@ export function createFoodMesh(type, options = {}) {
   if (puffs.length > 0) clone.userData.spoiledPuffs = puffs;
   if (flies.length > 0) clone.userData.flies = flies;
 
-  if (withShadow) {
+  // Ground shadow on belt items, 3D layers, and the bottom bun (omit between stacked 2.5D PNG slices)
+  const addDisc = withShadow && (!stacked || type === 'bottomBun' || !clone.userData.isStackSprite);
+  if (addDisc) {
     const r = clone.userData.shadowRadius;
     const disc = new THREE.Mesh(contactShadowGeo, getContactShadowMat(stacked));
     disc.scale.set(r * 2, r * 2, 1);
