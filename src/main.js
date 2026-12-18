@@ -899,7 +899,7 @@ function getEffectiveBeltSpeed() {
   return base;
 }
 
-// --- Live Pre-Game Self-Building Burger Showcase Animation ---
+// --- Live Pre-Game Self-Building Burger Showcase (Front-Facing Sway for 2.5D Sprites) ---
 function clearShowcaseBurger() {
   if (showcaseState.fallingPiece) {
     chefHandGroup.remove(showcaseState.fallingPiece.mesh);
@@ -936,7 +936,11 @@ function startShowcaseLoop() {
 function updateShowcaseLoop(dt, elapsed) {
   if (phase !== 'home' && phase !== 'onboarding') return;
 
-  activeStackGroup.rotation.y += dt * 0.55;
+  // Front-facing gentle sway, tilt & float (keeps 2.5D stacked PNGs facing the camera)
+  activeStackGroup.rotation.y = Math.sin(elapsed * 1.45) * 0.20;
+  activeStackGroup.rotation.z = Math.sin(elapsed * 1.10) * 0.045;
+  activeStackGroup.rotation.x = Math.cos(elapsed * 1.65) * 0.035;
+  activeStackGroup.position.y = Math.sin(elapsed * 1.90) * 0.045;
 
   if (showcaseState.tapBounce > 0) {
     showcaseState.tapBounce = Math.max(0, showcaseState.tapBounce - dt * 4.5);
@@ -952,7 +956,12 @@ function updateShowcaseLoop(dt, elapsed) {
     const p = Math.min(1, fp.t);
     const ease = p * p;
     fp.mesh.position.y = THREE.MathUtils.lerp(fp.startY, fp.targetY, ease);
-    fp.mesh.rotation.y += dt * 5.2;
+
+    if (fp.mesh.userData.isStackSprite) {
+      fp.mesh.rotation.z = Math.sin(p * Math.PI * 2) * 0.14;
+    } else {
+      fp.mesh.rotation.y += dt * 5.2;
+    }
 
     if (p >= 1) {
       chefHandGroup.remove(fp.mesh);
@@ -1019,7 +1028,7 @@ function updateShowcaseLoop(dt, elapsed) {
   updateStackWobblePhysics(dt, elapsed, 0);
 }
 
-// --- Tall-Stack Spring Wobble, Shake & Slide-Mode Inertia Physics ---
+// --- Tall-Stack Spring Wobble, Shake, Depth Ordering & Slide-Mode Inertia Physics ---
 function triggerDominoRipple() {
   const n = stackLayerEntries.length;
   for (let i = 0; i < n; i++) {
@@ -1046,6 +1055,7 @@ function updateStackWobblePhysics(dt, elapsed, handVelX) {
   for (let i = 0; i < n; i++) {
     const entry = stackLayerEntries[i];
     const m = entry.mesh;
+    const isSprite = Boolean(m.userData.isStackSprite);
 
     if (entry.impact > 0.001) {
       entry.impact = Math.max(0, entry.impact - dt * 5.8);
@@ -1062,15 +1072,20 @@ function updateStackWobblePhysics(dt, elapsed, handVelX) {
       : 0;
 
     const swayX = Math.sin(elapsed * 4.4 + i * 0.42) * swayAmp + microShake;
-    const swayZ = Math.cos(elapsed * 3.7 + i * 0.48) * (swayAmp * 0.55);
+    const swayZ = Math.cos(elapsed * 3.7 + i * 0.48) * (swayAmp * (isSprite ? 0.18 : 0.55));
     const inertiaOffsetX = stackInertiaX * curve * 0.48;
 
+    // Tiny forward Z step per layer guarantees upper 2.5D PNG slices always sit cleanly in front
+    const zLayerStep = i * 0.012;
+
     m.position.x = swayX + inertiaOffsetX;
-    m.position.z = swayZ;
+    m.position.z = zLayerStep + swayZ;
     m.position.y = runningY;
 
     m.rotation.z = -(swayX + inertiaOffsetX) * 0.65;
-    m.rotation.x = swayZ * 0.55 + Math.sin(entry.impact * Math.PI) * 0.08 * (i % 2 === 0 ? 1 : -1);
+    m.rotation.x = isSprite
+      ? Math.sin(entry.impact * Math.PI) * 0.03 * (i % 2 === 0 ? 1 : -1)
+      : swayZ * 0.55 + Math.sin(entry.impact * Math.PI) * 0.08 * (i % 2 === 0 ? 1 : -1);
 
     runningY += entry.height * (1 - squash * 0.35);
   }
@@ -1080,6 +1095,9 @@ function updateStackWobblePhysics(dt, elapsed, handVelX) {
 function resetHandWithBottomBun() {
   chefHandGroup.remove(activeStackGroup);
   activeStackGroup = new THREE.Group();
+  activeStackGroup.position.set(0, 0, 0);
+  activeStackGroup.rotation.set(0, 0, 0);
+  activeStackGroup.scale.set(1, 1, 1);
   activeStackHeight = 0.02;
   stackLayerEntries = [];
   stackInertiaX = 0;
@@ -1412,7 +1430,7 @@ function handleIngredientLanded(item) {
     scoreMultiplier
   });
 
-  // Always lands as a solid 3D burger layer / glossy sauce swirl (`stacked: true`)
+  // Uses Option A flat 2.5D slice PNG (`stackSprites`) or glossy 3D sauce swirl (`stacked: true`)
   const placed = createFoodMesh(item.type, { withShadow: true, stacked: true });
   placed.position.y = activeStackHeight;
   activeStackGroup.add(placed);
@@ -2350,7 +2368,6 @@ function animate() {
       mesh.position.y += Math.sin(p * Math.PI) * 0.82;
 
       if (isSprite) {
-        // Keep 2.5D PNG standee facing camera with a snappy playful tilt
         mesh.rotation.z = Math.sin(p * Math.PI * 2.5) * 0.26;
         mesh.rotation.x *= 0.85;
       } else {
@@ -2392,7 +2409,9 @@ function animate() {
         anim.mesh.rotation.z += dt * 8.5;
         anim.mesh.scale.setScalar(1 - 0.35 * p);
       } else {
-        anim.mesh.rotation.y += dt * 4.0;
+        // Keep served burger facing camera with a celebratory tilt instead of a 360 spin
+        anim.mesh.rotation.z = Math.sin(p * Math.PI * 2.5) * 0.22;
+        anim.mesh.rotation.y = Math.sin(p * Math.PI) * 0.28;
         anim.mesh.scale.setScalar(1 - 0.25 * p);
       }
 
