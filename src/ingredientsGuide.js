@@ -8,10 +8,10 @@ const GUIDE_CATEGORIES = [
     items: [
       { key: 'topBun', belt: 'topBun.png', stack: 'topBun.png' },
       { key: 'bottomBun', belt: 'bottomBun.png', stack: 'bottomBun.png' },
-      { key: 'patty', belt: 'patty.png', stack: 'patty.png' },
-      { key: 'chicken', belt: 'chicken.png', stack: 'chicken.png' },
+      { key: 'patty', belt: 'patty_raw.png', stack: 'patty.png' },
+      { key: 'chicken', belt: 'chicken_raw.png', stack: 'chicken.png' },
       { key: 'sausage', belt: 'sausage.png', stack: 'sausage_slice.png' },
-      { key: 'fish', belt: 'fish.png', stack: 'fish.png' },
+      { key: 'fish', belt: 'fish_raw.png', stack: 'fish.png' },
       { key: 'salmon', belt: 'salmon.png', stack: 'salmon.png' }
     ]
   },
@@ -24,7 +24,7 @@ const GUIDE_CATEGORIES = [
       { key: 'swissCheese', belt: 'swissCheese.png', stack: 'swissCheese.png' },
       { key: 'halloumi', belt: 'halloumi.png', stack: 'halloumi.png' },
       { key: 'bacon', belt: 'bacon.png', stack: 'bacon.png' },
-      { key: 'friedEgg', belt: 'friedEgg.png', stack: 'friedEgg.png' },
+      { key: 'friedEgg', belt: 'friedEgg_raw.png', stack: 'friedEgg.png' },
       { key: 'onionRings', belt: 'onionRings.png', stack: 'onionRings.png' },
       { key: 'hashBrown', belt: 'hashBrown.png', stack: 'hashBrown_slice.png' },
       { key: 'caramelizedOnion', belt: 'caramelizedOnion.png', stack: 'caramelizedOnion.png' }
@@ -92,8 +92,7 @@ let subEl = null;
 let tabsEl = null;
 let gridEl = null;
 let closeBtnEl = null;
-let homeBtnEl = null;
-let pauseBtnEl = null;
+let settingsBtnEl = null;
 let clickSoundFn = () => {};
 
 function injectStyles() {
@@ -104,17 +103,29 @@ function injectStyles() {
     #modal-ingredients {
       position: fixed;
       inset: 0;
-      z-index: 900;
+      z-index: 1200;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 16px;
-      background: rgba(15, 10, 6, 0.78);
+      background: rgba(15, 10, 6, 0.80);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
     }
     #modal-ingredients.hidden {
       display: none !important;
+    }
+    #btn-settings-ingredients {
+      width: 100%;
+      margin: 6px 0 8px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(251, 191, 36, 0.55);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(234, 88, 12, 0.28));
+      color: #fef3c7;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
     }
     .ing-guide-card {
       width: min(460px, 100%);
@@ -332,7 +343,7 @@ function renderGrid() {
     const tagEl = document.createElement('div');
     tagEl.className = 'ing-item-tag';
     if (activeCat.isHazard) {
-      tagEl.textContent = isTr ? '⚠️ YASAK / DOKUNMA' : '⚠️ AVOID';
+      tagEl.textContent = isTr ? '⚠️ BÖLÜM İPTAL' : '⚠️ LEVEL FAIL';
     } else if (transforms) {
       tagEl.textContent = isTr ? 'Bant → Burger' : 'Belt → Burger';
     } else {
@@ -362,10 +373,9 @@ export function openIngredientsGuide() {
 
 export function refreshIngredientsGuideLanguage() {
   const isTr = getLang() === 'tr';
-  const btnText = isTr ? '📖 Malzemeler' : '📖 Ingredients';
-  if (homeBtnEl) homeBtnEl.textContent = btnText;
-  if (pauseBtnEl) pauseBtnEl.textContent = btnText;
-
+  if (settingsBtnEl) {
+    settingsBtnEl.textContent = isTr ? '📖 Malzemeler Rehberi' : '📖 Ingredients Guide';
+  }
   if (badgeEl) badgeEl.textContent = isTr ? 'MUTFAK REHBERİ' : 'KITCHEN GUIDE';
   if (titleEl) titleEl.textContent = isTr ? 'Tüm Malzemeler' : 'All Ingredients';
   if (subEl) {
@@ -376,7 +386,7 @@ export function refreshIngredientsGuideLanguage() {
   renderGrid();
 }
 
-export function initIngredientsGuide({ onClickSound, homeAnchorBtn, pauseAnchorBtn } = {}) {
+export function initIngredientsGuide({ onClickSound, settingsAnchorBtn } = {}) {
   if (typeof onClickSound === 'function') clickSoundFn = onClickSound;
   injectStyles();
 
@@ -430,22 +440,12 @@ export function initIngredientsGuide({ onClickSound, homeAnchorBtn, pauseAnchorB
     document.body.appendChild(overlayEl);
   }
 
-  if (homeAnchorBtn && !homeBtnEl) {
-    homeBtnEl = document.createElement('button');
-    homeBtnEl.type = 'button';
-    homeBtnEl.id = 'btn-home-ingredients';
-    homeBtnEl.className = homeAnchorBtn.className;
-    homeBtnEl.onclick = openIngredientsGuide;
-    homeAnchorBtn.insertAdjacentElement('afterend', homeBtnEl);
-  }
-
-  if (pauseAnchorBtn && !pauseBtnEl) {
-    pauseBtnEl = document.createElement('button');
-    pauseBtnEl.type = 'button';
-    pauseBtnEl.id = 'btn-pause-ingredients';
-    pauseBtnEl.className = pauseAnchorBtn.className;
-    pauseBtnEl.onclick = openIngredientsGuide;
-    pauseAnchorBtn.insertAdjacentElement('afterend', pauseBtnEl);
+  if (settingsAnchorBtn && !settingsBtnEl) {
+    settingsBtnEl = document.createElement('button');
+    settingsBtnEl.type = 'button';
+    settingsBtnEl.id = 'btn-settings-ingredients';
+    settingsBtnEl.onclick = openIngredientsGuide;
+    settingsAnchorBtn.insertAdjacentElement('beforebegin', settingsBtnEl);
   }
 
   refreshIngredientsGuideLanguage();
