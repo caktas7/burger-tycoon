@@ -56,7 +56,7 @@ import {
   isIngredientsGuideOpen
 } from './ingredientsGuide.js';
 
-// --- On-Screen Startup / Runtime Diagnostics (Prevents Silent Freezes on Android) ---
+// --- On-Screen Startup / Runtime Diagnostics ---
 function showFatalError(label, err) {
   const msg = err?.stack || err?.message || String(err);
   let box = document.getElementById('debug-error-box');
@@ -85,6 +85,8 @@ const SLIDE_CATCH_RADIUS = 0.82;
 
 const BURGERS_PER_LEVEL = 3;
 const CAMPAIGN_TIME_LIMIT = 60;
+const BURGER_TIME_BONUS = 15;
+const WRONG_PENALTY_SEC = 3;
 const MAX_PIXEL_RATIO = 1.35;
 const MENU_FRAME_MS = 1000 / 30;
 
@@ -93,19 +95,132 @@ const JOKER_TURBO_DURATION = 10.0;
 const JOKER_CLEAN_DURATION = 15.0;
 const MAX_TURBO_BELT_SPEED = 9.2;
 
-// Maps the 10 kitchen chapters to 4 HDRI lighting moods
 const CHAPTER_HDRI_MOOD = {
-  1: 'warm',     // Street Food Truck
-  2: 'warm',     // 50s Chrome Diner
-  3: 'daylight', // Coastal Pier Grill
-  4: 'warm',     // Wood-Fired Smokehouse
-  5: 'night',    // Tokyo Night Izakaya
-  6: 'warm',     // Industrial Loft
-  7: 'warm',     // Parisian Bistro
-  8: 'warm',     // Sunset Rooftop
-  9: 'luxury',   // Obsidian Steakhouse
-  10: 'luxury'   // Grand Michelin Hall
+  1: 'warm',
+  2: 'warm',
+  3: 'daylight',
+  4: 'warm',
+  5: 'night',
+  6: 'warm',
+  7: 'warm',
+  8: 'warm',
+  9: 'luxury',
+  10: 'luxury'
 };
+
+// Raw belt sprite lookup synced automatically from assets-manifest.json
+let manifestBeltSprites = {};
+const FALLBACK_BELT_FILES = {
+  topBun: 'sprites/topBun.png',
+  bottomBun: 'sprites/bottomBun.png',
+  patty: 'sprites/patty_raw.png',
+  chicken: 'sprites/chicken_raw.png',
+  fish: 'sprites/fish_raw.png',
+  friedEgg: 'sprites/friedEgg_raw.png'
+};
+
+function getBeltSpriteUrl(key) {
+  const rel = manifestBeltSprites[key] || FALLBACK_BELT_FILES[key] || `sprites/${key}.png`;
+  return rel.startsWith('./') || rel.startsWith('/') ? rel : `./textures/${rel}`;
+}
+
+function injectIconTicketStyles() {
+  if (document.getElementById('icon-ticket-styles')) return;
+  const style = document.createElement('style');
+  style.id = 'icon-ticket-styles';
+  style.textContent = `
+    #order-card {
+      padding: 8px 10px 9px !important;
+      gap: 6px !important;
+    }
+    #order-title {
+      display: none !important;
+    }
+    #order-tags.icon-ticket-row {
+      display: flex !important;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      margin-top: 2px;
+    }
+    .order-icon-slot {
+      position: relative;
+      width: 50px;
+      height: 50px;
+      border-radius: 13px;
+      background: rgba(255, 250, 238, 0.94);
+      border: 2.5px solid rgba(180, 120, 45, 0.55);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      box-sizing: border-box;
+      transition: transform 0.16s ease, opacity 0.16s ease, border-color 0.16s ease;
+    }
+    .order-icon-slot img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+    .order-icon-slot.done {
+      opacity: 0.48;
+      border-color: #16a34a;
+      background: rgba(220, 252, 231, 0.88);
+    }
+    .order-icon-slot.done img {
+      filter: grayscale(0.45);
+    }
+    .order-icon-slot.ready-bun {
+      border-color: #16a34a;
+      background: #fef9c3;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.42), 0 4px 12px rgba(22, 163, 74, 0.35);
+      animation: topBunPulse 0.72s ease-in-out infinite alternate;
+    }
+    .order-icon-badge {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      min-width: 19px;
+      height: 19px;
+      padding: 0 4px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 900;
+      line-height: 19px;
+      text-align: center;
+      color: #fff;
+      background: #d97706;
+      border: 1.5px solid #fffbeb;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.28);
+    }
+    .order-icon-badge.done {
+      background: #16a34a;
+    }
+    #order-timer.penalty-flash {
+      color: #fff !important;
+      background: #dc2626 !important;
+      transform: scale(1.14);
+      transition: transform 0.14s ease, background 0.14s ease;
+    }
+    #order-card.card-penalty-shake {
+      animation: ticketShake 0.28s ease;
+      border-color: #ef4444 !important;
+    }
+    @keyframes topBunPulse {
+      from { transform: scale(1.0); }
+      to { transform: scale(1.11); }
+    }
+    @keyframes ticketShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      65% { transform: translateX(6px); }
+    }
+  `;
+  document.head.appendChild(style);
+}
 
 // --- Persistent Progress & Settings (Turkish Default) ---
 let progress = loadProgress();
@@ -116,8 +231,8 @@ soundEngine.applySettings(settings);
 
 // --- Runtime State ---
 let phase = 'splash';
-let gameMode = 'campaign'; // 'campaign' | 'endless'
-let settingsReturnTarget = 'home'; // 'home' | 'pause'
+let gameMode = 'campaign';
+let settingsReturnTarget = 'home';
 let selectedChapterId = getChapterForLevel(progress.unlockedLevel).id;
 let lastPlayedLevel = progress.unlockedLevel;
 let onboardingChoice = settings.controlMode;
@@ -126,6 +241,7 @@ let currentLevelConfig = getLevelConfig(progress.unlockedLevel);
 let currentOrder = null;
 let currentBurgerLayers = [];
 let burgersCompletedInRun = 0;
+let catchStreak = 0;
 let levelTimer = CAMPAIGN_TIME_LIMIT;
 let runScore = 0;
 let spawnTimer = 0.30;
@@ -145,7 +261,6 @@ let targetHandX = 0;
 let currentHandZ = SELECT_HAND_Z;
 let cameraShake = 0;
 
-// Per-layer Calm Tall-Stack Wobble & Ripple Tracking
 let stackLayerEntries = [];
 let stackInertiaX = 0;
 let stackInertiaVelX = 0;
@@ -157,7 +272,7 @@ let bubbleTimeout = null;
 let toastTimeout = null;
 let endScreenTimeout = null;
 let timerFlashTimeout = null;
-let mistakeBadgeTimeout = null;
+let cardShakeTimeout = null;
 let starRevealTimers = [];
 
 // Render Loop Pacing (30 FPS menu, 60 FPS gameplay, 0 FPS paused/background)
@@ -165,35 +280,12 @@ let rafId = null;
 let lastRenderTime = 0;
 let simElapsed = 0;
 
-// Camera framing vectors
 let introSwoopProgress = 0;
 let introSwoopActive = false;
 const gameplayCamPos = new THREE.Vector3();
 const gameplayCamLook = new THREE.Vector3();
 const homeCamPos = new THREE.Vector3();
 const homeCamLook = new THREE.Vector3();
-
-// --- Live Pre-Game Self-Building Burger Showcase State ---
-const SHOWCASE_RECIPES = [
-  ['lettuce', 'patty', 'cheese', 'tomato', 'bacon', 'bbq'],
-  ['arugula', 'salmon', 'avocado', 'lemon', 'tartar'],
-  ['lettuce', 'chicken', 'swissCheese', 'pickles', 'onionRings', 'garlicMayo'],
-  ['spinach', 'patty', 'halloumi', 'caramelizedOnion', 'friedEgg', 'truffleMayo'],
-  ['lettuce', 'fish', 'cheese', 'tomato', 'pickles', 'tartar'],
-  ['lettuce', 'sausage', 'cheese', 'jalapeno', 'roastedPepper', 'sriracha']
-];
-
-const showcaseState = {
-  stage: 'idle',
-  recipeIdx: 0,
-  queue: [],
-  nextDropTimer: 0.30,
-  stageTimer: 0,
-  fallingPiece: null,
-  layers: [],
-  height: 0.02,
-  tapBounce: 0
-};
 
 // --- DOM References ---
 const canvas = document.getElementById('game-canvas');
@@ -316,7 +408,7 @@ const btnResultRevive = document.getElementById('btn-result-revive');
 const btnResultPrimary = document.getElementById('btn-result-primary');
 const btnResultSecondary = document.getElementById('btn-result-secondary');
 
-// --- Mobile-Cool WebGL Renderer (No Shadow Pass, Capped DPR, Crisp ACES Color) ---
+// --- Mobile-Cool WebGL Renderer ---
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: false,
@@ -335,7 +427,7 @@ setModelTextureAnisotropy(maxAniso);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xd99b52);
 
-// --- On-Demand HDRI Loading (Avoids Pre-Compiling All 4 Cubemaps at Boot) ---
+// --- On-Demand HDRI Loading ---
 const hdriEnvMaps = new Map();
 const hdriLoadingPromises = new Map();
 let manifestHdriMap = {};
@@ -420,7 +512,6 @@ function applyHdriForChapter(chapterId) {
     return;
   }
 
-  // Use cached warm or fallback immediately while loading requested mood lazily
   const tempEnv = hdriEnvMaps.get('warm') || fallbackRoomEnv;
   if (tempEnv) {
     scene.environment = tempEnv;
@@ -450,7 +541,6 @@ function updateCameraForAspect() {
   const pitchFront = THREE.MathUtils.degToRad(47.5);
   const camPitch = pitchFront - alphaBelow;
 
-  // Tighter framing than the 6.00-wide belt so the bottom platform corners bleed off-screen
   const desiredHalfWidth = 2.50;
   const effectiveAspect = Math.min(aspect, 0.68);
   const zCam = desiredHalfWidth / (tanHalfV * effectiveAspect);
@@ -479,7 +569,7 @@ function updateCameraForAspect() {
 }
 updateCameraForAspect();
 
-// --- Lightweight 2-Light Warm Golden Setup (Eliminates 3 PointLight Fragment Passes) ---
+// --- Lightweight 2-Light Warm Golden Setup ---
 const hemiLight = new THREE.HemisphereLight(0xffe5b8, 0x91572b, 1.05);
 scene.add(hemiLight);
 
@@ -499,13 +589,14 @@ let kitchen = null;
 
 const chefHandGroup = new THREE.Group();
 chefHandGroup.position.set(0, 0.14, SELECT_HAND_Z);
+chefHandGroup.visible = false;
 scene.add(chefHandGroup);
 
 let activeStackGroup = new THREE.Group();
 let activeStackHeight = 0.02;
 chefHandGroup.add(activeStackGroup);
 
-// --- Pooled 3D Particle Bursts + Diagonal Knife-Slash & Golden Sear-Pop Rings ---
+// --- Pooled 3D Particle Bursts + Slash & Sear-Pop VFX ---
 const PARTICLE_POOL_SIZE = 54;
 const burstGeo = new THREE.SphereGeometry(0.068, 5, 5);
 const particlePool = [];
@@ -661,7 +752,7 @@ function triggerCameraShake(amount = 0.14) {
   cameraShake = Math.max(cameraShake, amount);
 }
 
-// --- Render Loop Lifecycle (30 FPS Menus / 60 FPS Gameplay / 0 FPS Paused or Background) ---
+// --- Render Loop Lifecycle (30 FPS Menu / 60 FPS Gameplay / 0 FPS Paused or Background) ---
 function shouldRenderLoopRun() {
   return !document.hidden && phase !== 'paused';
 }
@@ -833,10 +924,8 @@ function refreshHomeText() {
 
 function updateBurgerProgressBadge() {
   hudHeartEl.classList.remove('broken');
-  if (gameMode === 'endless') {
-    hudHeartEl.textContent = `🍔 ${burgersCompletedInRun}`;
-  } else {
-    hudHeartEl.textContent = `🍔 ${burgersCompletedInRun}/${BURGERS_PER_LEVEL}`;
+  if (phase === 'playing') {
+    hudHeartEl.textContent = '❤️';
   }
 }
 
@@ -868,7 +957,7 @@ function showCustomerBubble(quote, mood = 'good') {
   customerBubble.className = mood;
   customerBubble.classList.remove('hidden');
   if (bubbleTimeout) clearTimeout(bubbleTimeout);
-  bubbleTimeout = setTimeout(() => customerBubble.classList.add('hidden'), 2200);
+  bubbleTimeout = setTimeout(() => customerBubble.classList.add('hidden'), 2000);
 }
 
 function addScore(points) {
@@ -878,6 +967,16 @@ function addScore(points) {
   hudScorePill.classList.remove('score-bump');
   void hudScorePill.offsetWidth;
   hudScorePill.classList.add('score-bump');
+}
+
+function flashTimerClass(clsName, durationMs = 550) {
+  orderTimerEl.classList.remove('boost-flash', 'penalty-flash');
+  void orderTimerEl.offsetWidth;
+  orderTimerEl.classList.add(clsName);
+  if (timerFlashTimeout) clearTimeout(timerFlashTimeout);
+  timerFlashTimeout = setTimeout(() => {
+    orderTimerEl.classList.remove('boost-flash', 'penalty-flash');
+  }, durationMs);
 }
 
 function updateControlModeVisuals() {
@@ -924,14 +1023,11 @@ function triggerBeltJokerPickup(jokerType, worldPos) {
   const burstOrigin = worldPos ? worldPos.clone() : new THREE.Vector3(handX, 0.5, currentHandZ);
 
   if (jokerType === 'jokerTime') {
-    levelTimer += JOKER_TIME_BONUS;
+    levelTimer = Math.min(300, levelTimer + JOKER_TIME_BONUS);
     soundEngine.playJokerTime();
     spawnFloatText(t('jokerTimeFloat'), 'gold');
     spawn3DBurst(burstOrigin, 0x4ade80, 12, 1.8);
-
-    orderTimerEl.classList.add('boost-flash');
-    if (timerFlashTimeout) clearTimeout(timerFlashTimeout);
-    timerFlashTimeout = setTimeout(() => orderTimerEl.classList.remove('boost-flash'), 650);
+    flashTimerClass('boost-flash', 650);
     updateTimerUI();
   } else if (jokerType === 'jokerTurbo') {
     activeBuffs.turboRemaining = JOKER_TURBO_DURATION;
@@ -969,132 +1065,18 @@ function getEffectiveBeltSpeed() {
   return base;
 }
 
-// --- Live Pre-Game Self-Building Burger Showcase (30 FPS Calm Float) ---
-function clearShowcaseBurger() {
-  if (showcaseState.fallingPiece) {
-    chefHandGroup.remove(showcaseState.fallingPiece.mesh);
-    showcaseState.fallingPiece = null;
-  }
+// --- Clear Foreground Burger (Home/Onboarding Stays Clean with No Burger) ---
+function clearBurgerStackGroup() {
   chefHandGroup.remove(activeStackGroup);
   activeStackGroup = new THREE.Group();
   activeStackGroup.position.set(0, 0, 0);
   activeStackGroup.rotation.set(0, 0, 0);
   activeStackGroup.scale.set(1, 1, 1);
-  chefHandGroup.add(activeStackGroup);
-
-  showcaseState.layers = [];
-  showcaseState.height = 0.02;
+  activeStackHeight = 0.02;
   stackLayerEntries = [];
-}
-
-function startShowcaseLoop() {
-  clearShowcaseBurger();
-  handX = 0;
-  targetHandX = 0;
-  currentHandZ = SELECT_HAND_Z;
-  chefHandGroup.position.set(0, 0.14, SELECT_HAND_Z);
-
-  const recipe = SHOWCASE_RECIPES[showcaseState.recipeIdx % SHOWCASE_RECIPES.length];
-  showcaseState.recipeIdx += 1;
-  showcaseState.queue = ['bottomBun', ...recipe, 'topBun'];
-  showcaseState.stage = 'building';
-  showcaseState.nextDropTimer = 0.28;
-  showcaseState.stageTimer = 0;
-  showcaseState.tapBounce = 0;
-}
-
-function updateShowcaseLoop(dt, elapsed) {
-  if (phase !== 'home' && phase !== 'onboarding') return;
-
-  activeStackGroup.rotation.y = Math.sin(elapsed * 0.55) * 0.09;
-  activeStackGroup.rotation.z = Math.sin(elapsed * 0.45) * 0.018;
-  activeStackGroup.rotation.x = Math.cos(elapsed * 0.60) * 0.014;
-  activeStackGroup.position.y = Math.sin(elapsed * 0.85) * 0.024;
-
-  if (showcaseState.tapBounce > 0) {
-    showcaseState.tapBounce = Math.max(0, showcaseState.tapBounce - dt * 3.0);
-    const s = Math.sin(showcaseState.tapBounce * Math.PI) * 0.10;
-    activeStackGroup.scale.set(1 + s * 0.4, 1 - s, 1 + s * 0.4);
-  } else {
-    activeStackGroup.scale.set(1, 1, 1);
-  }
-
-  if (showcaseState.fallingPiece) {
-    const fp = showcaseState.fallingPiece;
-    fp.t += dt / fp.duration;
-    const p = Math.min(1, fp.t);
-    const ease = p * p;
-    fp.mesh.position.y = THREE.MathUtils.lerp(fp.startY, fp.targetY, ease);
-
-    if (fp.mesh.userData.isStackSprite) {
-      fp.mesh.rotation.z = Math.sin(p * Math.PI * 1.5) * 0.06;
-    } else {
-      fp.mesh.rotation.y += dt * 3.0;
-    }
-
-    if (p >= 1) {
-      chefHandGroup.remove(fp.mesh);
-      const placed = createFoodMesh(fp.type, { withShadow: true, stacked: true });
-      placed.position.y = showcaseState.height;
-      activeStackGroup.add(placed);
-
-      stackLayerEntries.push({
-        mesh: placed,
-        baseY: showcaseState.height,
-        height: placed.userData.layerHeight,
-        impact: 0.75,
-        phase: Math.random() * Math.PI * 2
-      });
-      triggerDominoRipple();
-
-      showcaseState.height += placed.userData.layerHeight;
-      showcaseState.fallingPiece = null;
-
-      if (fp.type === 'topBun') {
-        spawn3DBurst(new THREE.Vector3(0, 0.35 + showcaseState.height, SELECT_HAND_Z), 0xfde047, 10, 1.4);
-        showcaseState.stage = 'admire';
-        showcaseState.stageTimer = 2.15;
-      } else {
-        spawn3DBurst(new THREE.Vector3(0, 0.25 + showcaseState.height, SELECT_HAND_Z), 0xfef3c7, 4, 0.8);
-      }
-    }
-  } else if (showcaseState.stage === 'building') {
-    showcaseState.nextDropTimer -= dt;
-    if (showcaseState.nextDropTimer <= 0 && showcaseState.queue.length > 0) {
-      const nextType = showcaseState.queue.shift();
-      const dropMesh = createFoodMesh(nextType, { withShadow: false, stacked: true });
-      const startY = showcaseState.height + 2.2;
-      dropMesh.position.set(0, startY, 0);
-      chefHandGroup.add(dropMesh);
-
-      showcaseState.fallingPiece = {
-        mesh: dropMesh,
-        type: nextType,
-        startY,
-        targetY: showcaseState.height,
-        t: 0,
-        duration: nextType === 'bottomBun' ? 0.32 : 0.40
-      };
-      showcaseState.nextDropTimer = nextType === 'bottomBun' ? 0.30 : 0.46;
-    }
-  } else if (showcaseState.stage === 'admire') {
-    showcaseState.stageTimer -= dt;
-    if (showcaseState.stageTimer <= 0) {
-      flingStackTo(new THREE.Vector3(-4.5, 0.4, SELECT_HAND_Z), false);
-      activeStackGroup = new THREE.Group();
-      chefHandGroup.add(activeStackGroup);
-      stackLayerEntries = [];
-      showcaseState.stage = 'serving';
-      showcaseState.stageTimer = 0.65;
-    }
-  } else if (showcaseState.stage === 'serving') {
-    showcaseState.stageTimer -= dt;
-    if (showcaseState.stageTimer <= 0) {
-      startShowcaseLoop();
-    }
-  }
-
-  updateStackWobblePhysics(dt, elapsed, 0);
+  stackInertiaX = 0;
+  stackInertiaVelX = 0;
+  chefHandGroup.add(activeStackGroup);
 }
 
 // --- Calm, Weighty Stack Wobble, Depth Ordering & Slide-Mode Inertia Physics ---
@@ -1155,17 +1137,7 @@ function updateStackWobblePhysics(dt, elapsed, handVelX) {
 
 // --- In-Game Burger Stack Management ---
 function resetHandWithBottomBun(animateTicket = true) {
-  chefHandGroup.remove(activeStackGroup);
-  activeStackGroup = new THREE.Group();
-  activeStackGroup.position.set(0, 0, 0);
-  activeStackGroup.rotation.set(0, 0, 0);
-  activeStackGroup.scale.set(1, 1, 1);
-  activeStackHeight = 0.02;
-  stackLayerEntries = [];
-  stackInertiaX = 0;
-  stackInertiaVelX = 0;
-  chefHandGroup.add(activeStackGroup);
-
+  clearBurgerStackGroup();
   const bun = createFoodMesh('bottomBun', { withShadow: true, stacked: true });
   bun.position.y = activeStackHeight;
   activeStackGroup.add(bun);
@@ -1211,15 +1183,11 @@ function clearLevelEntities() {
     clearTimeout(endScreenTimeout);
     endScreenTimeout = null;
   }
-  if (mistakeBadgeTimeout) {
-    clearTimeout(mistakeBadgeTimeout);
-    mistakeBadgeTimeout = null;
+  if (cardShakeTimeout) {
+    clearTimeout(cardShakeTimeout);
+    cardShakeTimeout = null;
   }
   clearStarTimers();
-  if (showcaseState.fallingPiece) {
-    chefHandGroup.remove(showcaseState.fallingPiece.mesh);
-    showcaseState.fallingPiece = null;
-  }
   activeFallingItems.forEach((it) => scene.remove(it.mesh));
   activeFallingItems = [];
   magnetAnimations.forEach((m) => scene.remove(m.item.mesh));
@@ -1230,7 +1198,34 @@ function clearLevelEntities() {
   effectOverlay.classList.remove('turbo-on', 'clean-on');
 }
 
-// --- Top-of-Screen Parchment ORDER Ticket Rendering ---
+// --- Pure Raw PNG Icon Order Ticket (No Text Tags) ---
+function createOrderIconSlot(itemKey, { done = false, current = 0, target = 1, isReadyBun = false } = {}) {
+  const slot = document.createElement('div');
+  slot.className = 'order-icon-slot';
+  if (done) slot.classList.add('done');
+  if (isReadyBun) slot.classList.add('ready-bun');
+
+  const img = document.createElement('img');
+  img.src = getBeltSpriteUrl(itemKey);
+  img.alt = itemKey;
+  img.draggable = false;
+  slot.appendChild(img);
+
+  if (done) {
+    const check = document.createElement('span');
+    check.className = 'order-icon-badge done';
+    check.textContent = '✓';
+    slot.appendChild(check);
+  } else if (target > 1) {
+    const countBadge = document.createElement('span');
+    countBadge.className = 'order-icon-badge';
+    countBadge.textContent = current > 0 ? `${current}/${target}` : `×${target}`;
+    slot.appendChild(countBadge);
+  }
+
+  return slot;
+}
+
 function renderOrderCard(animateSwap = false) {
   if (!currentOrder) return;
 
@@ -1238,34 +1233,34 @@ function renderOrderCard(animateSwap = false) {
 
   if (gameMode === 'endless') {
     hudLevelEl.textContent = t('hudEndless', { count: burgersCompletedInRun + 1 });
-    orderBadgeEl.textContent = t('orderEndlessBadge', { count: burgersCompletedInRun + 1 });
+    orderBadgeEl.textContent = `♾️ ${burgersCompletedInRun + 1}`;
     orderBadgeEl.className = 'order-word-badge endless';
   } else {
-    const curBurgerNum = Math.min(BURGERS_PER_LEVEL, burgersCompletedInRun + 1);
+    const dots = [];
+    for (let i = 0; i < BURGERS_PER_LEVEL; i++) {
+      dots.push(i < burgersCompletedInRun ? '●' : '○');
+    }
     hudLevelEl.textContent = t('hudLevel', { level: currentLevelConfig.level });
-    orderBadgeEl.textContent = `${t('orderBadge')} ${curBurgerNum}/${BURGERS_PER_LEVEL}`;
+    orderBadgeEl.textContent = `🍔 ${dots.join(' ')}`;
     orderBadgeEl.className = 'order-word-badge';
   }
 
-  orderTitleEl.textContent = prog.title;
+  orderTitleEl.textContent = '';
+  orderTagsEl.className = 'icon-ticket-row';
   orderTagsEl.innerHTML = '';
 
   prog.requirements.forEach((req) => {
-    const tag = document.createElement('span');
-    tag.className = `order-tag req${req.done ? ' done' : ''}`;
-    if (req.done) {
-      tag.textContent = req.target > 1 ? `✓ ${req.label} ${req.target}/${req.target}` : `✓ ${req.label}`;
-    } else {
-      tag.textContent = req.target > 1 ? `${req.label} ${req.current}/${req.target}` : req.label;
-    }
-    orderTagsEl.appendChild(tag);
+    orderTagsEl.appendChild(
+      createOrderIconSlot(req.key, {
+        done: req.done,
+        current: req.current,
+        target: req.target
+      })
+    );
   });
 
   if (prog.allRequirementsMet) {
-    const bunTag = document.createElement('span');
-    bunTag.className = 'order-tag ready-bun';
-    bunTag.textContent = t('readyTopBun');
-    orderTagsEl.appendChild(bunTag);
+    orderTagsEl.appendChild(createOrderIconSlot('topBun', { isReadyBun: true }));
   }
 
   if (animateSwap) {
@@ -1357,7 +1352,7 @@ function spawnNextConveyorItem() {
   activeFallingItems.push(itemObj);
 }
 
-// --- Market-to-Burger Launch Helpers (Tap Select & Slide Catch) ---
+// --- Market-to-Burger Launch Helpers ---
 function launchItemArrivalAnimation(item, fromSlideCatch = false) {
   if (item.mesh.userData.contactShadow) {
     item.mesh.userData.contactShadow.visible = false;
@@ -1419,39 +1414,36 @@ function handleSelectItemTap(item) {
   launchItemArrivalAnimation(item, false);
 }
 
-// --- Mistake Handling: Trash & Refresh ONLY the Failed Burger (Timer Keeps Running) ---
-function refreshCurrentBurgerAfterMistake(reason) {
+// --- Wrong Item / Early Top Bun Penalty (-3s, Keep Current Burger Intact) ---
+function applyWrongItemPenalty(reason, penaltySec = WRONG_PENALTY_SEC) {
   if (phase !== 'playing') return;
 
-  // Cancel any other in-flight taps so they don't immediately ruin the fresh bottom bun
-  magnetAnimations.forEach((m) => scene.remove(m.item.mesh));
-  magnetAnimations = [];
+  catchStreak = 0;
+  levelTimer = Math.max(0, levelTimer - penaltySec);
+  updateTimerUI();
+  flashTimerClass('penalty-flash', 520);
+
+  orderCardEl.classList.remove('card-penalty-shake');
+  void orderCardEl.offsetWidth;
+  orderCardEl.classList.add('card-penalty-shake');
+  if (cardShakeTimeout) clearTimeout(cardShakeTimeout);
+  cardShakeTimeout = setTimeout(() => {
+    orderCardEl.classList.remove('card-penalty-shake');
+  }, 320);
 
   soundEngine.playTrashFail();
-  triggerCameraShake(0.18);
-  spawnFloatText(t('trashed'), 'bad');
+  triggerCameraShake(0.11);
+  spawn3DBurst(new THREE.Vector3(handX, activeStackHeight + 0.16, currentHandZ), 0xef4444, 8, 1.5);
+  spawnFloatText(`-${penaltySec}s`, 'bad');
   showCustomerBubble(reason, 'bad');
 
-  hudHeartEl.textContent = '🗑️';
-  hudHeartEl.classList.add('broken');
-  if (mistakeBadgeTimeout) clearTimeout(mistakeBadgeTimeout);
-  mistakeBadgeTimeout = setTimeout(() => {
-    if (phase === 'playing') updateBurgerProgressBadge();
-  }, 650);
-
-  if (kitchen) {
-    flingStackTo(kitchen.trashTargetPos, true);
-    activeStackGroup = new THREE.Group();
-    stackLayerEntries = [];
-    chefHandGroup.add(activeStackGroup);
+  if (levelTimer <= 0) {
+    triggerLevelFail(t('failTimeout'), true);
   }
-
-  // Immediately reset the hand with a fresh bottom bun for the SAME exact burger order
-  resetHandWithBottomBun(true);
 }
 
-// --- Timeout Fail Flow (Only When the 1-Minute Clock Hits 0:00) ---
-function triggerTimeoutFail(reason) {
+// --- Full Level Fail (Spoiled / Burnt Hazard OR 0:00 Timeout) ---
+function triggerLevelFail(reason, isTimeout = false) {
   if (phase !== 'playing') return;
   phase = 'failing';
   soundEngine.setUrgent(false);
@@ -1461,14 +1453,20 @@ function triggerTimeoutFail(reason) {
   updateBuffPillsUI();
   if (kitchen && kitchen.laneHighlightMesh) kitchen.laneHighlightMesh.visible = false;
 
-  hudHeartEl.textContent = '⏰';
+  hudHeartEl.textContent = isTimeout ? '⏰' : '💔';
   hudHeartEl.classList.add('broken');
 
   magnetAnimations.forEach((m) => scene.remove(m.item.mesh));
   magnetAnimations = [];
 
-  soundEngine.playTimeOutFail();
-  spawnFloatText(t('timeUp'), 'bad');
+  if (isTimeout) {
+    soundEngine.playTimeOutFail();
+    spawnFloatText(t('timeUp'), 'bad');
+  } else {
+    soundEngine.playTrashFail();
+    triggerCameraShake(0.22);
+    spawnFloatText(t('trashed'), 'bad');
+  }
   showCustomerBubble(reason, 'bad');
 
   if (kitchen) {
@@ -1488,7 +1486,7 @@ function triggerTimeoutFail(reason) {
     if (gameMode === 'endless') {
       openEndlessResultModal(reason, endlessSummary);
     } else {
-      openCampaignResultModal(false, reason);
+      openCampaignResultModal(false, reason, null, isTimeout);
     }
   }, 780);
 }
@@ -1502,10 +1500,27 @@ function handleIngredientLanded(item) {
   }
 
   const scoreMultiplier = activeBuffs.turboRemaining > 0 ? 2 : 1;
+  const streakBonus = catchStreak >= 1 ? Math.min(125, catchStreak * 25) : 0;
   const evalRes = evaluateIngredientAction(currentOrder, currentBurgerLayers, item.type, {
-    scoreMultiplier
+    scoreMultiplier,
+    streakBonus
   });
 
+  // Duplicate recipe item -> NO penalty, do NOT stack onto the burger
+  if (evalRes.status === 'duplicate_ignored') {
+    soundEngine.playRepeatCatch(true);
+    spawn3DBurst(new THREE.Vector3(handX, activeStackHeight + 0.14, currentHandZ), 0xffffff, 5, 1.0);
+    spawnFloatText(evalRes.label, 'muted');
+    return;
+  }
+
+  // Wrong non-recipe item or early Top Bun -> -3s penalty, keep current burger intact
+  if (evalRes.status === 'wrong_ingredient_penalty' || evalRes.status === 'top_bun_fail') {
+    applyWrongItemPenalty(evalRes.reason, evalRes.penaltySec || WRONG_PENALTY_SEC);
+    return;
+  }
+
+  // Add piece onto stack (for spoiled hazard, valid catch, or winning top bun)
   const placed = createFoodMesh(item.type, { withShadow: true, stacked: true });
   placed.position.y = activeStackHeight;
   activeStackGroup.add(placed);
@@ -1520,48 +1535,39 @@ function handleIngredientLanded(item) {
   activeStackHeight += placed.userData.layerHeight;
   triggerDominoRipple();
 
-  if (
-    evalRes.status === 'spoiled_fail' ||
-    evalRes.status === 'wrong_ingredient_fail' ||
-    evalRes.status === 'excess_ingredient_fail' ||
-    evalRes.status === 'forbidden_fail' ||
-    evalRes.status === 'top_bun_fail'
-  ) {
-    refreshCurrentBurgerAfterMistake(evalRes.reason);
+  // Spoiled / burnt hazard -> trash burger & cancel the whole level
+  if (evalRes.status === 'spoiled_fail') {
+    triggerLevelFail(evalRes.reason, false);
     return;
   }
 
   currentBurgerLayers.push(item.type);
+  catchStreak += 1;
 
   if (evalRes.status === 'top_bun_win') {
     const prevTitleKey = currentOrder.titleKey;
     const serveTarget = kitchen ? kitchen.serveTargetPos : new THREE.Vector3(-4.55, 0.35, 4.25);
     spawn3DBurst(new THREE.Vector3(handX, activeStackHeight + 0.30, currentHandZ), 0xfde047, 14, 2.0);
 
-    // Clear remaining in-flight taps cleanly before spawning the next burger
     magnetAnimations.forEach((m) => scene.remove(m.item.mesh));
     magnetAnimations = [];
 
+    // Extra +15s every time a burger is completed
+    levelTimer = Math.min(300, levelTimer + BURGER_TIME_BONUS);
+    flashTimerClass('boost-flash', 650);
+    updateTimerUI();
+
     if (gameMode === 'endless') {
       burgersCompletedInRun += 1;
-      updateBurgerProgressBadge();
-
       const bonusPts = calculateServeBonus(levelTimer, scoreMultiplier, {
         isEndless: true,
         waveNumber: burgersCompletedInRun
       });
       addScore(bonusPts);
 
-      const bonusSec = currentLevelConfig.bonusSecPerBurger || 12;
-      levelTimer = Math.min(99, levelTimer + bonusSec);
-      orderTimerEl.classList.add('boost-flash');
-      if (timerFlashTimeout) clearTimeout(timerFlashTimeout);
-      timerFlashTimeout = setTimeout(() => orderTimerEl.classList.remove('boost-flash'), 650);
-      updateTimerUI();
-
       flingStackTo(serveTarget, false);
       soundEngine.playEndlessWaveUp();
-      spawnFloatText(t('endlessBonusFloat', { count: burgersCompletedInRun, sec: bonusSec }), 'gold');
+      spawnFloatText(`+${BURGER_TIME_BONUS}s  +${bonusPts}`, 'gold');
       showCustomerBubble(evalRes.quote, 'good');
 
       currentLevelConfig = getEndlessWaveConfig(burgersCompletedInRun + 1);
@@ -1571,9 +1577,7 @@ function handleIngredientLanded(item) {
       return;
     }
 
-    // Campaign Mode: 3 Exact Burgers per Level
     burgersCompletedInRun += 1;
-    updateBurgerProgressBadge();
 
     if (burgersCompletedInRun < BURGERS_PER_LEVEL) {
       const midBonus = calculateServeBonus(levelTimer, scoreMultiplier, { isFinalBurger: false });
@@ -1581,7 +1585,7 @@ function handleIngredientLanded(item) {
 
       flingStackTo(serveTarget, false);
       soundEngine.playEndlessWaveUp();
-      spawnFloatText(`🍔 ${burgersCompletedInRun}/${BURGERS_PER_LEVEL} +${midBonus}`, 'gold');
+      spawnFloatText(`🍔 ${burgersCompletedInRun}/${BURGERS_PER_LEVEL}  +${BURGER_TIME_BONUS}s`, 'gold');
       showCustomerBubble(evalRes.quote, 'good');
 
       currentOrder = generateLevelOrder(currentLevelConfig, { avoidTitleKey: prevTitleKey });
@@ -1619,7 +1623,7 @@ function handleIngredientLanded(item) {
       : `${BURGERS_PER_LEVEL}/${BURGERS_PER_LEVEL} burgers served with ${formatClock(levelTimer)} left!`;
 
     endScreenTimeout = setTimeout(() => {
-      openCampaignResultModal(true, reasonStr, resultInfo);
+      openCampaignResultModal(true, reasonStr, resultInfo, false);
     }, 760);
     return;
   }
@@ -1629,8 +1633,8 @@ function handleIngredientLanded(item) {
   }
 
   const landingPos = new THREE.Vector3(handX, activeStackHeight + 0.12, currentHandZ);
-  soundEngine.playRequirementHit(Math.max(0, (evalRes.completedReqCount || 1) - 1));
-  spawnFloatText(evalRes.label, 'gold');
+  soundEngine.playRequirementHit(Math.min(6, Math.max(0, catchStreak - 1)));
+  spawnFloatText(catchStreak >= 2 ? `${evalRes.label}  ×${catchStreak}` : evalRes.label, 'gold');
   spawn3DBurst(landingPos, 0xfde047, 8, 1.4);
 
   if (evalRes.becameReady) {
@@ -1656,6 +1660,8 @@ function hideAllOverlays() {
 function openOnboardingModal() {
   phase = 'onboarding';
   clearLevelEntities();
+  clearBurgerStackGroup();
+  chefHandGroup.visible = false;
   hideAllOverlays();
   hudEl.classList.add('hidden');
   onboardingChoice = settings.controlMode;
@@ -1664,7 +1670,6 @@ function openOnboardingModal() {
 
   applyChapterThemeForLevel(1);
   applyLanguageToDOM();
-  startShowcaseLoop();
   modalOnboarding.classList.remove('hidden');
   startRenderLoop();
 }
@@ -1672,6 +1677,8 @@ function openOnboardingModal() {
 function openHomeScreen(playSwoop = false) {
   phase = 'home';
   clearLevelEntities();
+  clearBurgerStackGroup();
+  chefHandGroup.visible = false;
   hideAllOverlays();
   hudEl.classList.add('hidden');
   customerBubble.classList.add('hidden');
@@ -1693,8 +1700,6 @@ function openHomeScreen(playSwoop = false) {
     soundEngine.playUiClick();
     startLevel(playTarget);
   };
-
-  startShowcaseLoop();
 
   if (playSwoop) {
     introSwoopProgress = 0;
@@ -1780,7 +1785,6 @@ function renderLevelsModal() {
   }
 }
 
-// --- Start 200-Level Campaign (3 Exact Burgers in 60s) or Endless Rush ---
 function startLevel(levelNumber) {
   clearLevelEntities();
   hideAllOverlays();
@@ -1791,6 +1795,7 @@ function startLevel(levelNumber) {
   gameMode = 'campaign';
   lastPlayedLevel = levelNumber;
   burgersCompletedInRun = 0;
+  catchStreak = 0;
   currentLevelConfig = getLevelConfig(levelNumber);
   applyChapterThemeForLevel(levelNumber);
 
@@ -1809,12 +1814,12 @@ function startLevel(levelNumber) {
   targetHandX = 0;
   currentHandZ = settings.controlMode === 'slide' ? SLIDE_HAND_Z : SELECT_HAND_Z;
   chefHandGroup.position.set(0, 0.14, currentHandZ);
+  chefHandGroup.visible = true;
 
-  updateBurgerProgressBadge();
-  customerBubble.classList.add('hidden');
   hudEl.classList.remove('hidden');
-
+  customerBubble.classList.add('hidden');
   phase = 'playing';
+  updateBurgerProgressBadge();
   resetBuffs();
   updateControlModeVisuals();
   resetHandWithBottomBun(true);
@@ -1836,6 +1841,7 @@ function startEndlessMode() {
 
   gameMode = 'endless';
   burgersCompletedInRun = 0;
+  catchStreak = 0;
   currentLevelConfig = getEndlessWaveConfig(1);
   applyChapterThemeById(currentLevelConfig.chapterId);
 
@@ -1854,12 +1860,12 @@ function startEndlessMode() {
   targetHandX = 0;
   currentHandZ = settings.controlMode === 'slide' ? SLIDE_HAND_Z : SELECT_HAND_Z;
   chefHandGroup.position.set(0, 0.14, currentHandZ);
+  chefHandGroup.visible = true;
 
-  updateBurgerProgressBadge();
-  customerBubble.classList.add('hidden');
   hudEl.classList.remove('hidden');
-
+  customerBubble.classList.add('hidden');
   phase = 'playing';
+  updateBurgerProgressBadge();
   resetBuffs();
   updateControlModeVisuals();
   resetHandWithBottomBun(true);
@@ -1909,6 +1915,7 @@ function openSettingsModal(returnTo) {
 
 function closeSettingsModal() {
   soundEngine.playUiClick();
+  closeIngredientsGuide();
   modalSettings.classList.add('hidden');
   if (settingsReturnTarget === 'pause') {
     modalPause.classList.remove('hidden');
@@ -1958,7 +1965,7 @@ function animateStarReveal(starsEarned) {
   }
 }
 
-function openCampaignResultModal(won, reasonText, resultInfo = null) {
+function openCampaignResultModal(won, reasonText, resultInfo = null, isTimeout = false) {
   phase = 'result';
   hudEl.classList.add('hidden');
   modalPause.classList.add('hidden');
@@ -2015,7 +2022,7 @@ function openCampaignResultModal(won, reasonText, resultInfo = null) {
 
     resultBadge.textContent = t('resFailedBadge', { level: currentLevelConfig.level });
     resultBadge.className = 'modal-badge fail';
-    resultIcon.textContent = '⏰';
+    resultIcon.textContent = isTimeout ? '⏰' : '🗑️';
     resultTitle.textContent = t('resFailTitle');
     resultReason.textContent = reasonText;
 
@@ -2072,7 +2079,7 @@ function openEndlessResultModal(reasonText, summary) {
   modalResult.classList.remove('hidden');
 }
 
-// --- Dual Control Input ('select' | 'slide') + Interactive Home Burger Tap ---
+// --- Dual Control Input ('select' | 'slide') ---
 const raycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2();
 let activeSlidePointerId = null;
@@ -2105,14 +2112,6 @@ window.addEventListener('pointerdown', (e) => {
     e.target.closest('.modal-card') ||
     e.target.closest('#modal-ingredients')
   ) {
-    return;
-  }
-
-  if (phase === 'home') {
-    showcaseState.tapBounce = 1.0;
-    triggerDominoRipple();
-    soundEngine.playShowcaseBounce();
-    spawn3DBurst(new THREE.Vector3(0, 0.35 + showcaseState.height * 0.7, SELECT_HAND_Z), 0xfde047, 8, 1.4);
     return;
   }
 
@@ -2322,7 +2321,6 @@ function animate(now) {
   const isActiveGameplay = phase === 'playing' || phase === 'winning' || phase === 'failing';
   const deltaMs = now - lastRenderTime;
 
-  // Throttle non-gameplay screens (Home / Onboarding / Result / Splash) to 30 FPS to keep phone cool
   if (!isActiveGameplay && deltaMs < MENU_FRAME_MS - 1.5) {
     return;
   }
@@ -2368,9 +2366,7 @@ function animate(now) {
     kitchen.updateBelt(dt, activeSpeed, elapsed);
   }
 
-  if (phase === 'home' || phase === 'onboarding') {
-    updateShowcaseLoop(dt, elapsed);
-  } else {
+  if (phase !== 'home' && phase !== 'onboarding') {
     const desiredZ = settings.controlMode === 'slide' ? SLIDE_HAND_Z : SELECT_HAND_Z;
     currentHandZ += (desiredZ - currentHandZ) * (1 - Math.exp(-12 * dt));
     chefHandGroup.position.z = currentHandZ;
@@ -2425,7 +2421,7 @@ function animate(now) {
     pr.mesh.material.opacity = (1 - r) * 0.88;
   }
 
-  // Market-to-Burger Arrival Animations (Bottle Tip-and-Squeeze / Mid-Air Slice / Sear Pop)
+  // Market-to-Burger Arrival Animations
   for (let i = magnetAnimations.length - 1; i >= 0; i--) {
     const mag = magnetAnimations[i];
     mag.t += dt / mag.duration;
@@ -2591,7 +2587,7 @@ function animate(now) {
     if (levelTimer <= 0) {
       levelTimer = 0;
       updateTimerUI();
-      triggerTimeoutFail(t('failTimeout'));
+      triggerLevelFail(t('failTimeout'), true);
     } else {
       updateTimerUI();
     }
@@ -2696,14 +2692,14 @@ function animate(now) {
 async function bootGame() {
   try {
     const startMs = performance.now();
+    injectIconTicketStyles();
 
     initIngredientsGuide({
       onClickSound: () => {
         soundEngine.init();
         soundEngine.playUiClick();
       },
-      homeAnchorBtn: btnHomeLevels,
-      pauseAnchorBtn: btnPauseSettings
+      settingsAnchorBtn: btnResetProgress
     });
 
     applyLanguageToDOM();
@@ -2711,6 +2707,7 @@ async function bootGame() {
     splashStatus.textContent = t('splashBuilding');
 
     const manifest = await loadAssetManifest();
+    manifestBeltSprites = { ...(manifest?.textures?.beltSprites || {}) };
     const initialChapter = getChapterForLevel(progress.unlockedLevel);
 
     let modelProg = 0;
@@ -2731,6 +2728,7 @@ async function bootGame() {
     splashStatus.textContent = t('splashPreheating');
 
     kitchen = buildKitchenEnvironment(scene, LANES, initialChapter.theme, initialChapter.arch);
+    chefHandGroup.visible = false;
     applyChapterThemeForLevel(progress.unlockedLevel);
     updateControlModeVisuals();
     renderer.render(scene, camera);
