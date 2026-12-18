@@ -83,7 +83,7 @@ const STACK_SPRITE_SPECS = {
   friedEgg:         { width: 1.14, maxH: 0.66, layerHeight: 0.088 },
   onionRings:       { width: 1.12, maxH: 0.66, layerHeight: 0.095 },
   hashBrown:        { width: 1.13, maxH: 0.66, layerHeight: 0.110 },
-  caramelizedOnion: { width: 1.11, maxH: 0.64, layerHeight: 0.078 },
+  caramelizedOnion: { width: 1.11, maxH: 0.56, layerHeight: 0.060 },
   lettuce:          { width: 1.20, maxH: 0.66, layerHeight: 0.078 },
   arugula:          { width: 1.18, maxH: 0.65, layerHeight: 0.068 },
   spinach:          { width: 1.17, maxH: 0.65, layerHeight: 0.066 },
