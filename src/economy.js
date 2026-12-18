@@ -28,7 +28,6 @@ const SAUCE_KEYS = [
   'sriracha', 'garlicMayo', 'honeyMustard', 'truffleMayo'
 ];
 
-// Progressive ingredient unlock tiers (simple early levels -> full gourmet roster later)
 const TIER_UNLOCKS = [
   {
     minLevel: 1,
@@ -57,9 +56,8 @@ const TIER_UNLOCKS = [
   }
 ];
 
-// Curated culinary burger recipes grouped by difficulty
 const RECIPES = [
-  // --- Tier 1: Levels 1+ (2-3 exact items, fast & intuitive) ---
+  // Tier 1: Levels 1+ (2-3 exact items)
   {
     id: 'classic_cheese',
     minLevel: 1,
@@ -101,7 +99,7 @@ const RECIPES = [
     reqs: [{ key: 'chicken', target: 1 }, { key: 'cheese', target: 1 }, { key: 'tomato', target: 1 }]
   },
 
-  // --- Tier 2: Levels 6+ (3-4 exact items, bacon/sausage/bbq/onion) ---
+  // Tier 2: Levels 6+ (3-4 exact items)
   {
     id: 'bbq_bacon',
     minLevel: 6,
@@ -135,7 +133,7 @@ const RECIPES = [
     reqs: [{ key: 'chicken', target: 1 }, { key: 'onion', target: 1 }, { key: 'lettuce', target: 1 }, { key: 'bbq', target: 1 }]
   },
 
-  // --- Tier 3: Levels 16+ (4 items, fish/egg/onion rings/swiss/ranch) ---
+  // Tier 3: Levels 16+ (4 items)
   {
     id: 'crispy_fish',
     minLevel: 16,
@@ -169,7 +167,7 @@ const RECIPES = [
     reqs: [{ key: 'patty', target: 1 }, { key: 'onionRings', target: 1 }, { key: 'cheese', target: 1 }, { key: 'bbq', target: 1 }]
   },
 
-  // --- Tier 4: Levels 31+ (4-5 items, salmon/halloumi/spicy/mushroom/garlic) ---
+  // Tier 4: Levels 31+ (4-5 items)
   {
     id: 'grilled_salmon',
     minLevel: 31,
@@ -211,7 +209,7 @@ const RECIPES = [
     reqs: [{ key: 'patty', target: 1 }, { key: 'hashBrown', target: 1 }, { key: 'friedEgg', target: 1 }, { key: 'cheese', target: 1 }, { key: 'ketchup', target: 1 }]
   },
 
-  // --- Tier 5: Levels 51+ (5-6 items, gourmet truffle/avocado/caramelized/roasted pepper) ---
+  // Tier 5: Levels 51+ (5-6 items)
   {
     id: 'truffle_gourmet',
     minLevel: 51,
@@ -319,7 +317,6 @@ function buildProceduralOrder(levelNumber, goods) {
   const doubleProtein = levelNumber >= 45 && (mainProtein === 'patty' || mainProtein === 'chicken') && Math.random() < 0.28;
   reqs.push({ key: mainProtein, target: doubleProtein ? 2 : 1 });
 
-  // Target distinct items scales smoothly with level
   const targetDistinct = levelNumber < 12 ? 3 : levelNumber < 35 ? 4 : levelNumber < 85 ? 5 : 6;
 
   if (cheeses.length > 0 && reqs.length < targetDistinct && Math.random() < 0.80) {
@@ -336,14 +333,12 @@ function buildProceduralOrder(levelNumber, goods) {
     }
   }
 
-  // Always pair with 1 sauce
   if (sauces.length > 0 && reqs.length < targetDistinct) {
     const sc = pickRandom(sauces);
     used.add(sc);
     reqs.push({ key: sc, target: 1 });
   }
 
-  // Fill remaining slots with fresh veggies
   const shuffledVeggies = [...veggies].sort(() => Math.random() - 0.5);
   for (const v of shuffledVeggies) {
     if (reqs.length >= targetDistinct) break;
@@ -386,10 +381,8 @@ export function generateLevelOrder(levelConfig, opts = {}) {
   );
 
   let chosen;
-  // Early levels stick closely to curated classic burgers; mid/late mix in procedural specials
   const useProcedural = eligible.length === 0 || (lvl >= 25 && Math.random() < 0.38);
   if (!useProcedural) {
-    // On Level 1-3, keep the very first burgers super clean & 2-3 ingredients
     if (lvl <= 3) {
       const starter = eligible.filter((r) => r.reqs.length <= 3);
       chosen = pickRandom(starter.length > 0 ? starter : eligible);
@@ -400,7 +393,6 @@ export function generateLevelOrder(levelConfig, opts = {}) {
     chosen = buildProceduralOrder(lvl, goods);
   }
 
-  // Hazard spawn rate ramps cleanly from 8% on Level 1 to 20% in late chapters
   const hazardChance = Math.min(0.20, 0.08 + lvl * 0.0008);
 
   return {
@@ -462,9 +454,10 @@ export function calculateServeBonus(levelTimer, scoreMultiplier = 1, opts = {}) 
 export function evaluateIngredientAction(order, addedKeys = [], itemType, opts = {}) {
   const isTr = getLang() === 'tr';
   const mult = Math.max(1, Number(opts.scoreMultiplier) || 1);
+  const streakBonus = Math.max(0, Number(opts.streakBonus) || 0);
   const itemName = tIngredient(itemType);
 
-  // 1. Spoiled or burnt hazard -> immediate burger fail
+  // 1. Spoiled or burnt hazard -> trash burger & cancel the whole level
   if (isSpoiledKey(itemType)) {
     return {
       status: 'spoiled_fail',
@@ -475,59 +468,60 @@ export function evaluateIngredientAction(order, addedKeys = [], itemType, opts =
 
   const progBefore = getOrderProgress(order, addedKeys);
 
-  // 2. Top Bun -> completes burger ONLY if every exact requirement is fulfilled
+  // 2. Top Bun -> finish burger if ready, otherwise -3s penalty (keep burger)
   if (itemType === 'topBun') {
     if (progBefore.allRequirementsMet) {
       return {
         status: 'top_bun_win',
-        points: Math.round(150 * mult),
+        points: Math.round((150 + streakBonus) * mult),
         quote: isTr ? pickRandom(WIN_QUOTES_TR) : pickRandom(WIN_QUOTES_EN)
       };
     }
     return {
       status: 'top_bun_fail',
+      penaltySec: 3,
       points: 0,
       reason: isTr
-        ? 'Malzemeler bitmeden üst ekmek koydun!'
-        : 'Added top bun before finishing the recipe!'
+        ? 'Önce eksikleri tamamla! (-3sn)'
+        : 'Finish the ingredients first! (-3s)'
     };
   }
 
-  // 3. Exact-match check: ingredient MUST be in the recipe
+  // 3. Wrong non-recipe ingredient -> -3s penalty (keep burger, don't add)
   const req = (order?.requirements || []).find((r) => r.key === itemType);
   if (!req) {
     return {
-      status: 'wrong_ingredient_fail',
+      status: 'wrong_ingredient_penalty',
+      penaltySec: 3,
       points: 0,
       reason: isTr
-        ? `Siparişte yok: ${itemName}!`
-        : `Not in this order: ${itemName}!`
+        ? `Siparişte yok: ${itemName}! (-3sn)`
+        : `Not in this order: ${itemName}! (-3s)`
     };
   }
 
-  // 4. Exact-count check: catching MORE than requested -> burger fail
+  // 4. Same recipe ingredient tapped again after reaching target -> NO penalty, ignore cleanly
   const counts = countByKey(addedKeys);
   const currentCount = counts[itemType] || 0;
   if (currentCount >= req.target) {
     return {
-      status: 'excess_ingredient_fail',
+      status: 'duplicate_ignored',
+      penaltySec: 0,
       points: 0,
-      reason: isTr
-        ? `Fazla malzeme: ${itemName}!`
-        : `Too much ${itemName}!`
+      label: isTr ? `✓ ${itemName}` : `✓ ${itemName}`
     };
   }
 
-  // 5. Valid exact ingredient catch!
+  // 5. Valid needed ingredient catch
   const nextAdded = [...addedKeys, itemType];
   const progAfter = getOrderProgress(order, nextAdded);
   const completedReqCount = progAfter.requirements.filter((r) => r.done).length;
-  const pts = Math.round(120 * mult);
+  const pts = Math.round((120 + streakBonus) * mult);
 
   return {
     status: 'requirement_hit',
     points: pts,
-    label: `+${pts} ${itemName}`,
+    label: `+${pts}`,
     completedReqCount,
     becameReady: !progBefore.allRequirementsMet && progAfter.allRequirementsMet,
     isRepeat: false,
@@ -535,10 +529,6 @@ export function evaluateIngredientAction(order, addedKeys = [], itemType, opts =
   };
 }
 
-/**
- * Used by Cleanse Joker to zap bad items currently rolling on the belt.
- * Zaps spoiled/burnt hazards and wrong (non-recipe) decoys, never zapping needed items or Top Bun.
- */
 export function isBadForOrder(order, itemType) {
   if (!itemType || itemType === 'topBun' || itemType === 'bottomBun' || isJokerKey(itemType)) {
     return false;
@@ -562,7 +552,6 @@ export function pickNextSpawnIngredient({
 }) {
   const lvl = Math.max(1, Number(levelConfig?.level) || 1);
 
-  // 1. Occasional 3D Platform Joker Pickup
   if (jokerSpawnAllowed && Math.random() < 0.075) {
     const jokerPool = [];
     if (levelTimer <= 32) jokerPool.push('jokerTime', 'jokerTime');
@@ -584,7 +573,6 @@ export function pickNextSpawnIngredient({
   const allReady = missingReqs.length === 0;
   const topBunOnBelt = activeBeltKeys.includes('topBun');
 
-  // 2. Ready for Top Bun -> guarantee Top Bun arrives promptly so 3 burgers fit smoothly in 60s
   if (allReady) {
     if (!topBunOnBelt && Math.random() < 0.62) {
       return 'topBun';
@@ -594,7 +582,6 @@ export function pickNextSpawnIngredient({
     }
   }
 
-  // 3. Spoiled / Burnt hazard (suppressed during Cleanse Joker)
   const hazards = order?.allowedHazards || SPOILED_KEYS;
   const hazardRate = cleanActive ? 0 : (order?.hazardChance ?? 0.12);
   if (hazards.length > 0 && Math.random() < hazardRate) {
@@ -602,7 +589,6 @@ export function pickNextSpawnIngredient({
     return pickRandom(freshHaz.length > 0 ? freshHaz : hazards);
   }
 
-  // 4. Needed recipe ingredients (high reliability so player never gets starved by RNG)
   const needChance = lvl <= 10 ? 0.64 : lvl <= 35 ? 0.58 : 0.52;
   if (missingReqs.length > 0 && Math.random() < needChance) {
     const notOnBelt = missingReqs.filter((k) => !activeBeltKeys.includes(k));
@@ -613,7 +599,6 @@ export function pickNextSpawnIngredient({
     return pickRandom(notNearTop.length > 0 ? notNearTop : missingReqs);
   }
 
-  // 5. Decoys (tempting wrong proteins, wrong cheeses/sauces, or early Top Bun)
   if (!allReady && !topBunOnBelt && Math.random() < 0.14) {
     return 'topBun';
   }
