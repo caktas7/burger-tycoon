@@ -5,8 +5,15 @@ export const CUSTOMER_THEMES = {
     key: 'dino',
     nameTr: 'Dinozor',
     nameEn: 'Dino',
-    roomImg: './textures/sprites/room_dino.jpg',
-    roomFallbackImg: './textures/sprites/room_dino.png',
+    roomCandidates: [
+      './textures/sprites/room_dino.jpg',
+      './textures/sprites/room_dino.jpeg',
+      './textures/sprites/room_dino.png',
+      './textures/sprites/room_dino.jpg.jpeg',
+      './textures/sprites/room_dino.JPG',
+      './textures/room_dino.jpg',
+      './textures/room_dino.jpeg'
+    ],
     idleImg: './textures/sprites/dino_idle.png',
     happyImg: './textures/sprites/dino_happy.png',
     angryImg: './textures/sprites/dino_angry.png',
@@ -22,8 +29,15 @@ export const CUSTOMER_THEMES = {
     key: 'robot',
     nameTr: 'Robot',
     nameEn: 'Robot',
-    roomImg: './textures/sprites/room_robot.jpg',
-    roomFallbackImg: './textures/sprites/room_robot.png',
+    roomCandidates: [
+      './textures/sprites/room_robot.jpg',
+      './textures/sprites/room_robot.jpeg',
+      './textures/sprites/room_robot.png',
+      './textures/sprites/room_robot.jpg.jpeg',
+      './textures/sprites/room_robot.JPG',
+      './textures/room_robot.jpg',
+      './textures/room_robot.jpeg'
+    ],
     idleImg: './textures/sprites/robot_idle.png',
     happyImg: './textures/sprites/robot_happy.png',
     angryImg: './textures/sprites/robot_angry.png',
@@ -82,6 +96,7 @@ export function getLevelCustomerPlan(levelNumber, gameMode = 'campaign') {
 
 let stageRootEl = null;
 let roomBgImgEl = null;
+let roomDiagEl = null;
 let seatsRowEl = null;
 let counterLedgeEl = null;
 let counterBarsRowEl = null;
@@ -109,7 +124,7 @@ function injectStyles() {
       display: none !important;
     }
     body.live-counter-active #hud {
-      z-index: 260;
+      z-index: 280 !important;
       pointer-events: none;
     }
     body.live-counter-active #hud button {
@@ -118,7 +133,7 @@ function injectStyles() {
     body.live-counter-active #customer-bubble {
       top: calc(clamp(236px, 37vh, 336px) + 10px) !important;
       bottom: auto !important;
-      z-index: 280 !important;
+      z-index: 290 !important;
     }
 
     /* Real Full-Width Restaurant Dining Room Window */
@@ -127,38 +142,66 @@ function injectStyles() {
       top: 0;
       left: 0;
       right: 0;
+      width: 100vw;
       height: clamp(236px, 37vh, 336px);
-      z-index: 190;
+      z-index: 240;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
+      background: linear-gradient(180deg, #4b2615 0%, #2b160c 100%);
       font-family: system-ui, -apple-system, Roboto, sans-serif;
       box-shadow: 0 10px 26px rgba(0, 0, 0, 0.58);
       user-select: none;
       -webkit-tap-highlight-color: transparent;
+    }
+    #customer-counter-stage.robot-bg {
+      background: linear-gradient(180deg, #0f293a 0%, #0b1320 100%);
     }
     #customer-counter-stage.hidden {
       display: none !important;
     }
 
     .cc-room-bg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center 42%;
-      z-index: 1;
-      pointer-events: none;
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      max-width: none !important;
+      display: block !important;
+      opacity: 1 !important;
+      object-fit: cover !important;
+      object-position: center 42% !important;
+      z-index: 1 !important;
+      pointer-events: none !important;
     }
     .cc-room-vignette {
       position: absolute;
-      inset: 0;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
       z-index: 2;
       pointer-events: none;
       background:
-        linear-gradient(180deg, rgba(14, 9, 6, 0.62) 0%, rgba(14, 9, 6, 0.12) 28%, rgba(14, 9, 6, 0.04) 72%, rgba(14, 9, 6, 0.42) 100%);
+        linear-gradient(180deg, rgba(14, 9, 6, 0.42) 0%, rgba(14, 9, 6, 0.06) 30%, rgba(14, 9, 6, 0.02) 74%, rgba(14, 9, 6, 0.30) 100%);
+    }
+    .cc-room-diag {
+      position: absolute;
+      bottom: 34px;
+      left: 8px;
+      z-index: 20;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(185, 28, 28, 0.92);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      pointer-events: none;
+    }
+    .cc-room-diag.hidden {
+      display: none !important;
     }
 
     /* Customers Sitting Inside the Room Behind the Counter */
@@ -278,7 +321,7 @@ function injectStyles() {
       pointer-events: none;
     }
 
-    /* Real Comic Speech Bubble Floating Beside the Customer */
+    /* Comic Speech Bubble Floating Beside the Customer */
     .cc-speech-bubble {
       position: relative;
       align-self: center;
@@ -321,7 +364,8 @@ function injectStyles() {
       border-right: 7px solid #fffcf2;
     }
 
-    .cc-seats-row.two-seats .cc-diner-slot {
+    .cc-seats-row.two-seats .cc-diner-slot,
+    .cc-seats-row.three-seats .cc-diner-slot {
       flex-direction: column-reverse;
       align-items: center;
       justify-content: flex-start;
@@ -331,11 +375,6 @@ function injectStyles() {
       margin: 0 0 4px 0;
       max-width: 96%;
       padding: 4px 5px;
-    }
-    .cc-seats-row.three-seats .cc-diner-slot {
-      flex-direction: column-reverse;
-      align-items: center;
-      justify-content: flex-start;
     }
     .cc-seats-row.two-seats .cc-speech-bubble::before,
     .cc-seats-row.three-seats .cc-speech-bubble::before {
@@ -746,6 +785,9 @@ export function initCustomerCounter({ getBeltSpriteUrl, onSelectSeat, onDrinkTap
     const vignette = document.createElement('div');
     vignette.className = 'cc-room-vignette';
 
+    roomDiagEl = document.createElement('div');
+    roomDiagEl.className = 'cc-room-diag hidden';
+
     seatsRowEl = document.createElement('div');
     seatsRowEl.className = 'cc-seats-row';
 
@@ -759,7 +801,7 @@ export function initCustomerCounter({ getBeltSpriteUrl, onSelectSeat, onDrinkTap
     statusTagEl.className = 'cc-status-tag';
 
     counterLedgeEl.append(counterBarsRowEl, statusTagEl);
-    stageRootEl.append(roomBgImgEl, vignette, seatsRowEl, counterLedgeEl);
+    stageRootEl.append(roomBgImgEl, vignette, roomDiagEl, seatsRowEl, counterLedgeEl);
     document.body.appendChild(stageRootEl);
   }
 
@@ -829,17 +871,34 @@ function makeIconSlot(imgSrc, { done = false, current = 0, target = 1, isReadyBu
 }
 
 function setRoomBackground(theme) {
-  if (!roomBgImgEl) return;
-  if (roomBgImgEl.dataset.themeKey === theme.key) return;
+  if (!roomBgImgEl || !stageRootEl) return;
+  stageRootEl.classList.toggle('robot-bg', theme.key === 'robot');
+
+  if (roomBgImgEl.dataset.themeKey === theme.key && roomBgImgEl.dataset.loaded === '1') return;
+
+  const candidates = theme.roomCandidates || [`./textures/sprites/room_${theme.key}.jpg`];
+  let idx = 0;
+
   roomBgImgEl.dataset.themeKey = theme.key;
+  roomBgImgEl.dataset.loaded = '0';
+  if (roomDiagEl) roomDiagEl.classList.add('hidden');
+
+  roomBgImgEl.onload = () => {
+    roomBgImgEl.dataset.loaded = '1';
+    if (roomDiagEl) roomDiagEl.classList.add('hidden');
+  };
+
   roomBgImgEl.onerror = () => {
-    if (roomBgImgEl.dataset.triedFallback !== '1') {
-      roomBgImgEl.dataset.triedFallback = '1';
-      roomBgImgEl.src = theme.roomFallbackImg;
+    idx += 1;
+    if (idx < candidates.length) {
+      roomBgImgEl.src = candidates[idx];
+    } else if (roomDiagEl) {
+      roomDiagEl.textContent = `ROOM IMG FAIL: room_${theme.key}.jpg`;
+      roomDiagEl.classList.remove('hidden');
     }
   };
-  roomBgImgEl.dataset.triedFallback = '0';
-  roomBgImgEl.src = theme.roomImg;
+
+  roomBgImgEl.src = candidates[0];
 }
 
 export function renderCustomerCounter({
@@ -861,7 +920,7 @@ export function renderCustomerCounter({
   counterLedgeEl.classList.toggle('robot-theme', themeKey === 'robot');
 
   if (isBoss) {
-    statusTagEl.textContent = isTr ? '👑 BOSS' : '👑 BOSS';
+    statusTagEl.textContent = '👑 BOSS';
   } else if (gameMode === 'endless') {
     statusTagEl.textContent = `♾️ ${completedCount}`;
   } else {
@@ -957,7 +1016,6 @@ export function renderCustomerCounter({
     });
     seatsRowEl.appendChild(slot);
 
-    // Patience meter mounted cleanly on the physical counter ledge directly beneath the customer
     const pWrap = document.createElement('div');
     pWrap.className = `cc-patience-wrap${isActive ? ' active' : ''}`;
     const pFill = document.createElement('div');
