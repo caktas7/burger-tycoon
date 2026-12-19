@@ -55,6 +55,19 @@ import {
   closeIngredientsGuide,
   isIngredientsGuideOpen
 } from './ingredientsGuide.js';
+import {
+  CUSTOMER_THEMES,
+  getLevelCustomerPlan,
+  initCustomerCounter,
+  showCustomerCounter,
+  renderCustomerCounter,
+  updateCustomerPatienceUI,
+  flashSeatPenalty,
+  renderDrinkStation,
+  spawnDrinkFlyAnimation,
+  hideDestructionOverlay,
+  playDestructionSequence
+} from './customerCounter.js';
 
 // --- On-Screen Startup / Runtime Diagnostics ---
 function showFatalError(label, err) {
@@ -83,10 +96,10 @@ const SLIDE_HAND_Z = 3.16;
 const SLIDE_CLAMP_X = 2.32;
 const SLIDE_CATCH_RADIUS = 0.82;
 
-const BURGERS_PER_LEVEL = 3;
-const CAMPAIGN_TIME_LIMIT = 60;
-const BURGER_TIME_BONUS = 15;
+const BURGER_PATIENCE_BONUS = 15;
+const DRINK_PATIENCE_BONUS = 8;
 const WRONG_PENALTY_SEC = 3;
+const DRINK_POUR_SECONDS = 2.2;
 const MAX_PIXEL_RATIO = 1.35;
 const MENU_FRAME_MS = 1000 / 30;
 
@@ -124,104 +137,6 @@ function getBeltSpriteUrl(key) {
   return rel.startsWith('./') || rel.startsWith('/') ? rel : `./textures/${rel}`;
 }
 
-function injectIconTicketStyles() {
-  if (document.getElementById('icon-ticket-styles')) return;
-  const style = document.createElement('style');
-  style.id = 'icon-ticket-styles';
-  style.textContent = `
-    #order-card {
-      padding: 8px 10px 9px !important;
-      gap: 6px !important;
-    }
-    #order-title {
-      display: none !important;
-    }
-    #order-tags.icon-ticket-row {
-      display: flex !important;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      margin-top: 2px;
-    }
-    .order-icon-slot {
-      position: relative;
-      width: 50px;
-      height: 50px;
-      border-radius: 13px;
-      background: rgba(255, 250, 238, 0.94);
-      border: 2.5px solid rgba(180, 120, 45, 0.55);
-      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 4px;
-      box-sizing: border-box;
-      transition: transform 0.16s ease, opacity 0.16s ease, border-color 0.16s ease;
-    }
-    .order-icon-slot img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      pointer-events: none;
-    }
-    .order-icon-slot.done {
-      opacity: 0.48;
-      border-color: #16a34a;
-      background: rgba(220, 252, 231, 0.88);
-    }
-    .order-icon-slot.done img {
-      filter: grayscale(0.45);
-    }
-    .order-icon-slot.ready-bun {
-      border-color: #16a34a;
-      background: #fef9c3;
-      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.42), 0 4px 12px rgba(22, 163, 74, 0.35);
-      animation: topBunPulse 0.72s ease-in-out infinite alternate;
-    }
-    .order-icon-badge {
-      position: absolute;
-      top: -6px;
-      right: -6px;
-      min-width: 19px;
-      height: 19px;
-      padding: 0 4px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 900;
-      line-height: 19px;
-      text-align: center;
-      color: #fff;
-      background: #d97706;
-      border: 1.5px solid #fffbeb;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.28);
-    }
-    .order-icon-badge.done {
-      background: #16a34a;
-    }
-    #order-timer.penalty-flash {
-      color: #fff !important;
-      background: #dc2626 !important;
-      transform: scale(1.14);
-      transition: transform 0.14s ease, background 0.14s ease;
-    }
-    #order-card.card-penalty-shake {
-      animation: ticketShake 0.28s ease;
-      border-color: #ef4444 !important;
-    }
-    @keyframes topBunPulse {
-      from { transform: scale(1.0); }
-      to { transform: scale(1.11); }
-    }
-    @keyframes ticketShake {
-      0%, 100% { transform: translateX(0); }
-      25% { transform: translateX(-6px); }
-      65% { transform: translateX(6px); }
-    }
-  `;
-  document.head.appendChild(style);
-}
-
 // --- Persistent Progress & Settings (Turkish Default) ---
 let progress = loadProgress();
 let settings = loadSettings();
@@ -238,11 +153,22 @@ let lastPlayedLevel = progress.unlockedLevel;
 let onboardingChoice = settings.controlMode;
 
 let currentLevelConfig = getLevelConfig(progress.unlockedLevel);
-let currentOrder = null;
-let currentBurgerLayers = [];
-let burgersCompletedInRun = 0;
+let levelPlan = getLevelCustomerPlan(progress.unlockedLevel, 'campaign');
+
+// Live Customer Counter State
+let customerSeats = [];
+let activeSeatId = null;
+let seatIdCounter = 0;
+let ordersSpawnedInRun = 0;
+let ordersCompletedInRun = 0;
+let seatSpawnDelay = 0;
+let lastOrderTitleKey = '';
+
+// Drink Dispenser State ('idle' | 'pouring' | 'ready')
+let drinkState = 'idle';
+let drinkFillProgress = 0;
+
 let catchStreak = 0;
-let levelTimer = CAMPAIGN_TIME_LIMIT;
 let runScore = 0;
 let spawnTimer = 0.30;
 let jokerCooldown = 5.5;
@@ -271,8 +197,6 @@ let flyingAnimations = [];
 let bubbleTimeout = null;
 let toastTimeout = null;
 let endScreenTimeout = null;
-let timerFlashTimeout = null;
-let cardShakeTimeout = null;
 let starRevealTimers = [];
 
 // Render Loop Pacing (30 FPS menu, 60 FPS gameplay, 0 FPS paused/background)
@@ -329,12 +253,6 @@ const hudScoreEl = document.getElementById('hud-score');
 const hudX2Badge = document.getElementById('hud-x2-badge');
 const btnMute = document.getElementById('btn-mute');
 const btnPause = document.getElementById('btn-pause');
-
-const orderCardEl = document.getElementById('order-card');
-const orderBadgeEl = document.getElementById('order-badge');
-const orderTitleEl = document.getElementById('order-title');
-const orderTimerEl = document.getElementById('order-timer');
-const orderTagsEl = document.getElementById('order-tags');
 
 const pillJokerTurbo = document.getElementById('pill-joker-turbo');
 const pillJokerClean = document.getElementById('pill-joker-clean');
@@ -787,6 +705,26 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // --- Chapter 3D Architecture, Theme & HDRI Switcher ---
+function applyThemeForGameplay(levelNumber, themeKey) {
+  if (!kitchen) return;
+  // Visually distinguish Dino Diner (warm Food Truck / Brick) vs Robot Cyber Diner (Chrome Neon)
+  if (themeKey === 'robot') {
+    const ch = CHAPTERS.find((c) => c.id === 2) || CHAPTERS[0];
+    const title = getLang() === 'tr' ? 'ROBOT SİBER DİNER' : 'ROBOT CYBER DINER';
+    kitchen.applyTheme(ch.id, ch.arch, ch.theme, title, scene, sceneLights);
+    applyHdriForChapter(ch.id);
+    return;
+  }
+  if (themeKey === 'dino') {
+    const ch = CHAPTERS.find((c) => c.id === 1) || CHAPTERS[0];
+    const title = getLang() === 'tr' ? 'DİNO BURGER DİNER' : 'DINO BURGER DINER';
+    kitchen.applyTheme(ch.id, ch.arch, ch.theme, title, scene, sceneLights);
+    applyHdriForChapter(ch.id);
+    return;
+  }
+  applyChapterThemeForLevel(levelNumber);
+}
+
 function applyChapterThemeForLevel(levelNumber) {
   if (!kitchen) return;
   const ch = getChapterForLevel(levelNumber);
@@ -799,6 +737,356 @@ function applyChapterThemeById(chapterId) {
   const ch = CHAPTERS.find((c) => c.id === chapterId) || CHAPTERS[0];
   kitchen.applyTheme(ch.id, ch.arch, ch.theme, tChapter(ch.id), scene, sceneLights);
   applyHdriForChapter(ch.id);
+}
+
+// --- Live Counter Helpers ---
+function getActiveSeat() {
+  if (customerSeats.length === 0) return null;
+  const found = customerSeats.find((s) => s.id === activeSeatId && s.mood !== 'happy');
+  if (found) return found;
+  const fallback = customerSeats.find((s) => s.mood !== 'happy') || null;
+  activeSeatId = fallback ? fallback.id : null;
+  return fallback;
+}
+
+function getNextBurgerSeat() {
+  const active = getActiveSeat();
+  if (active && !active.burgerDone) return active;
+  const waitingBurger = customerSeats
+    .filter((s) => s.mood !== 'happy' && !s.burgerDone)
+    .sort((a, b) => a.patience - b.patience);
+  return waitingBurger[0] || null;
+}
+
+function getLowestPatienceSeconds() {
+  const waiting = customerSeats.filter((s) => s.mood !== 'happy');
+  if (waiting.length === 0) return levelPlan?.basePatience || 45;
+  let minP = Infinity;
+  for (let i = 0; i < waiting.length; i++) {
+    if (waiting[i].patience < minP) minP = waiting[i].patience;
+  }
+  return Number.isFinite(minP) ? minP : 30;
+}
+
+function buildOrderForSeat(levelConfig, plan, avoidTitleKey = '') {
+  const order = generateLevelOrder(levelConfig, { avoidTitleKey });
+  if (plan.isBoss) {
+    const reqs = order.requirements.map((r) => ({ ...r }));
+    if (reqs.length > 0 && reqs[0].target < 2) {
+      reqs[0].target = 2;
+    }
+    const used = new Set(reqs.map((r) => r.key));
+    const extraCandidates = (order.pool || []).filter((k) => !used.has(k));
+    let toAdd = 2;
+    while (toAdd > 0 && extraCandidates.length > 0 && reqs.length < 6) {
+      const idx = Math.floor(Math.random() * extraCandidates.length);
+      const pick = extraCandidates.splice(idx, 1)[0];
+      reqs.push({ key: pick, target: 1 });
+      toAdd -= 1;
+    }
+    order.requirements = reqs;
+  }
+  return order;
+}
+
+function syncCounterUI() {
+  if (phase !== 'playing' && phase !== 'paused' && phase !== 'winning' && phase !== 'failing') {
+    showCustomerCounter(false);
+    return;
+  }
+
+  const active = getActiveSeat();
+  const layersForActive = active ? active.layers : ['bottomBun'];
+
+  if (gameMode === 'endless') {
+    hudLevelEl.textContent = t('hudEndless', { count: ordersCompletedInRun + 1 });
+  } else {
+    hudLevelEl.textContent = t('hudLevel', { level: currentLevelConfig.level });
+  }
+
+  renderCustomerCounter({
+    seats: customerSeats,
+    activeSeatId: active ? active.id : null,
+    themeKey: levelPlan.themeKey,
+    isBoss: levelPlan.isBoss,
+    completedCount: ordersCompletedInRun,
+    totalOrders: levelPlan.totalOrders,
+    gameMode,
+    getOrderProgressFn: getOrderProgress,
+    currentBurgerLayers: layersForActive
+  });
+
+  const anyDrinkNeeded =
+    levelPlan.drinkChance > 0 ||
+    levelPlan.bossDrinks > 0 ||
+    customerSeats.some((s) => s.drinksNeeded > 0);
+
+  renderDrinkStation({
+    themeKey: levelPlan.themeKey,
+    state: drinkState,
+    fillProgress: drinkFillProgress,
+    visible: anyDrinkNeeded && phase === 'playing'
+  });
+}
+
+function rebuildHandStackFromLayers(layers) {
+  clearBurgerStackGroup();
+  if (!layers || layers.length === 0) return;
+
+  for (let i = 0; i < layers.length; i++) {
+    const piece = createFoodMesh(layers[i], { withShadow: true, stacked: true });
+    piece.position.y = activeStackHeight;
+    activeStackGroup.add(piece);
+
+    stackLayerEntries.push({
+      mesh: piece,
+      baseY: activeStackHeight,
+      height: piece.userData.layerHeight,
+      impact: i === layers.length - 1 ? 0.55 : 0,
+      phase: i * 0.7
+    });
+    activeStackHeight += piece.userData.layerHeight;
+  }
+}
+
+function syncHandToActiveSeat() {
+  const active = getActiveSeat();
+  if (!active || active.burgerDone) {
+    clearBurgerStackGroup();
+    return;
+  }
+  rebuildHandStackFromLayers(active.layers);
+}
+
+function spawnNextCustomerSeat() {
+  if (customerSeats.length >= levelPlan.maxSeats) return false;
+  if (gameMode === 'campaign' && ordersSpawnedInRun >= levelPlan.totalOrders) return false;
+
+  const seatOrder = buildOrderForSeat(currentLevelConfig, levelPlan, lastOrderTitleKey);
+  lastOrderTitleKey = seatOrder.titleKey;
+
+  let drinksNeeded = 0;
+  if (levelPlan.isBoss) {
+    drinksNeeded = levelPlan.bossDrinks || 2;
+  } else if (levelPlan.drinkChance >= 1) {
+    drinksNeeded = 1;
+  } else if (levelPlan.drinkChance > 0 && Math.random() < levelPlan.drinkChance) {
+    drinksNeeded = 1;
+  }
+
+  const maxPatience = levelPlan.basePatience + (drinksNeeded > 0 ? 6 : 0);
+  const newSeat = {
+    id: ++seatIdCounter,
+    order: seatOrder,
+    layers: ['bottomBun'],
+    burgerDone: false,
+    drinksNeeded,
+    drinksServed: 0,
+    patience: maxPatience,
+    maxPatience,
+    mood: 'idle',
+    leaveTimer: 0
+  };
+
+  ordersSpawnedInRun += 1;
+  customerSeats.push(newSeat);
+
+  if (!activeSeatId || !customerSeats.some((s) => s.id === activeSeatId && s.mood !== 'happy')) {
+    activeSeatId = newSeat.id;
+    syncHandToActiveSeat();
+  }
+
+  syncCounterUI();
+  return true;
+}
+
+function handleSeatSelect(seatId) {
+  if (phase !== 'playing') return;
+  const target = customerSeats.find((s) => s.id === seatId && s.mood !== 'happy');
+  if (!target) return;
+
+  // If the drink is ready and the tapped customer needs a drink, serve them directly!
+  if (drinkState === 'ready' && target.drinksServed < target.drinksNeeded) {
+    serveDrinkToSeat(target);
+    if (!target.burgerDone) {
+      activeSeatId = target.id;
+      syncHandToActiveSeat();
+    }
+    syncCounterUI();
+    return;
+  }
+
+  if (activeSeatId !== target.id) {
+    activeSeatId = target.id;
+    syncHandToActiveSeat();
+    syncCounterUI();
+  }
+}
+
+function serveDrinkToSeat(targetSeat) {
+  if (!targetSeat || targetSeat.mood === 'happy') return false;
+
+  drinkState = 'idle';
+  drinkFillProgress = 0;
+  targetSeat.drinksServed += 1;
+  targetSeat.patience = Math.min(targetSeat.maxPatience + 8, targetSeat.patience + DRINK_PATIENCE_BONUS);
+
+  spawnDrinkFlyAnimation(levelPlan.themeKey, targetSeat.id);
+  soundEngine.playRequirementHit(Math.min(6, catchStreak));
+  const drinkPts = Math.round(140 * (activeBuffs.turboRemaining > 0 ? 2 : 1));
+  addScore(drinkPts);
+
+  const isTr = getLang() === 'tr';
+  spawnFloatText(`🥤 +${DRINK_PATIENCE_BONUS}s  +${drinkPts}`, 'gold');
+
+  if (targetSeat.burgerDone && targetSeat.drinksServed >= targetSeat.drinksNeeded) {
+    completeCustomerOrder(targetSeat, isTr ? 'Harika menü!' : 'Awesome combo!');
+  } else {
+    syncCounterUI();
+  }
+  return true;
+}
+
+function handleDrinkStationTap() {
+  if (phase !== 'playing') return;
+
+  if (drinkState === 'idle') {
+    drinkState = 'pouring';
+    drinkFillProgress = 0;
+    syncCounterUI();
+    return;
+  }
+
+  if (drinkState === 'pouring') {
+    return;
+  }
+
+  if (drinkState === 'ready') {
+    const active = getActiveSeat();
+    let recipient = null;
+    if (active && active.drinksServed < active.drinksNeeded) {
+      recipient = active;
+    } else {
+      const thirsty = customerSeats
+        .filter((s) => s.mood !== 'happy' && s.drinksServed < s.drinksNeeded)
+        .sort((a, b) => a.patience - b.patience);
+      recipient = thirsty[0] || null;
+    }
+
+    if (!recipient) {
+      const isTr = getLang() === 'tr';
+      spawnFloatText(isTr ? 'İçecek bekleyen yok' : 'No drink needed', 'muted');
+      return;
+    }
+
+    serveDrinkToSeat(recipient);
+  }
+}
+
+function getSeatServeWorldPos(seatId) {
+  const idx = customerSeats.findIndex((s) => s.id === seatId);
+  const count = Math.max(1, customerSeats.length);
+  const spreadX = count === 1 ? 0 : count === 2 ? (idx === 0 ? -1.45 : 1.45) : (idx - 1) * 1.75;
+  return new THREE.Vector3(spreadX, 2.35, -3.2);
+}
+
+function completeCustomerOrder(seat, quote) {
+  if (!seat || seat.mood === 'happy') return;
+
+  seat.mood = 'happy';
+  seat.leaveTimer = 0.85;
+  ordersCompletedInRun += 1;
+
+  // Reward remaining waiting customers with +15s patience bonus
+  customerSeats.forEach((other) => {
+    if (other.id !== seat.id && other.mood !== 'happy') {
+      other.patience = Math.min(other.maxPatience + 10, other.patience + BURGER_PATIENCE_BONUS);
+    }
+  });
+
+  const scoreMultiplier = activeBuffs.turboRemaining > 0 ? 2 : 1;
+
+  if (gameMode === 'endless') {
+    const bonusPts = calculateServeBonus(seat.patience, scoreMultiplier, {
+      isEndless: true,
+      waveNumber: ordersCompletedInRun
+    });
+    addScore(bonusPts);
+    soundEngine.playEndlessWaveUp();
+    spawnFloatText(`🍔 #${ordersCompletedInRun}  +${bonusPts}`, 'gold');
+    showCustomerBubble(quote, 'good');
+
+    // Escalate wave & alternate Dino/Robot every 5 endless orders
+    currentLevelConfig = getEndlessWaveConfig(ordersCompletedInRun + 1);
+    const nextTheme = Math.floor(ordersCompletedInRun / 5) % 2 === 0 ? 'dino' : 'robot';
+    if (levelPlan.themeKey !== nextTheme) {
+      levelPlan = { ...levelPlan, themeKey: nextTheme };
+      applyThemeForGameplay(currentLevelConfig.level, nextTheme);
+    }
+
+    if (activeSeatId === seat.id) {
+      const next = customerSeats.find((s) => s.id !== seat.id && s.mood !== 'happy') || null;
+      activeSeatId = next ? next.id : null;
+      syncHandToActiveSeat();
+    }
+    syncCounterUI();
+    return;
+  }
+
+  // Campaign Mode: Check if all orders for this level are served
+  if (ordersCompletedInRun >= levelPlan.totalOrders) {
+    phase = 'winning';
+    const remSec = Math.max(0, seat.patience);
+    const serveBonus = calculateServeBonus(remSec, scoreMultiplier, { isFinalBurger: true });
+    addScore(serveBonus);
+
+    soundEngine.setUrgent(false);
+    soundEngine.setTurbo(false);
+    activeBuffs.turboRemaining = 0;
+    activeBuffs.cleanRemaining = 0;
+    updateBuffPillsUI();
+    if (kitchen && kitchen.laneHighlightMesh) kitchen.laneHighlightMesh.visible = false;
+
+    clearBurgerStackGroup();
+    syncCounterUI();
+
+    soundEngine.playLevelWin();
+    spawnFloatText(`${t('orderUp')} +${serveBonus}`, 'gold');
+    showCustomerBubble(quote, 'good');
+
+    const resultInfo = markLevelCompleted(currentLevelConfig, remSec, runScore);
+    progress = resultInfo.progress;
+
+    const theme = CUSTOMER_THEMES[levelPlan.themeKey] || CUSTOMER_THEMES.dino;
+    const isTr = getLang() === 'tr';
+    const reasonStr = levelPlan.isBoss
+      ? (isTr ? `Boss ${theme.nameTr} bayıldı!` : `Boss ${theme.nameEn} loved it!`)
+      : (isTr
+          ? `${ordersCompletedInRun}/${levelPlan.totalOrders} ${theme.nameTr} mutlu ayrıldı!`
+          : `${ordersCompletedInRun}/${levelPlan.totalOrders} ${theme.nameEn}s left happy!`);
+
+    endScreenTimeout = setTimeout(() => {
+      openCampaignResultModal(true, reasonStr, resultInfo, false);
+    }, 820);
+    return;
+  }
+
+  // Mid-level customer satisfied -> keep playing
+  const midBonus = calculateServeBonus(seat.patience, scoreMultiplier, { isFinalBurger: false });
+  addScore(midBonus);
+  soundEngine.playEndlessWaveUp();
+  spawnFloatText(`✓ ${ordersCompletedInRun}/${levelPlan.totalOrders}  +${BURGER_PATIENCE_BONUS}s`, 'gold');
+  showCustomerBubble(quote, 'good');
+
+  if (activeSeatId === seat.id) {
+    const next = customerSeats
+      .filter((s) => s.id !== seat.id && s.mood !== 'happy')
+      .sort((a, b) => a.patience - b.patience)[0] || null;
+    activeSeatId = next ? next.id : null;
+    syncHandToActiveSeat();
+  }
+  seatSpawnDelay = Math.min(seatSpawnDelay, 0.75);
+  syncCounterUI();
 }
 
 // --- Full Live Language Application (TR <-> EN) ---
@@ -884,22 +1172,21 @@ function applyLanguageToDOM() {
   updateBuffPillsUI();
 
   if (phase === 'playing' || phase === 'paused') {
+    applyThemeForGameplay(currentLevelConfig.level, levelPlan.themeKey);
     if (gameMode === 'endless') {
-      pauseLevelBadge.textContent = t('pauseEndlessBadge', { count: burgersCompletedInRun + 1 });
-      applyChapterThemeById(currentLevelConfig.chapterId);
+      pauseLevelBadge.textContent = t('pauseEndlessBadge', { count: ordersCompletedInRun + 1 });
     } else {
       currentLevelConfig = getLevelConfig(currentLevelConfig.level);
       pauseLevelBadge.textContent = t('pauseBadge', {
         level: currentLevelConfig.level,
-        chapter: currentLevelConfig.chapter.toUpperCase()
+        chapter: levelPlan.themeKey === 'robot' ? 'ROBOT DINER' : 'DINO DINER'
       });
-      applyChapterThemeForLevel(currentLevelConfig.level);
     }
-    updateBurgerProgressBadge();
-    renderOrderCard(false);
+    syncCounterUI();
     if (phase === 'paused') renderer.render(scene, camera);
   } else {
-    applyChapterThemeForLevel(lastPlayedLevel);
+    const previewPlan = getLevelCustomerPlan(lastPlayedLevel || 1, 'campaign');
+    applyThemeForGameplay(lastPlayedLevel || 1, previewPlan.themeKey);
   }
 
   if (!modalLevels.classList.contains('hidden')) renderLevelsModal();
@@ -907,7 +1194,9 @@ function applyLanguageToDOM() {
 
 function refreshHomeText() {
   const displayLvl = Math.max(1, Math.min(TOTAL_LEVELS, lastPlayedLevel || progress.unlockedLevel));
-  const chapter = getChapterForLevel(displayLvl);
+  const previewPlan = getLevelCustomerPlan(displayLvl, 'campaign');
+  const theme = CUSTOMER_THEMES[previewPlan.themeKey] || CUSTOMER_THEMES.dino;
+  const isTr = getLang() === 'tr';
   const totalStars = getTotalStars(progress);
 
   homeProgressPill.textContent = t('homeProgress', {
@@ -915,18 +1204,10 @@ function refreshHomeText() {
     total: TOTAL_LEVELS
   });
   homeStarsPill.textContent = t('homeStars', { earned: totalStars, max: MAX_STARS });
-  homeChapterTag.textContent = t('homeChapterTag', {
-    id: chapter.id,
-    name: tChapter(chapter.id).toUpperCase()
-  });
+  homeChapterTag.textContent = isTr
+    ? `🦖 ${theme.nameTr.toUpperCase()} DİNER • BÖLÜM ${displayLvl}`
+    : `🦖 ${theme.nameEn.toUpperCase()} DINER • LEVEL ${displayLvl}`;
   btnHomePlay.textContent = t('homePlayBtn', { level: displayLvl });
-}
-
-function updateBurgerProgressBadge() {
-  hudHeartEl.classList.remove('broken');
-  if (phase === 'playing') {
-    hudHeartEl.textContent = '❤️';
-  }
 }
 
 // --- UI Helpers ---
@@ -957,7 +1238,7 @@ function showCustomerBubble(quote, mood = 'good') {
   customerBubble.className = mood;
   customerBubble.classList.remove('hidden');
   if (bubbleTimeout) clearTimeout(bubbleTimeout);
-  bubbleTimeout = setTimeout(() => customerBubble.classList.add('hidden'), 2000);
+  bubbleTimeout = setTimeout(() => customerBubble.classList.add('hidden'), 1800);
 }
 
 function addScore(points) {
@@ -967,16 +1248,6 @@ function addScore(points) {
   hudScorePill.classList.remove('score-bump');
   void hudScorePill.offsetWidth;
   hudScorePill.classList.add('score-bump');
-}
-
-function flashTimerClass(clsName, durationMs = 550) {
-  orderTimerEl.classList.remove('boost-flash', 'penalty-flash');
-  void orderTimerEl.offsetWidth;
-  orderTimerEl.classList.add(clsName);
-  if (timerFlashTimeout) clearTimeout(timerFlashTimeout);
-  timerFlashTimeout = setTimeout(() => {
-    orderTimerEl.classList.remove('boost-flash', 'penalty-flash');
-  }, durationMs);
 }
 
 function updateControlModeVisuals() {
@@ -1018,17 +1289,26 @@ function updateBuffPillsUI() {
   effectOverlay.classList.toggle('clean-on', cleanOn);
 }
 
+function isBadForAllSeats(itemType) {
+  const waiting = customerSeats.filter((s) => s.mood !== 'happy' && !s.burgerDone);
+  if (waiting.length === 0) return false;
+  return waiting.every((s) => isBadForOrder(s.order, itemType));
+}
+
 function triggerBeltJokerPickup(jokerType, worldPos) {
   if (phase !== 'playing') return;
   const burstOrigin = worldPos ? worldPos.clone() : new THREE.Vector3(handX, 0.5, currentHandZ);
 
   if (jokerType === 'jokerTime') {
-    levelTimer = Math.min(300, levelTimer + JOKER_TIME_BONUS);
+    customerSeats.forEach((s) => {
+      if (s.mood !== 'happy') {
+        s.patience = Math.min(s.maxPatience + 10, s.patience + JOKER_TIME_BONUS);
+      }
+    });
     soundEngine.playJokerTime();
     spawnFloatText(t('jokerTimeFloat'), 'gold');
     spawn3DBurst(burstOrigin, 0x4ade80, 12, 1.8);
-    flashTimerClass('boost-flash', 650);
-    updateTimerUI();
+    updateCustomerPatienceUI(customerSeats, levelPlan.themeKey);
   } else if (jokerType === 'jokerTurbo') {
     activeBuffs.turboRemaining = JOKER_TURBO_DURATION;
     soundEngine.playJokerTurbo();
@@ -1044,7 +1324,7 @@ function triggerBeltJokerPickup(jokerType, worldPos) {
     let zapped = 0;
     for (let i = activeFallingItems.length - 1; i >= 0; i--) {
       const it = activeFallingItems[i];
-      if (isBadForOrder(currentOrder, it.type)) {
+      if (isBadForAllSeats(it.type)) {
         spawn3DBurst(it.mesh.position, 0x22d3ee, 8, 1.6);
         scene.remove(it.mesh);
         activeFallingItems.splice(i, 1);
@@ -1065,7 +1345,7 @@ function getEffectiveBeltSpeed() {
   return base;
 }
 
-// --- Clear Foreground Burger (Home/Onboarding Stays Clean with No Burger) ---
+// --- Clear Foreground Burger ---
 function clearBurgerStackGroup() {
   chefHandGroup.remove(activeStackGroup);
   activeStackGroup = new THREE.Group();
@@ -1135,26 +1415,6 @@ function updateStackWobblePhysics(dt, elapsed, handVelX) {
   }
 }
 
-// --- In-Game Burger Stack Management ---
-function resetHandWithBottomBun(animateTicket = true) {
-  clearBurgerStackGroup();
-  const bun = createFoodMesh('bottomBun', { withShadow: true, stacked: true });
-  bun.position.y = activeStackHeight;
-  activeStackGroup.add(bun);
-
-  stackLayerEntries.push({
-    mesh: bun,
-    baseY: activeStackHeight,
-    height: bun.userData.layerHeight,
-    impact: 0.55,
-    phase: 0
-  });
-  activeStackHeight += bun.userData.layerHeight;
-
-  currentBurgerLayers = ['bottomBun'];
-  renderOrderCard(animateTicket);
-}
-
 function flingStackTo(targetPos, isTrash) {
   const detached = activeStackGroup;
   const worldStart = new THREE.Vector3();
@@ -1168,7 +1428,7 @@ function flingStackTo(targetPos, isTrash) {
     start: worldStart.clone(),
     end: targetPos.clone(),
     t: 0,
-    duration: isTrash ? 0.54 : 0.52,
+    duration: isTrash ? 0.54 : 0.48,
     isTrash
   });
 }
@@ -1183,10 +1443,7 @@ function clearLevelEntities() {
     clearTimeout(endScreenTimeout);
     endScreenTimeout = null;
   }
-  if (cardShakeTimeout) {
-    clearTimeout(cardShakeTimeout);
-    cardShakeTimeout = null;
-  }
+  hideDestructionOverlay();
   clearStarTimers();
   activeFallingItems.forEach((it) => scene.remove(it.mesh));
   activeFallingItems = [];
@@ -1198,98 +1455,13 @@ function clearLevelEntities() {
   effectOverlay.classList.remove('turbo-on', 'clean-on');
 }
 
-// --- Pure Raw PNG Icon Order Ticket (No Text Tags) ---
-function createOrderIconSlot(itemKey, { done = false, current = 0, target = 1, isReadyBun = false } = {}) {
-  const slot = document.createElement('div');
-  slot.className = 'order-icon-slot';
-  if (done) slot.classList.add('done');
-  if (isReadyBun) slot.classList.add('ready-bun');
-
-  const img = document.createElement('img');
-  img.src = getBeltSpriteUrl(itemKey);
-  img.alt = itemKey;
-  img.draggable = false;
-  slot.appendChild(img);
-
-  if (done) {
-    const check = document.createElement('span');
-    check.className = 'order-icon-badge done';
-    check.textContent = '✓';
-    slot.appendChild(check);
-  } else if (target > 1) {
-    const countBadge = document.createElement('span');
-    countBadge.className = 'order-icon-badge';
-    countBadge.textContent = current > 0 ? `${current}/${target}` : `×${target}`;
-    slot.appendChild(countBadge);
-  }
-
-  return slot;
-}
-
-function renderOrderCard(animateSwap = false) {
-  if (!currentOrder) return;
-
-  const prog = getOrderProgress(currentOrder, currentBurgerLayers);
-
-  if (gameMode === 'endless') {
-    hudLevelEl.textContent = t('hudEndless', { count: burgersCompletedInRun + 1 });
-    orderBadgeEl.textContent = `♾️ ${burgersCompletedInRun + 1}`;
-    orderBadgeEl.className = 'order-word-badge endless';
-  } else {
-    const dots = [];
-    for (let i = 0; i < BURGERS_PER_LEVEL; i++) {
-      dots.push(i < burgersCompletedInRun ? '●' : '○');
-    }
-    hudLevelEl.textContent = t('hudLevel', { level: currentLevelConfig.level });
-    orderBadgeEl.textContent = `🍔 ${dots.join(' ')}`;
-    orderBadgeEl.className = 'order-word-badge';
-  }
-
-  orderTitleEl.textContent = '';
-  orderTagsEl.className = 'icon-ticket-row';
-  orderTagsEl.innerHTML = '';
-
-  prog.requirements.forEach((req) => {
-    orderTagsEl.appendChild(
-      createOrderIconSlot(req.key, {
-        done: req.done,
-        current: req.current,
-        target: req.target
-      })
-    );
-  });
-
-  if (prog.allRequirementsMet) {
-    orderTagsEl.appendChild(createOrderIconSlot('topBun', { isReadyBun: true }));
-  }
-
-  if (animateSwap) {
-    orderCardEl.classList.remove('swap-pop');
-    void orderCardEl.offsetWidth;
-    orderCardEl.classList.add('swap-pop');
-  }
-}
-
-function updateTimerUI() {
-  orderTimerEl.textContent = formatClock(levelTimer);
-  orderTimerEl.classList.remove('warn', 'urgent');
-  if (levelTimer <= 10) {
-    orderTimerEl.classList.add('urgent');
-    soundEngine.setUrgent(true);
-  } else if (levelTimer <= 20) {
-    orderTimerEl.classList.add('warn');
-    soundEngine.setUrgent(false);
-  } else {
-    soundEngine.setUrgent(false);
-  }
-}
-
 // --- 4-Lane Anti-Clumping, Platform-Joker & Cleanse-Aware Spawner ---
 const hitSphereGeo = new THREE.SphereGeometry(0.94, 6, 6);
 const hitSphereMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
 
 function spawnNextConveyorItem() {
-  if (!currentOrder) return;
+  const targetSeat = getNextBurgerSeat();
+  if (!targetSeat) return;
 
   const candidateLanes = [0, 1, 2, 3].filter((idx) => {
     const hasRecentInLane = activeFallingItems.some(
@@ -1311,14 +1483,14 @@ function spawnNextConveyorItem() {
 
   const type = pickNextSpawnIngredient({
     levelConfig: currentLevelConfig,
-    order: currentOrder,
-    addedKeys: currentBurgerLayers,
+    order: targetSeat.order,
+    addedKeys: targetSeat.layers,
     recentHistory: recentSpawnHistory,
     activeNearTopKeys,
     activeBeltKeys,
     cleanActive: activeBuffs.cleanRemaining > 0,
     turboActive: activeBuffs.turboRemaining > 0,
-    levelTimer,
+    levelTimer: getLowestPatienceSeconds(),
     jokerSpawnAllowed: jokerCooldown <= 0
   });
 
@@ -1411,39 +1583,45 @@ function handleSelectItemTap(item) {
     return;
   }
 
+  // If the current active seat only needs a drink, auto-switch to a seat still needing a burger
+  const active = getActiveSeat();
+  if (active && active.burgerDone) {
+    const nextBurger = getNextBurgerSeat();
+    if (nextBurger) {
+      activeSeatId = nextBurger.id;
+      syncHandToActiveSeat();
+      syncCounterUI();
+    } else {
+      scene.remove(item.mesh);
+      return;
+    }
+  }
+
   launchItemArrivalAnimation(item, false);
 }
 
-// --- Wrong Item / Early Top Bun Penalty (-3s, Keep Current Burger Intact) ---
-function applyWrongItemPenalty(reason, penaltySec = WRONG_PENALTY_SEC) {
-  if (phase !== 'playing') return;
+// --- Wrong Item / Early Top Bun Penalty (-3s on Active Customer's Patience, Keep Burger) ---
+function applyWrongItemPenalty(seat, reason, penaltySec = WRONG_PENALTY_SEC) {
+  if (phase !== 'playing' || !seat) return;
 
   catchStreak = 0;
-  levelTimer = Math.max(0, levelTimer - penaltySec);
-  updateTimerUI();
-  flashTimerClass('penalty-flash', 520);
-
-  orderCardEl.classList.remove('card-penalty-shake');
-  void orderCardEl.offsetWidth;
-  orderCardEl.classList.add('card-penalty-shake');
-  if (cardShakeTimeout) clearTimeout(cardShakeTimeout);
-  cardShakeTimeout = setTimeout(() => {
-    orderCardEl.classList.remove('card-penalty-shake');
-  }, 320);
+  seat.patience = Math.max(0, seat.patience - penaltySec);
+  updateCustomerPatienceUI(customerSeats, levelPlan.themeKey);
+  flashSeatPenalty(seat.id);
 
   soundEngine.playTrashFail();
-  triggerCameraShake(0.11);
+  triggerCameraShake(0.12);
   spawn3DBurst(new THREE.Vector3(handX, activeStackHeight + 0.16, currentHandZ), 0xef4444, 8, 1.5);
   spawnFloatText(`-${penaltySec}s`, 'bad');
   showCustomerBubble(reason, 'bad');
 
-  if (levelTimer <= 0) {
-    triggerLevelFail(t('failTimeout'), true);
+  if (seat.patience <= 0) {
+    triggerDestructionFail(reason, true);
   }
 }
 
-// --- Full Level Fail (Spoiled / Burnt Hazard OR 0:00 Timeout) ---
-function triggerLevelFail(reason, isTimeout = false) {
+// --- Destruction Fail Sequence (Spoiled Hazard OR Customer Runs Out of Patience) ---
+function triggerDestructionFail(reason, isTimeout = false) {
   if (phase !== 'playing') return;
   phase = 'failing';
   soundEngine.setUrgent(false);
@@ -1453,7 +1631,7 @@ function triggerLevelFail(reason, isTimeout = false) {
   updateBuffPillsUI();
   if (kitchen && kitchen.laneHighlightMesh) kitchen.laneHighlightMesh.visible = false;
 
-  hudHeartEl.textContent = isTimeout ? '⏰' : '💔';
+  hudHeartEl.textContent = isTimeout ? '💥' : '💔';
   hudHeartEl.classList.add('broken');
 
   magnetAnimations.forEach((m) => scene.remove(m.item.mesh));
@@ -1461,15 +1639,12 @@ function triggerLevelFail(reason, isTimeout = false) {
 
   if (isTimeout) {
     soundEngine.playTimeOutFail();
-    spawnFloatText(t('timeUp'), 'bad');
   } else {
     soundEngine.playTrashFail();
-    triggerCameraShake(0.22);
-    spawnFloatText(t('trashed'), 'bad');
   }
-  showCustomerBubble(reason, 'bad');
+  triggerCameraShake(0.32);
 
-  if (kitchen) {
+  if (kitchen && activeStackGroup.children.length > 0) {
     flingStackTo(kitchen.trashTargetPos, true);
     activeStackGroup = new THREE.Group();
     stackLayerEntries = [];
@@ -1478,17 +1653,17 @@ function triggerLevelFail(reason, isTimeout = false) {
 
   let endlessSummary = null;
   if (gameMode === 'endless') {
-    endlessSummary = recordEndlessRun(burgersCompletedInRun, runScore);
+    endlessSummary = recordEndlessRun(ordersCompletedInRun, runScore);
     progress = endlessSummary.progress;
   }
 
-  endScreenTimeout = setTimeout(() => {
+  playDestructionSequence(levelPlan.themeKey, reason, () => {
     if (gameMode === 'endless') {
       openEndlessResultModal(reason, endlessSummary);
     } else {
       openCampaignResultModal(false, reason, null, isTimeout);
     }
-  }, 780);
+  });
 }
 
 function handleIngredientLanded(item) {
@@ -1499,14 +1674,24 @@ function handleIngredientLanded(item) {
     return;
   }
 
+  let targetSeat = getActiveSeat();
+  if (targetSeat && targetSeat.burgerDone) {
+    targetSeat = getNextBurgerSeat();
+    if (targetSeat) {
+      activeSeatId = targetSeat.id;
+      syncHandToActiveSeat();
+    }
+  }
+  if (!targetSeat) return;
+
   const scoreMultiplier = activeBuffs.turboRemaining > 0 ? 2 : 1;
   const streakBonus = catchStreak >= 1 ? Math.min(125, catchStreak * 25) : 0;
-  const evalRes = evaluateIngredientAction(currentOrder, currentBurgerLayers, item.type, {
+  const evalRes = evaluateIngredientAction(targetSeat.order, targetSeat.layers, item.type, {
     scoreMultiplier,
     streakBonus
   });
 
-  // Duplicate recipe item -> NO penalty, do NOT stack onto the burger
+  // Duplicate recipe item -> NO penalty, ignore cleanly
   if (evalRes.status === 'duplicate_ignored') {
     soundEngine.playRepeatCatch(true);
     spawn3DBurst(new THREE.Vector3(handX, activeStackHeight + 0.14, currentHandZ), 0xffffff, 5, 1.0);
@@ -1514,13 +1699,13 @@ function handleIngredientLanded(item) {
     return;
   }
 
-  // Wrong non-recipe item or early Top Bun -> -3s penalty, keep current burger intact
+  // Wrong non-recipe item or early Top Bun -> -3s penalty, keep burger intact
   if (evalRes.status === 'wrong_ingredient_penalty' || evalRes.status === 'top_bun_fail') {
-    applyWrongItemPenalty(evalRes.reason, evalRes.penaltySec || WRONG_PENALTY_SEC);
+    applyWrongItemPenalty(targetSeat, evalRes.reason, evalRes.penaltySec || WRONG_PENALTY_SEC);
     return;
   }
 
-  // Add piece onto stack (for spoiled hazard, valid catch, or winning top bun)
+  // Stack piece visually
   const placed = createFoodMesh(item.type, { withShadow: true, stacked: true });
   placed.position.y = activeStackHeight;
   activeStackGroup.add(placed);
@@ -1535,96 +1720,48 @@ function handleIngredientLanded(item) {
   activeStackHeight += placed.userData.layerHeight;
   triggerDominoRipple();
 
-  // Spoiled / burnt hazard -> trash burger & cancel the whole level
+  // Spoiled / burnt hazard -> Dino/Robot destroys the shop & cancels the whole level!
   if (evalRes.status === 'spoiled_fail') {
-    triggerLevelFail(evalRes.reason, false);
+    triggerDestructionFail(evalRes.reason, false);
     return;
   }
 
-  currentBurgerLayers.push(item.type);
+  targetSeat.layers.push(item.type);
   catchStreak += 1;
 
   if (evalRes.status === 'top_bun_win') {
-    const prevTitleKey = currentOrder.titleKey;
-    const serveTarget = kitchen ? kitchen.serveTargetPos : new THREE.Vector3(-4.55, 0.35, 4.25);
+    targetSeat.burgerDone = true;
+    const servePos = getSeatServeWorldPos(targetSeat.id);
     spawn3DBurst(new THREE.Vector3(handX, activeStackHeight + 0.30, currentHandZ), 0xfde047, 14, 2.0);
 
     magnetAnimations.forEach((m) => scene.remove(m.item.mesh));
     magnetAnimations = [];
 
-    // Extra +15s every time a burger is completed
-    levelTimer = Math.min(300, levelTimer + BURGER_TIME_BONUS);
-    flashTimerClass('boost-flash', 650);
-    updateTimerUI();
-
-    if (gameMode === 'endless') {
-      burgersCompletedInRun += 1;
-      const bonusPts = calculateServeBonus(levelTimer, scoreMultiplier, {
-        isEndless: true,
-        waveNumber: burgersCompletedInRun
-      });
-      addScore(bonusPts);
-
-      flingStackTo(serveTarget, false);
-      soundEngine.playEndlessWaveUp();
-      spawnFloatText(`+${BURGER_TIME_BONUS}s  +${bonusPts}`, 'gold');
-      showCustomerBubble(evalRes.quote, 'good');
-
-      currentLevelConfig = getEndlessWaveConfig(burgersCompletedInRun + 1);
-      applyChapterThemeById(currentLevelConfig.chapterId);
-      currentOrder = generateLevelOrder(currentLevelConfig, { avoidTitleKey: prevTitleKey });
-      resetHandWithBottomBun(true);
-      return;
-    }
-
-    burgersCompletedInRun += 1;
-
-    if (burgersCompletedInRun < BURGERS_PER_LEVEL) {
-      const midBonus = calculateServeBonus(levelTimer, scoreMultiplier, { isFinalBurger: false });
-      addScore(midBonus);
-
-      flingStackTo(serveTarget, false);
-      soundEngine.playEndlessWaveUp();
-      spawnFloatText(`🍔 ${burgersCompletedInRun}/${BURGERS_PER_LEVEL}  +${BURGER_TIME_BONUS}s`, 'gold');
-      showCustomerBubble(evalRes.quote, 'good');
-
-      currentOrder = generateLevelOrder(currentLevelConfig, { avoidTitleKey: prevTitleKey });
-      resetHandWithBottomBun(true);
-      return;
-    }
-
-    // 3/3 Burgers Completed -> Level Cleared!
-    phase = 'winning';
-    const serveBonus = calculateServeBonus(levelTimer, scoreMultiplier, { isFinalBurger: true });
-    addScore(serveBonus);
-
-    soundEngine.setUrgent(false);
-    soundEngine.setTurbo(false);
-    activeBuffs.turboRemaining = 0;
-    activeBuffs.cleanRemaining = 0;
-    updateBuffPillsUI();
-    if (kitchen && kitchen.laneHighlightMesh) kitchen.laneHighlightMesh.visible = false;
-
-    flingStackTo(serveTarget, false);
+    flingStackTo(servePos, false);
     activeStackGroup = new THREE.Group();
     stackLayerEntries = [];
+    activeStackHeight = 0.02;
     chefHandGroup.add(activeStackGroup);
 
-    soundEngine.playLevelWin();
-    spawnFloatText(`${t('orderUp')} +${serveBonus}`, 'gold');
-    showCustomerBubble(evalRes.quote, 'good');
+    if (targetSeat.drinksServed >= targetSeat.drinksNeeded) {
+      completeCustomerOrder(targetSeat, evalRes.quote);
+    } else {
+      // Burger served, customer still waiting for their drink -> give +15s patience & switch to next burger
+      targetSeat.patience = Math.min(targetSeat.maxPatience + 10, targetSeat.patience + BURGER_PATIENCE_BONUS);
+      const isTr = getLang() === 'tr';
+      soundEngine.playEndlessWaveUp();
+      spawnFloatText(`🍔 ✓  +${BURGER_PATIENCE_BONUS}s`, 'gold');
+      showCustomerBubble(isTr ? 'Şimdi içeceğimi ver!' : 'Now pour my drink!', 'good');
 
-    const resultInfo = markLevelCompleted(currentLevelConfig, levelTimer, runScore);
-    progress = resultInfo.progress;
-
-    const isTr = getLang() === 'tr';
-    const reasonStr = isTr
-      ? `${BURGERS_PER_LEVEL}/${BURGERS_PER_LEVEL} burger tamamlandı (${formatClock(levelTimer)} kaldı)!`
-      : `${BURGERS_PER_LEVEL}/${BURGERS_PER_LEVEL} burgers served with ${formatClock(levelTimer)} left!`;
-
-    endScreenTimeout = setTimeout(() => {
-      openCampaignResultModal(true, reasonStr, resultInfo, false);
-    }, 760);
+      const nextBurger = getNextBurgerSeat();
+      if (nextBurger) {
+        activeSeatId = nextBurger.id;
+        syncHandToActiveSeat();
+      } else {
+        clearBurgerStackGroup();
+      }
+      syncCounterUI();
+    }
     return;
   }
 
@@ -1643,7 +1780,7 @@ function handleIngredientLanded(item) {
     }, 170);
   }
 
-  renderOrderCard(false);
+  syncCounterUI();
 }
 
 // --- Screen & Modal Navigation ---
@@ -1655,6 +1792,7 @@ function hideAllOverlays() {
   modalSettings.classList.add('hidden');
   modalResult.classList.add('hidden');
   closeIngredientsGuide();
+  hideDestructionOverlay();
 }
 
 function openOnboardingModal() {
@@ -1662,13 +1800,14 @@ function openOnboardingModal() {
   clearLevelEntities();
   clearBurgerStackGroup();
   chefHandGroup.visible = false;
+  showCustomerCounter(false);
   hideAllOverlays();
   hudEl.classList.add('hidden');
   onboardingChoice = settings.controlMode;
   btnOnbSelect.classList.toggle('active', onboardingChoice === 'select');
   btnOnbSlide.classList.toggle('active', onboardingChoice === 'slide');
 
-  applyChapterThemeForLevel(1);
+  applyThemeForGameplay(1, 'dino');
   applyLanguageToDOM();
   modalOnboarding.classList.remove('hidden');
   startRenderLoop();
@@ -1679,6 +1818,7 @@ function openHomeScreen(playSwoop = false) {
   clearLevelEntities();
   clearBurgerStackGroup();
   chefHandGroup.visible = false;
+  showCustomerCounter(false);
   hideAllOverlays();
   hudEl.classList.add('hidden');
   customerBubble.classList.add('hidden');
@@ -1691,8 +1831,9 @@ function openHomeScreen(playSwoop = false) {
 
   progress = loadProgress();
   const playTarget = Math.max(1, Math.min(TOTAL_LEVELS, lastPlayedLevel || progress.unlockedLevel));
+  const previewPlan = getLevelCustomerPlan(playTarget, 'campaign');
 
-  applyChapterThemeForLevel(playTarget);
+  applyThemeForGameplay(playTarget, previewPlan.themeKey);
   refreshHomeText();
 
   btnHomePlay.onclick = () => {
@@ -1745,18 +1886,19 @@ function renderLevelsModal() {
   });
 
   const activeChapter = CHAPTERS.find((c) => c.id === selectedChapterId) || CHAPTERS[0];
-  chapterNameLabel.textContent = t('chapterLabel', {
-    id: activeChapter.id,
-    name: tChapter(activeChapter.id)
-  });
+  const isTr = getLang() === 'tr';
+  chapterNameLabel.textContent = activeChapter.id === 1
+    ? (isTr ? '1–10: Dino Diner  •  11–20: Robot Diner' : '1–10: Dino Diner  •  11–20: Robot Diner')
+    : t('chapterLabel', { id: activeChapter.id, name: tChapter(activeChapter.id) });
 
   levelGridEl.innerHTML = '';
   for (let lvl = activeChapter.start; lvl <= activeChapter.end; lvl++) {
-    const cfg = getLevelConfig(lvl);
     const unlocked = isLevelUnlocked(lvl, progress);
     const stars = progress.stars[lvl] || 0;
     const isDone = stars > 0;
     const isCurrent = lvl === progress.unlockedLevel;
+    const planPreview = getLevelCustomerPlan(lvl, 'campaign');
+    const iconTag = planPreview.isBoss ? '👑' : (planPreview.themeKey === 'robot' ? '🤖' : '🦖');
 
     const btn = document.createElement('button');
     btn.className = 'level-tile';
@@ -1770,7 +1912,7 @@ function renderLevelsModal() {
       <span class="lvl-num">${unlocked ? lvl : '🔒'}</span>
       ${isDone
         ? `<span class="lvl-stars">${starStr}</span>`
-        : `<span class="lvl-sub">${cfg.speedMultiplier.toFixed(1)}×</span>`}
+        : `<span class="lvl-sub">${iconTag}</span>`}
     `;
 
     if (unlocked) {
@@ -1785,22 +1927,35 @@ function renderLevelsModal() {
   }
 }
 
-function startLevel(levelNumber) {
+function beginRunCommon(mode, levelNumber) {
   clearLevelEntities();
   hideAllOverlays();
   introSwoopActive = false;
   camera.position.copy(gameplayCamPos);
   camera.lookAt(gameplayCamLook);
 
-  gameMode = 'campaign';
-  lastPlayedLevel = levelNumber;
-  burgersCompletedInRun = 0;
-  catchStreak = 0;
-  currentLevelConfig = getLevelConfig(levelNumber);
-  applyChapterThemeForLevel(levelNumber);
+  gameMode = mode;
+  if (mode === 'campaign') {
+    lastPlayedLevel = levelNumber;
+    currentLevelConfig = getLevelConfig(levelNumber);
+  } else {
+    currentLevelConfig = getEndlessWaveConfig(1);
+  }
 
-  currentOrder = generateLevelOrder(currentLevelConfig);
-  levelTimer = CAMPAIGN_TIME_LIMIT;
+  levelPlan = getLevelCustomerPlan(currentLevelConfig.level, mode);
+  applyThemeForGameplay(currentLevelConfig.level, levelPlan.themeKey);
+
+  customerSeats = [];
+  activeSeatId = null;
+  ordersSpawnedInRun = 0;
+  ordersCompletedInRun = 0;
+  seatSpawnDelay = 1.6;
+  lastOrderTitleKey = '';
+
+  drinkState = 'idle';
+  drinkFillProgress = 0;
+
+  catchStreak = 0;
   runScore = 0;
   hudScoreEl.textContent = '0';
   spawnTimer = 0.25;
@@ -1816,14 +1971,18 @@ function startLevel(levelNumber) {
   chefHandGroup.position.set(0, 0.14, currentHandZ);
   chefHandGroup.visible = true;
 
+  hudHeartEl.textContent = '❤️';
+  hudHeartEl.classList.remove('broken');
   hudEl.classList.remove('hidden');
   customerBubble.classList.add('hidden');
+
   phase = 'playing';
-  updateBurgerProgressBadge();
   resetBuffs();
   updateControlModeVisuals();
-  resetHandWithBottomBun(true);
-  updateTimerUI();
+  showCustomerCounter(true);
+
+  // Seat the first customer immediately (extra seats walk in cleanly via seatSpawnDelay)
+  spawnNextCustomerSeat();
 
   soundEngine.setPaused(false);
   soundEngine.setUrgent(false);
@@ -1832,50 +1991,12 @@ function startLevel(levelNumber) {
   startRenderLoop();
 }
 
+function startLevel(levelNumber) {
+  beginRunCommon('campaign', levelNumber);
+}
+
 function startEndlessMode() {
-  clearLevelEntities();
-  hideAllOverlays();
-  introSwoopActive = false;
-  camera.position.copy(gameplayCamPos);
-  camera.lookAt(gameplayCamLook);
-
-  gameMode = 'endless';
-  burgersCompletedInRun = 0;
-  catchStreak = 0;
-  currentLevelConfig = getEndlessWaveConfig(1);
-  applyChapterThemeById(currentLevelConfig.chapterId);
-
-  currentOrder = generateLevelOrder(currentLevelConfig);
-  levelTimer = currentLevelConfig.timeLimit || CAMPAIGN_TIME_LIMIT;
-  runScore = 0;
-  hudScoreEl.textContent = '0';
-  spawnTimer = 0.25;
-  jokerCooldown = 5.0;
-  lastSpawnLane = -1;
-  recentSpawnHistory = [];
-
-  handX = 0;
-  prevHandX = 0;
-  smoothedHandVelX = 0;
-  targetHandX = 0;
-  currentHandZ = settings.controlMode === 'slide' ? SLIDE_HAND_Z : SELECT_HAND_Z;
-  chefHandGroup.position.set(0, 0.14, currentHandZ);
-  chefHandGroup.visible = true;
-
-  hudEl.classList.remove('hidden');
-  customerBubble.classList.add('hidden');
-  phase = 'playing';
-  updateBurgerProgressBadge();
-  resetBuffs();
-  updateControlModeVisuals();
-  resetHandWithBottomBun(true);
-  updateTimerUI();
-
-  soundEngine.setPaused(false);
-  soundEngine.setUrgent(false);
-  soundEngine.setTurbo(false);
-  soundEngine.setMusicMode('game');
-  startRenderLoop();
+  beginRunCommon('endless', 1);
 }
 
 function openPauseMenu() {
@@ -1886,10 +2007,10 @@ function openPauseMenu() {
   stopRenderLoop();
 
   pauseLevelBadge.textContent = gameMode === 'endless'
-    ? t('pauseEndlessBadge', { count: burgersCompletedInRun + 1 })
+    ? t('pauseEndlessBadge', { count: ordersCompletedInRun + 1 })
     : t('pauseBadge', {
         level: currentLevelConfig.level,
-        chapter: currentLevelConfig.chapter.toUpperCase()
+        chapter: levelPlan.themeKey === 'robot' ? 'ROBOT DINER' : 'DINO DINER'
       });
   modalPause.classList.remove('hidden');
 }
@@ -1902,6 +2023,7 @@ function resumeFromPause() {
   soundEngine.setPaused(false);
   phase = 'playing';
   updateBuffPillsUI();
+  syncCounterUI();
   startRenderLoop();
 }
 
@@ -1967,15 +2089,16 @@ function animateStarReveal(starsEarned) {
 
 function openCampaignResultModal(won, reasonText, resultInfo = null, isTimeout = false) {
   phase = 'result';
+  showCustomerCounter(false);
   hudEl.classList.add('hidden');
   modalPause.classList.add('hidden');
   closeIngredientsGuide();
 
   const bestScoreForLevel = progress.bestScores[currentLevelConfig.level] || 0;
-  lblStatTime.textContent = t('statTimeLeft');
+  lblStatTime.textContent = t('statBurgers');
   resScore.textContent = runScore.toLocaleString();
   resBest.textContent = Math.max(bestScoreForLevel, won ? runScore : 0).toLocaleString();
-  resTime.textContent = formatClock(levelTimer);
+  resTime.textContent = `${ordersCompletedInRun}/${levelPlan.totalOrders}`;
   resSpeed.textContent = `${currentLevelConfig.speedMultiplier.toFixed(2)}×`;
 
   if (won) {
@@ -1984,7 +2107,7 @@ function openCampaignResultModal(won, reasonText, resultInfo = null, isTimeout =
 
     resultBadge.textContent = t('resClearedBadge', { level: currentLevelConfig.level });
     resultBadge.className = 'modal-badge win';
-    resultIcon.textContent = isFinalLevel ? '👑' : '🎉';
+    resultIcon.textContent = levelPlan.isBoss ? '👑' : (levelPlan.themeKey === 'robot' ? '🤖' : '🦖');
     resultTitle.textContent = isFinalLevel ? t('resMasterTitle') : t('resWinTitle');
     resultReason.textContent = reasonText;
 
@@ -2020,10 +2143,13 @@ function openCampaignResultModal(won, reasonText, resultInfo = null, isTimeout =
     resultExtraNote.classList.add('hidden');
     btnResultRevive.classList.toggle('hidden', settings.adsRemoved);
 
+    const theme = CUSTOMER_THEMES[levelPlan.themeKey] || CUSTOMER_THEMES.dino;
+    const isTr = getLang() === 'tr';
+
     resultBadge.textContent = t('resFailedBadge', { level: currentLevelConfig.level });
     resultBadge.className = 'modal-badge fail';
-    resultIcon.textContent = isTimeout ? '⏰' : '🗑️';
-    resultTitle.textContent = t('resFailTitle');
+    resultIcon.textContent = isTimeout ? '💥' : '🗑️';
+    resultTitle.textContent = isTr ? theme.destroyTitleTr : theme.destroyTitleEn;
     resultReason.textContent = reasonText;
 
     btnResultPrimary.textContent = t('btnRetryLevel', { level: currentLevelConfig.level });
@@ -2044,6 +2170,7 @@ function openCampaignResultModal(won, reasonText, resultInfo = null, isTimeout =
 
 function openEndlessResultModal(reasonText, summary) {
   phase = 'result';
+  showCustomerCounter(false);
   hudEl.classList.add('hidden');
   modalPause.classList.add('hidden');
   closeIngredientsGuide();
@@ -2056,12 +2183,12 @@ function openEndlessResultModal(reasonText, summary) {
   resultBadge.className = 'modal-badge endless';
   resultIcon.textContent = summary?.isNewRecord ? '🏆' : '♾️';
   resultTitle.textContent = summary?.isNewRecord ? t('newRecord') : t('resEndlessTitle');
-  resultReason.textContent = `${t('endlessReason', { count: burgersCompletedInRun })} (${reasonText})`;
+  resultReason.textContent = `${t('endlessReason', { count: ordersCompletedInRun })} (${reasonText})`;
 
   lblStatTime.textContent = t('statBurgers');
   resScore.textContent = runScore.toLocaleString();
   resBest.textContent = (progress.endlessBestScore || 0).toLocaleString();
-  resTime.textContent = `${burgersCompletedInRun}`;
+  resTime.textContent = `${ordersCompletedInRun}`;
   resSpeed.textContent = `${currentLevelConfig.speedMultiplier.toFixed(2)}×`;
 
   btnResultPrimary.textContent = t('btnRetryEndless');
@@ -2110,7 +2237,9 @@ window.addEventListener('pointerdown', (e) => {
   if (
     e.target.closest('button') ||
     e.target.closest('.modal-card') ||
-    e.target.closest('#modal-ingredients')
+    e.target.closest('#modal-ingredients') ||
+    e.target.closest('#customer-counter-stage') ||
+    e.target.closest('#drink-station-btn')
   ) {
     return;
   }
@@ -2209,7 +2338,8 @@ btnHomeEndless.onclick = () => {
 btnCloseLevels.onclick = () => {
   soundEngine.playUiClick();
   modalLevels.classList.add('hidden');
-  applyChapterThemeForLevel(lastPlayedLevel || progress.unlockedLevel);
+  const previewPlan = getLevelCustomerPlan(lastPlayedLevel || progress.unlockedLevel, 'campaign');
+  applyThemeForGameplay(lastPlayedLevel || progress.unlockedLevel, previewPlan.themeKey);
 };
 
 btnResultRevive.onclick = () => {
@@ -2518,7 +2648,7 @@ function animate(now) {
     anim.t += dt / anim.duration;
     const p = Math.min(1, anim.t);
     anim.mesh.position.lerpVectors(anim.start, anim.end, p);
-    anim.mesh.position.y += Math.sin(p * Math.PI) * (anim.isTrash ? 1.55 : 0.78);
+    anim.mesh.position.y += Math.sin(p * Math.PI) * (anim.isTrash ? 1.55 : 0.75);
 
     if (anim.isTrash) {
       anim.mesh.rotation.z += dt * 6.5;
@@ -2526,7 +2656,7 @@ function animate(now) {
     } else {
       anim.mesh.rotation.z = Math.sin(p * Math.PI * 1.5) * 0.12;
       anim.mesh.rotation.y = Math.sin(p * Math.PI) * 0.14;
-      anim.mesh.scale.setScalar(1 - 0.25 * p);
+      anim.mesh.scale.setScalar(Math.max(0.18, 1 - 0.62 * p));
     }
 
     if (p >= 1) {
@@ -2536,6 +2666,7 @@ function animate(now) {
   }
 
   if (phase === 'playing') {
+    // 1. Buff timers
     let buffChanged = false;
     if (activeBuffs.turboRemaining > 0) {
       activeBuffs.turboRemaining = Math.max(0, activeBuffs.turboRemaining - dt);
@@ -2554,6 +2685,83 @@ function animate(now) {
       jokerCooldown = Math.max(0, jokerCooldown - dt);
     }
 
+    // 2. Drink Dispenser pouring timer
+    if (drinkState === 'pouring') {
+      drinkFillProgress = Math.min(1, drinkFillProgress + dt / DRINK_POUR_SECONDS);
+      if (drinkFillProgress >= 1) {
+        drinkState = 'ready';
+        soundEngine.playTopBunReady();
+      }
+      renderDrinkStation({
+        themeKey: levelPlan.themeKey,
+        state: drinkState,
+        fillProgress: drinkFillProgress,
+        visible: true
+      });
+    }
+
+    // 3. Staggered Customer Seat Arrivals & Departures
+    let seatsChanged = false;
+    for (let i = customerSeats.length - 1; i >= 0; i--) {
+      const s = customerSeats[i];
+      if (s.mood === 'happy') {
+        s.leaveTimer -= dt;
+        if (s.leaveTimer <= 0) {
+          customerSeats.splice(i, 1);
+          seatsChanged = true;
+        }
+      }
+    }
+
+    const canSpawnMore =
+      customerSeats.length < levelPlan.maxSeats &&
+      (gameMode === 'endless' || ordersSpawnedInRun < levelPlan.totalOrders);
+
+    if (canSpawnMore) {
+      if (customerSeats.length === 0) {
+        spawnNextCustomerSeat();
+        seatSpawnDelay = 1.8;
+      } else {
+        seatSpawnDelay -= dt;
+        if (seatSpawnDelay <= 0) {
+          spawnNextCustomerSeat();
+          seatSpawnDelay = 2.1;
+        }
+      }
+    } else if (seatsChanged) {
+      syncHandToActiveSeat();
+      syncCounterUI();
+    }
+
+    // 4. Individual Customer Patience Drain (Fair scaling when 2-3 seats are active)
+    const waitingSeats = customerSeats.filter((s) => s.mood !== 'happy');
+    const drainRate = waitingSeats.length >= 3 ? 0.68 : waitingSeats.length === 2 ? 0.80 : 1.0;
+    let snappedSeat = null;
+    let minRatio = 1;
+
+    for (let i = 0; i < waitingSeats.length; i++) {
+      const s = waitingSeats[i];
+      s.patience = Math.max(0, s.patience - dt * drainRate);
+      const r = s.maxPatience > 0 ? s.patience / s.maxPatience : 0;
+      if (r < minRatio) minRatio = r;
+      if (s.patience <= 0 && !snappedSeat) {
+        snappedSeat = s;
+      }
+    }
+
+    updateCustomerPatienceUI(customerSeats, levelPlan.themeKey);
+    soundEngine.setUrgent(minRatio <= 0.28 && waitingSeats.length > 0);
+
+    if (snappedSeat) {
+      const theme = CUSTOMER_THEMES[levelPlan.themeKey] || CUSTOMER_THEMES.dino;
+      const isTr = getLang() === 'tr';
+      triggerDestructionFail(
+        isTr ? `${theme.nameTr} beklemekten çıldırdı!` : `${theme.nameEn} lost patience!`,
+        true
+      );
+    }
+
+    // 5. Hand movement & slide highlight
     if (settings.controlMode === 'slide') {
       if (keys['arrowleft'] || keys['a']) targetHandX = Math.max(-SLIDE_CLAMP_X, targetHandX - dt * 5.2);
       if (keys['arrowright'] || keys['d']) targetHandX = Math.min(SLIDE_CLAMP_X, targetHandX + dt * 5.2);
@@ -2583,15 +2791,7 @@ function animate(now) {
       kitchen.laneHighlightMesh.position.x += (nearestLaneX - kitchen.laneHighlightMesh.position.x) * (1 - Math.exp(-22 * dt));
     }
 
-    levelTimer -= dt;
-    if (levelTimer <= 0) {
-      levelTimer = 0;
-      updateTimerUI();
-      triggerLevelFail(t('failTimeout'), true);
-    } else {
-      updateTimerUI();
-    }
-
+    // 6. Conveyor spawning & movement
     const effectiveSpeed = getEffectiveBeltSpeed();
     const speedBoostRatio = effectiveSpeed / Math.max(0.1, currentLevelConfig.beltSpeed);
     spawnTimer -= dt * speedBoostRatio;
@@ -2692,7 +2892,6 @@ function animate(now) {
 async function bootGame() {
   try {
     const startMs = performance.now();
-    injectIconTicketStyles();
 
     initIngredientsGuide({
       onClickSound: () => {
@@ -2700,6 +2899,16 @@ async function bootGame() {
         soundEngine.playUiClick();
       },
       settingsAnchorBtn: btnResetProgress
+    });
+
+    initCustomerCounter({
+      getBeltSpriteUrl,
+      onSelectSeat: handleSeatSelect,
+      onDrinkTap: handleDrinkStationTap,
+      onClickSound: () => {
+        soundEngine.init();
+        soundEngine.playUiClick();
+      }
     });
 
     applyLanguageToDOM();
@@ -2729,7 +2938,8 @@ async function bootGame() {
 
     kitchen = buildKitchenEnvironment(scene, LANES, initialChapter.theme, initialChapter.arch);
     chefHandGroup.visible = false;
-    applyChapterThemeForLevel(progress.unlockedLevel);
+    const startPlan = getLevelCustomerPlan(progress.unlockedLevel, 'campaign');
+    applyThemeForGameplay(progress.unlockedLevel, startPlan.themeKey);
     updateControlModeVisuals();
     renderer.render(scene, camera);
 
