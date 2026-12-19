@@ -5,6 +5,8 @@ export const CUSTOMER_THEMES = {
     key: 'dino',
     nameTr: 'Dinozor',
     nameEn: 'Dino',
+    roomImg: './textures/sprites/room_dino.jpg',
+    roomFallbackImg: './textures/sprites/room_dino.png',
     idleImg: './textures/sprites/dino_idle.png',
     happyImg: './textures/sprites/dino_happy.png',
     angryImg: './textures/sprites/dino_angry.png',
@@ -13,13 +15,15 @@ export const CUSTOMER_THEMES = {
     drinkNameEn: 'Lava Slush',
     accent: '#f97316',
     drinkFill: 'linear-gradient(180deg, #fb923c 0%, #dc2626 100%)',
-    destroyTitleTr: 'DİNO DÜKKANI YIKTI!',
-    destroyTitleEn: 'DINO SMASHED THE SHOP!'
+    destroyTitleTr: 'DİNO RESTORANI YIKTI!',
+    destroyTitleEn: 'DINO SMASHED THE DINER!'
   },
   robot: {
     key: 'robot',
     nameTr: 'Robot',
     nameEn: 'Robot',
+    roomImg: './textures/sprites/room_robot.jpg',
+    roomFallbackImg: './textures/sprites/room_robot.png',
     idleImg: './textures/sprites/robot_idle.png',
     happyImg: './textures/sprites/robot_happy.png',
     angryImg: './textures/sprites/robot_angry.png',
@@ -28,14 +32,11 @@ export const CUSTOMER_THEMES = {
     drinkNameEn: 'Cyber Shake',
     accent: '#22d3ee',
     drinkFill: 'linear-gradient(180deg, #67e8f9 0%, #0284c7 100%)',
-    destroyTitleTr: 'ROBOT MUTFAĞI LAZERLEDİ!',
-    destroyTitleEn: 'ROBOT VAPORIZED THE KITCHEN!'
+    destroyTitleTr: 'ROBOT RESTORANI LAZERLEDİ!',
+    destroyTitleEn: 'ROBOT VAPORIZED THE DINER!'
   }
 };
 
-/**
- * Levels 1-10 = Dino, Levels 11-20 = Robot, alternating every 10 levels for testing.
- */
 export function getCustomerThemeForLevel(levelNumber, gameMode = 'campaign') {
   const lvl = Math.max(1, Number(levelNumber) || 1);
   const blockIdx = Math.floor((lvl - 1) / 10);
@@ -45,9 +46,6 @@ export function getCustomerThemeForLevel(levelNumber, gameMode = 'campaign') {
   return blockIdx % 2 === 0 ? 'dino' : 'robot';
 }
 
-/**
- * Escalates seats, order counts, drinks, and Level 10/20 Boss inside each 10-level chapter.
- */
 export function getLevelCustomerPlan(levelNumber, gameMode = 'campaign') {
   const themeKey = getCustomerThemeForLevel(levelNumber, gameMode);
   if (gameMode === 'endless') {
@@ -79,13 +77,15 @@ export function getLevelCustomerPlan(levelNumber, gameMode = 'campaign') {
   if (posInChapter <= 9) {
     return { themeKey, maxSeats: 3, totalOrders: 5, basePatience: 46, drinkChance: 0.80, isBoss: false, bossDrinks: 0 };
   }
-  // Level 10, 20, 30... -> Giant Chapter Boss!
   return { themeKey, maxSeats: 1, totalOrders: 1, basePatience: 62, drinkChance: 1.0, isBoss: true, bossDrinks: 2 };
 }
 
-let counterRootEl = null;
-let counterSeatsRowEl = null;
-let counterStatusPillEl = null;
+let stageRootEl = null;
+let roomBgImgEl = null;
+let seatsRowEl = null;
+let counterLedgeEl = null;
+let counterBarsRowEl = null;
+let statusTagEl = null;
 let drinkBtnEl = null;
 let drinkFillEl = null;
 let drinkImgEl = null;
@@ -108,97 +108,160 @@ function injectStyles() {
     body.live-counter-active #order-card {
       display: none !important;
     }
+    body.live-counter-active #hud {
+      z-index: 260;
+      pointer-events: none;
+    }
+    body.live-counter-active #hud button {
+      pointer-events: auto;
+    }
+    body.live-counter-active #customer-bubble {
+      top: calc(clamp(236px, 37vh, 336px) + 10px) !important;
+      bottom: auto !important;
+      z-index: 280 !important;
+    }
 
+    /* Real Full-Width Restaurant Dining Room Window */
     #customer-counter-stage {
       position: fixed;
-      top: calc(env(safe-area-inset-top, 0px) + 52px);
-      left: 50%;
-      transform: translateX(-50%);
-      width: min(500px, calc(100vw - 12px));
-      z-index: 320;
-      pointer-events: none;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: clamp(236px, 37vh, 336px);
+      z-index: 190;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      gap: 4px;
+      justify-content: flex-end;
       font-family: system-ui, -apple-system, Roboto, sans-serif;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.58);
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
     #customer-counter-stage.hidden {
       display: none !important;
     }
 
-    .cc-status-bar {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 3px 12px;
-      border-radius: 999px;
-      background: rgba(20, 14, 10, 0.78);
-      border: 1.5px solid rgba(251, 191, 36, 0.45);
-      color: #fef3c7;
-      font-size: 11px;
-      font-weight: 900;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    .cc-room-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 42%;
+      z-index: 1;
+      pointer-events: none;
+    }
+    .cc-room-vignette {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(14, 9, 6, 0.62) 0%, rgba(14, 9, 6, 0.12) 28%, rgba(14, 9, 6, 0.04) 72%, rgba(14, 9, 6, 0.42) 100%);
     }
 
+    /* Customers Sitting Inside the Room Behind the Counter */
     .cc-seats-row {
+      position: relative;
+      z-index: 3;
       width: 100%;
+      flex: 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-evenly;
+      padding: calc(env(safe-area-inset-top, 0px) + 46px) 6px 0;
+      box-sizing: border-box;
+      gap: 4px;
+    }
+
+    .cc-diner-slot {
+      position: relative;
+      flex: 1 1 0;
+      max-width: 240px;
+      height: 100%;
       display: flex;
       align-items: flex-end;
       justify-content: center;
-      gap: 6px;
-      padding: 0 2px;
-      box-sizing: border-box;
+      cursor: pointer;
+    }
+    .cc-diner-slot.boss {
+      max-width: 340px;
     }
 
-    .cc-seat-card {
-      pointer-events: auto;
+    .cc-char-col {
       position: relative;
-      flex: 1 1 0;
-      max-width: 185px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      background: linear-gradient(180deg, rgba(28, 20, 15, 0.86) 0%, rgba(16, 12, 10, 0.92) 100%);
-      border: 2px solid rgba(255, 255, 255, 0.18);
-      border-radius: 16px;
-      padding: 5px 5px 6px;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
-      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
-      cursor: pointer;
-      user-select: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .cc-seat-card.boss {
-      max-width: 270px;
-      border-color: rgba(251, 146, 60, 0.85);
-      box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.35), 0 8px 22px rgba(0, 0, 0, 0.55);
-    }
-    .cc-seat-card.active {
-      border-color: #facc15;
-      box-shadow: 0 0 0 2.5px rgba(250, 204, 21, 0.45), 0 8px 20px rgba(0, 0, 0, 0.52);
-      transform: translateY(-2px);
-    }
-    .cc-seat-card.danger {
-      border-color: #ef4444;
-      animation: ccSeatJitter 0.32s ease-in-out infinite;
-    }
-    .cc-seat-card.happy {
-      border-color: #22c55e;
-      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.45);
-      transform: scale(1.04);
-    }
-    .cc-seat-card.penalty-shake {
-      animation: ccPenaltyShake 0.28s ease !important;
-      border-color: #ef4444 !important;
+      justify-content: flex-end;
+      flex-shrink: 0;
     }
 
-    .cc-target-pill {
+    .cc-avatar-img {
+      width: 122px;
+      height: 122px;
+      object-fit: contain;
+      object-position: bottom center;
+      margin-bottom: -14px;
+      filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+      transition: transform 0.16s ease, filter 0.16s ease;
+      animation: ccIdleBob 2.4s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .cc-seats-row.two-seats .cc-avatar-img {
+      width: 102px;
+      height: 102px;
+      margin-bottom: -12px;
+    }
+    .cc-seats-row.three-seats .cc-avatar-img {
+      width: 82px;
+      height: 82px;
+      margin-bottom: -10px;
+    }
+    .cc-diner-slot.boss .cc-avatar-img {
+      width: 148px;
+      height: 148px;
+      margin-bottom: -16px;
+    }
+
+    .cc-diner-slot.active .cc-avatar-img {
+      filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.65)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6));
+    }
+    .cc-diner-slot.happy .cc-avatar-img {
+      animation: ccHappyBounce 0.38s ease-in-out infinite alternate;
+      filter: drop-shadow(0 0 14px rgba(74, 222, 128, 0.7)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+    }
+    .cc-diner-slot.angry .cc-avatar-img {
+      animation: ccAngryRage 0.16s linear infinite;
+      filter: drop-shadow(0 0 16px rgba(239, 68, 68, 0.9)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.65));
+    }
+    .cc-diner-slot.penalty-slam .cc-avatar-img {
+      animation: ccAngrySlam 0.34s ease-out;
+    }
+
+    .cc-anger-mark {
       position: absolute;
-      top: -8px;
+      top: 4px;
+      right: 6px;
+      z-index: 6;
+      font-size: 24px;
+      line-height: 1;
+      opacity: 0;
+      transform: scale(0.5);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+      pointer-events: none;
+      filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.6));
+    }
+    .cc-diner-slot.angry .cc-anger-mark {
+      opacity: 1;
+      transform: scale(1.1);
+      animation: ccPulse 0.35s ease-in-out infinite alternate;
+    }
+
+    .cc-serving-arrow {
+      position: absolute;
+      top: -4px;
       left: 50%;
       transform: translateX(-50%);
       padding: 1px 7px;
@@ -209,94 +272,128 @@ function injectStyles() {
       font-weight: 900;
       letter-spacing: 0.05em;
       text-transform: uppercase;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      z-index: 6;
       white-space: nowrap;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
     }
 
-    .cc-avatar-wrap {
-      width: 68px;
-      height: 68px;
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      margin-top: 1px;
-    }
-    .cc-seats-row.three-seats .cc-avatar-wrap {
-      width: 56px;
-      height: 56px;
-    }
-    .cc-seat-card.boss .cc-avatar-wrap {
-      width: 84px;
-      height: 84px;
-    }
-    .cc-avatar-img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
-      animation: ccIdleBob 2.2s ease-in-out infinite;
-    }
-    .cc-seat-card.happy .cc-avatar-img {
-      animation: ccHappyBounce 0.42s ease-in-out infinite alternate;
-    }
-    .cc-seat-card.danger .cc-avatar-img {
-      animation: ccAngryShake 0.18s linear infinite;
-    }
-
-    .cc-patience-track {
-      width: 100%;
-      height: 7px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.14);
-      overflow: hidden;
-      margin: 3px 0 5px;
-    }
-    .cc-patience-fill {
-      height: 100%;
-      width: 100%;
-      border-radius: 999px;
-      background: #22c55e;
-      transition: width 0.12s linear, background-color 0.2s ease;
-    }
-    .cc-patience-fill.warn {
-      background: #f59e0b;
-    }
-    .cc-patience-fill.danger {
-      background: #ef4444;
-    }
-
-    .cc-bubble {
-      width: 100%;
+    /* Real Comic Speech Bubble Floating Beside the Customer */
+    .cc-speech-bubble {
+      position: relative;
+      align-self: center;
+      margin-bottom: 22px;
+      margin-left: -10px;
+      max-width: 158px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: center;
       gap: 4px;
-      padding: 4px 3px;
-      border-radius: 11px;
-      background: rgba(255, 250, 238, 0.94);
+      padding: 6px 7px;
+      border-radius: 14px;
+      background: rgba(255, 252, 242, 0.96);
+      border: 2.5px solid #92400e;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.38);
+      z-index: 5;
       box-sizing: border-box;
+    }
+    .cc-speech-bubble::before {
+      content: '';
+      position: absolute;
+      left: -8px;
+      bottom: 14px;
+      width: 0;
+      height: 0;
+      border-top: 6px solid transparent;
+      border-bottom: 6px solid transparent;
+      border-right: 9px solid #92400e;
+    }
+    .cc-speech-bubble::after {
+      content: '';
+      position: absolute;
+      left: -5px;
+      bottom: 15px;
+      width: 0;
+      height: 0;
+      border-top: 5px solid transparent;
+      border-bottom: 5px solid transparent;
+      border-right: 7px solid #fffcf2;
+    }
+
+    .cc-seats-row.two-seats .cc-diner-slot {
+      flex-direction: column-reverse;
+      align-items: center;
+      justify-content: flex-start;
+    }
+    .cc-seats-row.two-seats .cc-speech-bubble,
+    .cc-seats-row.three-seats .cc-speech-bubble {
+      margin: 0 0 4px 0;
+      max-width: 96%;
+      padding: 4px 5px;
+    }
+    .cc-seats-row.three-seats .cc-diner-slot {
+      flex-direction: column-reverse;
+      align-items: center;
+      justify-content: flex-start;
+    }
+    .cc-seats-row.two-seats .cc-speech-bubble::before,
+    .cc-seats-row.three-seats .cc-speech-bubble::before {
+      left: 50%;
+      bottom: -8px;
+      transform: translateX(-50%);
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 8px solid #92400e;
+      border-bottom: none;
+    }
+    .cc-seats-row.two-seats .cc-speech-bubble::after,
+    .cc-seats-row.three-seats .cc-speech-bubble::after {
+      left: 50%;
+      bottom: -5px;
+      transform: translateX(-50%);
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 6px solid #fffcf2;
+      border-bottom: none;
+    }
+
+    .cc-diner-slot.active .cc-speech-bubble {
+      border-color: #facc15;
+      box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.55), 0 6px 16px rgba(0, 0, 0, 0.42);
+    }
+    .cc-diner-slot.angry .cc-speech-bubble {
+      border-color: #dc2626;
+      background: #fef2f2;
+    }
+    .cc-diner-slot.happy .cc-speech-bubble {
+      border-color: #16a34a;
+      background: #f0fdf4;
     }
 
     .cc-icon-slot {
       position: relative;
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
       border-radius: 9px;
       background: #fffbeb;
-      border: 1.5px solid rgba(180, 120, 45, 0.42);
+      border: 1.5px solid rgba(180, 120, 45, 0.40);
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 2px;
       box-sizing: border-box;
     }
+    .cc-seats-row.two-seats .cc-icon-slot {
+      width: 31px;
+      height: 31px;
+    }
     .cc-seats-row.three-seats .cc-icon-slot {
-      width: 28px;
-      height: 28px;
+      width: 26px;
+      height: 26px;
       border-radius: 7px;
     }
-    .cc-seat-card.boss .cc-icon-slot {
+    .cc-diner-slot.boss .cc-icon-slot {
       width: 38px;
       height: 38px;
     }
@@ -307,7 +404,7 @@ function injectStyles() {
       pointer-events: none;
     }
     .cc-icon-slot.done {
-      opacity: 0.44;
+      opacity: 0.42;
       border-color: #16a34a;
       background: #dcfce7;
     }
@@ -341,11 +438,79 @@ function injectStyles() {
       background: #d97706;
       border: 1.5px solid #fffbeb;
     }
-    .cc-icon-badge.done {
-      background: #16a34a;
+    .cc-icon-badge.done { background: #16a34a; }
+    .cc-icon-badge.drink { background: #0284c7; }
+
+    /* Physical Service Counter Ledge Separating Dining Room from Conveyor */
+    .cc-counter-ledge {
+      position: relative;
+      z-index: 8;
+      width: 100%;
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      box-sizing: border-box;
+      background: linear-gradient(180deg, #b87333 0%, #8b4513 42%, #5c2d0c 100%);
+      border-top: 3px solid #f5c07a;
+      border-bottom: 3px solid #2b1405;
+      box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.45);
     }
-    .cc-icon-badge.drink {
-      background: #0284c7;
+    .cc-counter-ledge.robot-theme {
+      background: linear-gradient(180deg, #475569 0%, #1e293b 45%, #0f172a 100%);
+      border-top: 3px solid #38bdf8;
+      border-bottom: 3px solid #020617;
+      box-shadow: 0 -4px 14px rgba(56, 189, 248, 0.35);
+    }
+
+    .cc-counter-bars {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-evenly;
+      gap: 10px;
+    }
+    .cc-patience-wrap {
+      flex: 1;
+      max-width: 150px;
+      height: 11px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.58);
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      overflow: hidden;
+      padding: 1px;
+      box-sizing: border-box;
+    }
+    .cc-patience-wrap.active {
+      border-color: #facc15;
+    }
+    .cc-patience-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #22c55e, #4ade80);
+      transition: width 0.12s linear;
+    }
+    .cc-patience-fill.warn {
+      background: linear-gradient(90deg, #d97706, #fbbf24);
+    }
+    .cc-patience-fill.danger {
+      background: linear-gradient(90deg, #b91c1c, #ef4444);
+    }
+
+    .cc-status-tag {
+      flex-shrink: 0;
+      margin-left: 8px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(253, 224, 71, 0.45);
+      color: #fef3c7;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
     }
 
     /* Bottom-Left Drink Dispenser Station */
@@ -419,7 +584,6 @@ function injectStyles() {
       pointer-events: none;
     }
 
-    /* Flying Drink Animation */
     .cc-flying-drink {
       position: fixed;
       z-index: 360;
@@ -442,7 +606,7 @@ function injectStyles() {
       justify-content: center;
       overflow: hidden;
       pointer-events: none;
-      background: radial-gradient(circle at center, rgba(220, 38, 38, 0.32) 0%, rgba(15, 5, 5, 0.88) 85%);
+      background: radial-gradient(circle at center, rgba(220, 38, 38, 0.36) 0%, rgba(15, 5, 5, 0.90) 85%);
       animation: ccDestroyBgShake 0.42s ease-in-out infinite;
       font-family: system-ui, -apple-system, Roboto, sans-serif;
     }
@@ -450,11 +614,11 @@ function injectStyles() {
       display: none !important;
     }
     .dest-monster-img {
-      width: min(310px, 76vw);
-      height: min(310px, 76vw);
+      width: min(320px, 78vw);
+      height: min(320px, 78vw);
       object-fit: contain;
       z-index: 3;
-      filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.75));
+      filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.78));
       animation: ccMonsterLunge 0.38s cubic-bezier(0.2, 1.35, 0.4, 1) forwards;
     }
     .dest-banner {
@@ -484,7 +648,6 @@ function injectStyles() {
       font-size: 13px;
       font-weight: 800;
     }
-    /* Dino Claw Slash VFX */
     .dest-claw {
       position: absolute;
       z-index: 4;
@@ -501,7 +664,6 @@ function injectStyles() {
     .dest-claw.c2 { top: 48%; animation-delay: 0.14s; }
     .dest-claw.c3 { top: 62%; animation-delay: 0.24s; }
 
-    /* Robot Laser Scorch VFX */
     .dest-laser {
       position: absolute;
       z-index: 4;
@@ -517,29 +679,26 @@ function injectStyles() {
 
     @keyframes ccIdleBob {
       0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-3px); }
+      50% { transform: translateY(-4px); }
     }
     @keyframes ccHappyBounce {
       from { transform: translateY(0) scale(1.0); }
-      to { transform: translateY(-6px) scale(1.08); }
+      to { transform: translateY(-8px) scale(1.08); }
     }
-    @keyframes ccAngryShake {
-      0% { transform: translate(-2px, 0) rotate(-2deg); }
-      50% { transform: translate(2px, -1px) rotate(2deg); }
-      100% { transform: translate(-2px, 0) rotate(-2deg); }
+    @keyframes ccAngryRage {
+      0% { transform: translate(-3px, 0) rotate(-3deg) scale(1.06); }
+      50% { transform: translate(3px, -2px) rotate(3deg) scale(1.09); }
+      100% { transform: translate(-3px, 0) rotate(-3deg) scale(1.06); }
     }
-    @keyframes ccSeatJitter {
-      0%, 100% { transform: translateX(0); }
-      50% { transform: translateX(2px); }
-    }
-    @keyframes ccPenaltyShake {
-      0%, 100% { transform: translateX(0); }
-      25% { transform: translateX(-6px); }
-      65% { transform: translateX(6px); }
+    @keyframes ccAngrySlam {
+      0% { transform: scale(1.0); }
+      35% { transform: scale(1.22) translateY(-10px); }
+      70% { transform: scale(0.95) translateY(5px); }
+      100% { transform: scale(1.06) translateY(0); }
     }
     @keyframes ccPulse {
       from { transform: scale(1.0); }
-      to { transform: scale(1.07); }
+      to { transform: scale(1.08); }
     }
     @keyframes ccMonsterLunge {
       0% { transform: scale(0.35) translateY(45px); opacity: 0.2; }
@@ -574,19 +733,34 @@ export function initCustomerCounter({ getBeltSpriteUrl, onSelectSeat, onDrinkTap
 
   injectStyles();
 
-  if (!counterRootEl) {
-    counterRootEl = document.createElement('div');
-    counterRootEl.id = 'customer-counter-stage';
-    counterRootEl.className = 'hidden';
+  if (!stageRootEl) {
+    stageRootEl = document.createElement('div');
+    stageRootEl.id = 'customer-counter-stage';
+    stageRootEl.className = 'hidden';
 
-    counterStatusPillEl = document.createElement('div');
-    counterStatusPillEl.className = 'cc-status-bar';
+    roomBgImgEl = document.createElement('img');
+    roomBgImgEl.className = 'cc-room-bg';
+    roomBgImgEl.draggable = false;
+    roomBgImgEl.alt = '';
 
-    counterSeatsRowEl = document.createElement('div');
-    counterSeatsRowEl.className = 'cc-seats-row';
+    const vignette = document.createElement('div');
+    vignette.className = 'cc-room-vignette';
 
-    counterRootEl.append(counterStatusPillEl, counterSeatsRowEl);
-    document.body.appendChild(counterRootEl);
+    seatsRowEl = document.createElement('div');
+    seatsRowEl.className = 'cc-seats-row';
+
+    counterLedgeEl = document.createElement('div');
+    counterLedgeEl.className = 'cc-counter-ledge';
+
+    counterBarsRowEl = document.createElement('div');
+    counterBarsRowEl.className = 'cc-counter-bars';
+
+    statusTagEl = document.createElement('div');
+    statusTagEl.className = 'cc-status-tag';
+
+    counterLedgeEl.append(counterBarsRowEl, statusTagEl);
+    stageRootEl.append(roomBgImgEl, vignette, seatsRowEl, counterLedgeEl);
+    document.body.appendChild(stageRootEl);
   }
 
   if (!drinkBtnEl) {
@@ -624,7 +798,7 @@ export function initCustomerCounter({ getBeltSpriteUrl, onSelectSeat, onDrinkTap
 
 export function showCustomerCounter(visible) {
   document.body.classList.toggle('live-counter-active', Boolean(visible));
-  if (counterRootEl) counterRootEl.classList.toggle('hidden', !visible);
+  if (stageRootEl) stageRootEl.classList.toggle('hidden', !visible);
   if (!visible && drinkBtnEl) drinkBtnEl.classList.add('hidden');
 }
 
@@ -654,6 +828,20 @@ function makeIconSlot(imgSrc, { done = false, current = 0, target = 1, isReadyBu
   return slot;
 }
 
+function setRoomBackground(theme) {
+  if (!roomBgImgEl) return;
+  if (roomBgImgEl.dataset.themeKey === theme.key) return;
+  roomBgImgEl.dataset.themeKey = theme.key;
+  roomBgImgEl.onerror = () => {
+    if (roomBgImgEl.dataset.triedFallback !== '1') {
+      roomBgImgEl.dataset.triedFallback = '1';
+      roomBgImgEl.src = theme.roomFallbackImg;
+    }
+  };
+  roomBgImgEl.dataset.triedFallback = '0';
+  roomBgImgEl.src = theme.roomImg;
+}
+
 export function renderCustomerCounter({
   seats = [],
   activeSeatId = null,
@@ -665,66 +853,65 @@ export function renderCustomerCounter({
   getOrderProgressFn,
   currentBurgerLayers = []
 }) {
-  if (!counterSeatsRowEl || !counterStatusPillEl) return;
+  if (!seatsRowEl || !counterBarsRowEl || !statusTagEl) return;
   const theme = CUSTOMER_THEMES[themeKey] || CUSTOMER_THEMES.dino;
   const isTr = getLang() === 'tr';
 
+  setRoomBackground(theme);
+  counterLedgeEl.classList.toggle('robot-theme', themeKey === 'robot');
+
   if (isBoss) {
-    counterStatusPillEl.textContent = isTr
-      ? `👑 BOSS ${theme.nameTr.toUpperCase()} GELDİ!`
-      : `👑 BOSS ${theme.nameEn.toUpperCase()} ARRIVED!`;
+    statusTagEl.textContent = isTr ? '👑 BOSS' : '👑 BOSS';
   } else if (gameMode === 'endless') {
-    counterStatusPillEl.textContent = `♾️ ${theme.nameEn.toUpperCase()} • 🍔 ${completedCount}`;
+    statusTagEl.textContent = `♾️ ${completedCount}`;
   } else {
-    counterStatusPillEl.textContent = isTr
-      ? `🍽️ ${theme.nameTr} • ${completedCount}/${totalOrders} SİPARİŞ`
-      : `🍽️ ${theme.nameEn} • ${completedCount}/${totalOrders} ORDERS`;
+    statusTagEl.textContent = `🍔 ${completedCount}/${totalOrders}`;
   }
 
-  counterSeatsRowEl.className = `cc-seats-row${seats.length >= 3 ? ' three-seats' : ''}`;
-  counterSeatsRowEl.innerHTML = '';
+  seatsRowEl.className = `cc-seats-row${seats.length >= 3 ? ' three-seats' : seats.length === 2 ? ' two-seats' : ''}`;
+  seatsRowEl.innerHTML = '';
+  counterBarsRowEl.innerHTML = '';
   seatDomRefs.clear();
 
   seats.forEach((seat) => {
     const isActive = seat.id === activeSeatId;
     const ratio = seat.maxPatience > 0 ? Math.max(0, Math.min(1, seat.patience / seat.maxPatience)) : 1;
-    const isDanger = seat.mood === 'angry' || (seat.mood !== 'happy' && ratio <= 0.30);
+    const isAngry = seat.mood !== 'happy' && ((seat.angryTimer || 0) > 0 || ratio <= 0.30);
 
-    const card = document.createElement('div');
-    card.className = 'cc-seat-card';
-    if (isBoss) card.classList.add('boss');
-    if (isActive && seat.mood !== 'happy') card.classList.add('active');
-    if (seat.mood === 'happy') card.classList.add('happy');
-    else if (isDanger) card.classList.add('danger');
+    const slot = document.createElement('div');
+    slot.className = 'cc-diner-slot';
+    if (isBoss) slot.classList.add('boss');
+    if (isActive && seat.mood !== 'happy') slot.classList.add('active');
+    if (seat.mood === 'happy') slot.classList.add('happy');
+    else if (isAngry) slot.classList.add('angry');
+
+    const charCol = document.createElement('div');
+    charCol.className = 'cc-char-col';
 
     if (isActive && seats.length > 1 && seat.mood !== 'happy') {
-      const pill = document.createElement('span');
-      pill.className = 'cc-target-pill';
-      pill.textContent = isTr ? 'AKTİF' : 'SERVING';
-      card.appendChild(pill);
+      const arrow = document.createElement('span');
+      arrow.className = 'cc-serving-arrow';
+      arrow.textContent = isTr ? '▼ SERVİS' : '▼ SERVE';
+      charCol.appendChild(arrow);
     }
 
-    const avatarWrap = document.createElement('div');
-    avatarWrap.className = 'cc-avatar-wrap';
+    const angerMark = document.createElement('span');
+    angerMark.className = 'cc-anger-mark';
+    angerMark.textContent = '💢';
+    charCol.appendChild(angerMark);
+
     const avatarImg = document.createElement('img');
     avatarImg.className = 'cc-avatar-img';
     avatarImg.draggable = false;
     avatarImg.src = seat.mood === 'happy'
       ? theme.happyImg
-      : isDanger
+      : isAngry
         ? theme.angryImg
         : theme.idleImg;
-    avatarWrap.appendChild(avatarImg);
-
-    const track = document.createElement('div');
-    track.className = 'cc-patience-track';
-    const fill = document.createElement('div');
-    fill.className = `cc-patience-fill${ratio <= 0.30 ? ' danger' : ratio <= 0.55 ? ' warn' : ''}`;
-    fill.style.width = `${Math.round(ratio * 100)}%`;
-    track.appendChild(fill);
+    charCol.appendChild(avatarImg);
 
     const bubble = document.createElement('div');
-    bubble.className = 'cc-bubble';
+    bubble.className = 'cc-speech-bubble';
 
     if (seat.mood === 'happy') {
       bubble.appendChild(makeIconSlot(beltSpriteUrlFn('topBun'), { done: true }));
@@ -762,21 +949,32 @@ export function renderCustomerCounter({
       }
     }
 
-    card.append(avatarWrap, track, bubble);
-    card.addEventListener('pointerdown', (e) => {
+    slot.append(charCol, bubble);
+    slot.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       clickSoundFn();
       onSelectSeatFn(seat.id);
     });
+    seatsRowEl.appendChild(slot);
 
-    counterSeatsRowEl.appendChild(card);
-    seatDomRefs.set(seat.id, { card, avatarImg, fill, lastState: seat.mood === 'happy' ? 'happy' : isDanger ? 'angry' : 'idle' });
+    // Patience meter mounted cleanly on the physical counter ledge directly beneath the customer
+    const pWrap = document.createElement('div');
+    pWrap.className = `cc-patience-wrap${isActive ? ' active' : ''}`;
+    const pFill = document.createElement('div');
+    pFill.className = `cc-patience-fill${ratio <= 0.30 ? ' danger' : ratio <= 0.55 ? ' warn' : ''}`;
+    pFill.style.width = `${Math.round(ratio * 100)}%`;
+    pWrap.appendChild(pFill);
+    counterBarsRowEl.appendChild(pWrap);
+
+    seatDomRefs.set(seat.id, {
+      slot,
+      avatarImg,
+      fill: pFill,
+      lastState: seat.mood === 'happy' ? 'happy' : isAngry ? 'angry' : 'idle'
+    });
   });
 }
 
-/**
- * Ultra-light per-frame bar & mood update (never rebuilds DOM, keeps phone cool at 60 FPS).
- */
 export function updateCustomerPatienceUI(seats = [], themeKey = 'dino') {
   const theme = CUSTOMER_THEMES[themeKey] || CUSTOMER_THEMES.dino;
   for (let i = 0; i < seats.length; i++) {
@@ -790,7 +988,12 @@ export function updateCustomerPatienceUI(seats = [], themeKey = 'dino') {
     const barCls = ratio <= 0.30 ? 'cc-patience-fill danger' : ratio <= 0.55 ? 'cc-patience-fill warn' : 'cc-patience-fill';
     if (ref.fill.className !== barCls) ref.fill.className = barCls;
 
-    const nextMood = seat.mood === 'happy' ? 'happy' : (ratio <= 0.30 ? 'angry' : 'idle');
+    const nextMood = seat.mood === 'happy'
+      ? 'happy'
+      : ((seat.angryTimer || 0) > 0 || ratio <= 0.30)
+        ? 'angry'
+        : 'idle';
+
     if (ref.lastState !== nextMood) {
       ref.lastState = nextMood;
       ref.avatarImg.src = nextMood === 'happy'
@@ -798,7 +1001,7 @@ export function updateCustomerPatienceUI(seats = [], themeKey = 'dino') {
         : nextMood === 'angry'
           ? theme.angryImg
           : theme.idleImg;
-      ref.card.classList.toggle('danger', nextMood === 'angry');
+      ref.slot.classList.toggle('angry', nextMood === 'angry');
     }
   }
 }
@@ -806,10 +1009,10 @@ export function updateCustomerPatienceUI(seats = [], themeKey = 'dino') {
 export function flashSeatPenalty(seatId) {
   const ref = seatDomRefs.get(seatId);
   if (!ref) return;
-  ref.card.classList.remove('penalty-shake');
-  void ref.card.offsetWidth;
-  ref.card.classList.add('penalty-shake');
-  setTimeout(() => ref.card.classList.remove('penalty-shake'), 300);
+  ref.slot.classList.remove('penalty-slam');
+  void ref.slot.offsetWidth;
+  ref.slot.classList.add('penalty-slam');
+  setTimeout(() => ref.slot.classList.remove('penalty-slam'), 360);
 }
 
 export function renderDrinkStation({ themeKey = 'dino', state = 'idle', fillProgress = 0, visible = false }) {
@@ -845,7 +1048,7 @@ export function spawnDrinkFlyAnimation(themeKey, targetSeatId) {
   const startRect = drinkBtnEl.getBoundingClientRect();
   const seatRef = seatDomRefs.get(targetSeatId);
   const endRect = seatRef
-    ? seatRef.card.getBoundingClientRect()
+    ? seatRef.slot.getBoundingClientRect()
     : { left: window.innerWidth * 0.5 - 24, top: 90, width: 48, height: 48 };
 
   const flyer = document.createElement('img');
@@ -856,7 +1059,7 @@ export function spawnDrinkFlyAnimation(themeKey, targetSeatId) {
   document.body.appendChild(flyer);
 
   const dx = (endRect.left + endRect.width * 0.5) - (startRect.left + startRect.width * 0.5);
-  const dy = (endRect.top + endRect.height * 0.45) - (startRect.top + 10);
+  const dy = (endRect.top + endRect.height * 0.55) - (startRect.top + 10);
 
   requestAnimationFrame(() => {
     flyer.style.transform = `translate(${dx}px, ${dy}px) scale(0.72) rotate(14deg)`;
