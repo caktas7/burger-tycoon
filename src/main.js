@@ -88,7 +88,7 @@ window.addEventListener('unhandledrejection', (e) => showFatalError('PROMISE', e
 
 // --- Extra-Wide (6.00) & Long (16.4) Playability-First 4-Lane Conveyor Constants ---
 const LANES = [-2.25, -0.75, 0.75, 2.25];
-const SPAWN_Z = -13.30;
+const SPAWN_Z = -9.60;
 const BELT_END_Z = 2.70;
 const BELT_Y = 0.16;
 const SELECT_HAND_Z = 4.42;
@@ -707,7 +707,6 @@ document.addEventListener('visibilitychange', () => {
 // --- Chapter 3D Architecture, Theme & HDRI Switcher ---
 function applyThemeForGameplay(levelNumber, themeKey) {
   if (!kitchen) return;
-  // Visually distinguish Dino Diner (warm Food Truck / Brick) vs Robot Cyber Diner (Chrome Neon)
   if (themeKey === 'robot') {
     const ch = CHAPTERS.find((c) => c.id === 2) || CHAPTERS[0];
     const title = getLang() === 'tr' ? 'ROBOT SİBER DİNER' : 'ROBOT CYBER DINER';
@@ -885,6 +884,7 @@ function spawnNextCustomerSeat() {
     patience: maxPatience,
     maxPatience,
     mood: 'idle',
+    angryTimer: 0,
     leaveTimer: 0
   };
 
@@ -905,7 +905,6 @@ function handleSeatSelect(seatId) {
   const target = customerSeats.find((s) => s.id === seatId && s.mood !== 'happy');
   if (!target) return;
 
-  // If the drink is ready and the tapped customer needs a drink, serve them directly!
   if (drinkState === 'ready' && target.drinksServed < target.drinksNeeded) {
     serveDrinkToSeat(target);
     if (!target.burgerDone) {
@@ -994,10 +993,10 @@ function completeCustomerOrder(seat, quote) {
   if (!seat || seat.mood === 'happy') return;
 
   seat.mood = 'happy';
+  seat.angryTimer = 0;
   seat.leaveTimer = 0.85;
   ordersCompletedInRun += 1;
 
-  // Reward remaining waiting customers with +15s patience bonus
   customerSeats.forEach((other) => {
     if (other.id !== seat.id && other.mood !== 'happy') {
       other.patience = Math.min(other.maxPatience + 10, other.patience + BURGER_PATIENCE_BONUS);
@@ -1016,7 +1015,6 @@ function completeCustomerOrder(seat, quote) {
     spawnFloatText(`🍔 #${ordersCompletedInRun}  +${bonusPts}`, 'gold');
     showCustomerBubble(quote, 'good');
 
-    // Escalate wave & alternate Dino/Robot every 5 endless orders
     currentLevelConfig = getEndlessWaveConfig(ordersCompletedInRun + 1);
     const nextTheme = Math.floor(ordersCompletedInRun / 5) % 2 === 0 ? 'dino' : 'robot';
     if (levelPlan.themeKey !== nextTheme) {
@@ -1033,7 +1031,6 @@ function completeCustomerOrder(seat, quote) {
     return;
   }
 
-  // Campaign Mode: Check if all orders for this level are served
   if (ordersCompletedInRun >= levelPlan.totalOrders) {
     phase = 'winning';
     const remSec = Math.max(0, seat.patience);
@@ -1071,7 +1068,6 @@ function completeCustomerOrder(seat, quote) {
     return;
   }
 
-  // Mid-level customer satisfied -> keep playing
   const midBonus = calculateServeBonus(seat.patience, scoreMultiplier, { isFinalBurger: false });
   addScore(midBonus);
   soundEngine.playEndlessWaveUp();
@@ -1502,7 +1498,7 @@ function spawnNextConveyorItem() {
   }
 
   const mesh = createFoodMesh(type, { withShadow: true, stacked: false });
-  mesh.position.set(LANES[laneIdx], 1.62, SPAWN_Z);
+  mesh.position.set(LANES[laneIdx], 0.24, SPAWN_Z);
 
   const hitMesh = new THREE.Mesh(hitSphereGeo, hitSphereMat);
   hitMesh.position.y = isJokerKey(type) ? 0.36 : 0.30;
@@ -1583,7 +1579,6 @@ function handleSelectItemTap(item) {
     return;
   }
 
-  // If the current active seat only needs a drink, auto-switch to a seat still needing a burger
   const active = getActiveSeat();
   if (active && active.burgerDone) {
     const nextBurger = getNextBurgerSeat();
@@ -1600,12 +1595,13 @@ function handleSelectItemTap(item) {
   launchItemArrivalAnimation(item, false);
 }
 
-// --- Wrong Item / Early Top Bun Penalty (-3s on Active Customer's Patience, Keep Burger) ---
+// --- Wrong Item / Early Top Bun Penalty (-3s & Instant Angry Reaction, Keep Burger) ---
 function applyWrongItemPenalty(seat, reason, penaltySec = WRONG_PENALTY_SEC) {
   if (phase !== 'playing' || !seat) return;
 
   catchStreak = 0;
   seat.patience = Math.max(0, seat.patience - penaltySec);
+  seat.angryTimer = 1.55;
   updateCustomerPatienceUI(customerSeats, levelPlan.themeKey);
   flashSeatPenalty(seat.id);
 
@@ -1699,7 +1695,7 @@ function handleIngredientLanded(item) {
     return;
   }
 
-  // Wrong non-recipe item or early Top Bun -> -3s penalty, keep burger intact
+  // Wrong non-recipe item or early Top Bun -> -3s penalty + angry snap, keep burger intact
   if (evalRes.status === 'wrong_ingredient_penalty' || evalRes.status === 'top_bun_fail') {
     applyWrongItemPenalty(targetSeat, evalRes.reason, evalRes.penaltySec || WRONG_PENALTY_SEC);
     return;
@@ -1720,7 +1716,7 @@ function handleIngredientLanded(item) {
   activeStackHeight += placed.userData.layerHeight;
   triggerDominoRipple();
 
-  // Spoiled / burnt hazard -> Dino/Robot destroys the shop & cancels the whole level!
+  // Spoiled / burnt hazard -> Dino/Robot destroys the diner & cancels the whole level
   if (evalRes.status === 'spoiled_fail') {
     triggerDestructionFail(evalRes.reason, false);
     return;
@@ -1746,7 +1742,6 @@ function handleIngredientLanded(item) {
     if (targetSeat.drinksServed >= targetSeat.drinksNeeded) {
       completeCustomerOrder(targetSeat, evalRes.quote);
     } else {
-      // Burger served, customer still waiting for their drink -> give +15s patience & switch to next burger
       targetSeat.patience = Math.min(targetSeat.maxPatience + 10, targetSeat.patience + BURGER_PATIENCE_BONUS);
       const isTr = getLang() === 'tr';
       soundEngine.playEndlessWaveUp();
@@ -1981,7 +1976,6 @@ function beginRunCommon(mode, levelNumber) {
   updateControlModeVisuals();
   showCustomerCounter(true);
 
-  // Seat the first customer immediately (extra seats walk in cleanly via seatSpawnDelay)
   spawnNextCustomerSeat();
 
   soundEngine.setPaused(false);
@@ -2733,7 +2727,7 @@ function animate(now) {
       syncCounterUI();
     }
 
-    // 4. Individual Customer Patience Drain (Fair scaling when 2-3 seats are active)
+    // 4. Individual Customer Patience Drain & Mistake Anger Cooldown
     const waitingSeats = customerSeats.filter((s) => s.mood !== 'happy');
     const drainRate = waitingSeats.length >= 3 ? 0.68 : waitingSeats.length === 2 ? 0.80 : 1.0;
     let snappedSeat = null;
@@ -2741,6 +2735,9 @@ function animate(now) {
 
     for (let i = 0; i < waitingSeats.length; i++) {
       const s = waitingSeats[i];
+      if (s.angryTimer > 0) {
+        s.angryTimer = Math.max(0, s.angryTimer - dt);
+      }
       s.patience = Math.max(0, s.patience - dt * drainRate);
       const r = s.maxPatience > 0 ? s.patience / s.maxPatience : 0;
       if (r < minRatio) minRatio = r;
