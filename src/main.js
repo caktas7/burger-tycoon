@@ -699,21 +699,13 @@ document.addEventListener('visibilitychange', () => {
 // --- Chapter 3D Architecture, Theme & HDRI Switcher ---
 function applyThemeForGameplay(levelNumber, themeKey) {
   if (!kitchen) return;
-  if (themeKey === 'robot') {
-    const ch = CHAPTERS.find((c) => c.id === 2) || CHAPTERS[0];
-    const title = getLang() === 'tr' ? 'ROBOT SİBER DİNER' : 'ROBOT CYBER DINER';
-    kitchen.applyTheme(ch.id, ch.arch, ch.theme, title, scene, sceneLights);
-    applyHdriForChapter(ch.id);
-    return;
-  }
-  if (themeKey === 'dino') {
-    const ch = CHAPTERS.find((c) => c.id === 1) || CHAPTERS[0];
-    const title = getLang() === 'tr' ? 'DİNO BURGER DİNER' : 'DINO BURGER DINER';
-    kitchen.applyTheme(ch.id, ch.arch, ch.theme, title, scene, sceneLights);
-    applyHdriForChapter(ch.id);
-    return;
-  }
-  applyChapterThemeForLevel(levelNumber);
+  const theme = CUSTOMER_THEMES[themeKey] || CUSTOMER_THEMES.robot;
+  const ch = CHAPTERS.find((c) => c.id === theme.chapterId) || CHAPTERS[0];
+  const title = getLang() === 'tr'
+    ? `${theme.nameTr.toLocaleUpperCase('tr')} DİNER`
+    : `${theme.nameEn.toUpperCase()} DINER`;
+  kitchen.applyTheme(ch.id, ch.arch, ch.theme, title, scene, sceneLights);
+  applyHdriForChapter(ch.id);
 }
 
 function applyChapterThemeForLevel(levelNumber) {
@@ -915,7 +907,7 @@ function completeCustomerOrder(seat, quote) {
     showCustomerBubble(quote, 'good');
 
     currentLevelConfig = getEndlessWaveConfig(ordersCompletedInRun + 1);
-    const nextTheme = Math.floor(ordersCompletedInRun / 5) % 2 === 0 ? 'dino' : 'robot';
+    const nextTheme = getLevelCustomerPlan(currentLevelConfig.level, 'endless').themeKey;
     if (levelPlan.themeKey !== nextTheme) {
       levelPlan = { ...levelPlan, themeKey: nextTheme };
       applyThemeForGameplay(currentLevelConfig.level, nextTheme);
@@ -953,7 +945,7 @@ function completeCustomerOrder(seat, quote) {
     const resultInfo = markLevelCompleted(currentLevelConfig, remSec, runScore);
     progress = resultInfo.progress;
 
-    const theme = CUSTOMER_THEMES[levelPlan.themeKey] || CUSTOMER_THEMES.dino;
+    const theme = CUSTOMER_THEMES[levelPlan.themeKey] || CUSTOMER_THEMES.robot;
     const isTr = getLang() === 'tr';
     const reasonStr = levelPlan.isBoss
       ? (isTr ? `Boss ${theme.nameTr} bayıldı!` : `Boss ${theme.nameEn} loved it!`)
@@ -1074,7 +1066,7 @@ function applyLanguageToDOM() {
       currentLevelConfig = getLevelConfig(currentLevelConfig.level);
       pauseLevelBadge.textContent = t('pauseBadge', {
         level: currentLevelConfig.level,
-        chapter: levelPlan.themeKey === 'robot' ? 'ROBOT DINER' : 'DINO DINER'
+        chapter: tChapter(CUSTOMER_THEMES[levelPlan.themeKey].chapterId)
       });
     }
     syncCounterUI();
@@ -1090,7 +1082,7 @@ function applyLanguageToDOM() {
 function refreshHomeText() {
   const displayLvl = Math.max(1, Math.min(TOTAL_LEVELS, lastPlayedLevel || progress.unlockedLevel));
   const previewPlan = getLevelCustomerPlan(displayLvl, 'campaign');
-  const theme = CUSTOMER_THEMES[previewPlan.themeKey] || CUSTOMER_THEMES.dino;
+  const theme = CUSTOMER_THEMES[previewPlan.themeKey] || CUSTOMER_THEMES.robot;
   const isTr = getLang() === 'tr';
   const totalStars = getTotalStars(progress);
 
@@ -1615,7 +1607,7 @@ function handleIngredientLanded(item) {
   activeStackHeight += placed.userData.layerHeight;
   triggerDominoRipple();
 
-  // Spoiled / burnt hazard -> Dino/Robot destroys the diner & cancels the whole level
+  // Spoiled / burnt hazard -> the customer destroys the diner & cancels the whole level
   if (evalRes.status === 'spoiled_fail') {
     triggerDestructionFail(evalRes.reason, false);
     return;
@@ -1684,7 +1676,7 @@ function openOnboardingModal() {
   btnOnbSelect.classList.toggle('active', onboardingChoice === 'select');
   btnOnbSlide.classList.toggle('active', onboardingChoice === 'slide');
 
-  applyThemeForGameplay(1, 'dino');
+  applyThemeForGameplay(1, 'robot');
   applyLanguageToDOM();
   modalOnboarding.classList.remove('hidden');
   startRenderLoop();
@@ -1773,7 +1765,7 @@ function renderLevelsModal() {
     const isDone = stars > 0;
     const isCurrent = lvl === progress.unlockedLevel;
     const planPreview = getLevelCustomerPlan(lvl, 'campaign');
-    const iconTag = planPreview.isBoss ? '👑' : (planPreview.themeKey === 'robot' ? '🤖' : '🦖');
+    const iconTag = planPreview.isBoss ? '👑' : CUSTOMER_THEMES[planPreview.themeKey].icon;
 
     const btn = document.createElement('button');
     btn.className = 'level-tile';
@@ -1881,7 +1873,7 @@ function openPauseMenu() {
     ? t('pauseEndlessBadge', { count: ordersCompletedInRun + 1 })
     : t('pauseBadge', {
         level: currentLevelConfig.level,
-        chapter: levelPlan.themeKey === 'robot' ? 'ROBOT DINER' : 'DINO DINER'
+        chapter: tChapter(CUSTOMER_THEMES[levelPlan.themeKey].chapterId)
       });
   modalPause.classList.remove('hidden');
 }
@@ -1978,7 +1970,7 @@ function openCampaignResultModal(won, reasonText, resultInfo = null, isTimeout =
 
     resultBadge.textContent = t('resClearedBadge', { level: currentLevelConfig.level });
     resultBadge.className = 'modal-badge win';
-    resultIcon.textContent = levelPlan.isBoss ? '👑' : (levelPlan.themeKey === 'robot' ? '🤖' : '🦖');
+    resultIcon.textContent = levelPlan.isBoss ? '👑' : CUSTOMER_THEMES[levelPlan.themeKey].icon;
     resultTitle.textContent = isFinalLevel ? t('resMasterTitle') : t('resWinTitle');
     resultReason.textContent = reasonText;
 
@@ -2014,7 +2006,7 @@ function openCampaignResultModal(won, reasonText, resultInfo = null, isTimeout =
     resultExtraNote.classList.add('hidden');
     btnResultRevive.classList.toggle('hidden', settings.adsRemoved);
 
-    const theme = CUSTOMER_THEMES[levelPlan.themeKey] || CUSTOMER_THEMES.dino;
+    const theme = CUSTOMER_THEMES[levelPlan.themeKey] || CUSTOMER_THEMES.robot;
     const isTr = getLang() === 'tr';
 
     resultBadge.textContent = t('resFailedBadge', { level: currentLevelConfig.level });
@@ -2611,7 +2603,7 @@ function animate(now) {
     soundEngine.setUrgent(minRatio <= 0.28 && waitingSeats.length > 0);
 
     if (snappedSeat) {
-      const theme = CUSTOMER_THEMES[levelPlan.themeKey] || CUSTOMER_THEMES.dino;
+      const theme = CUSTOMER_THEMES[levelPlan.themeKey] || CUSTOMER_THEMES.robot;
       const isTr = getLang() === 'tr';
       triggerDestructionFail(
         isTr ? `${theme.nameTr} beklemekten çıldırdı!` : `${theme.nameEn} lost patience!`,

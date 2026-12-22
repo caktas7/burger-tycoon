@@ -1,55 +1,71 @@
 import { getLang } from './i18n.js';
 
 export const CUSTOMER_THEMES = {
-  dino: {
-    key: 'dino',
-    nameTr: 'Dinozor',
-    nameEn: 'Dino',
-    roomCandidates: [
-      './textures/sprites/room_dino.jpg',
-      './textures/sprites/room_dino.jpeg',
-      './textures/sprites/room_dino.png',
-      './textures/sprites/room_dino.jpg.jpeg',
-      './textures/sprites/room_dino.JPG',
-      './textures/room_dino.jpg',
-      './textures/room_dino.jpeg'
-    ],
-    idleImg: './textures/sprites/dino_idle.png',
-    happyImg: './textures/sprites/dino_happy.png',
-    angryImg: './textures/sprites/dino_angry.png',
-    accent: '#f97316',
-    destroyTitleTr: 'DİNO RESTORANI YIKTI!',
-    destroyTitleEn: 'DINO SMASHED THE DINER!'
-  },
   robot: {
     key: 'robot',
+    chapterId: 1,
+    icon: '🤖',
     nameTr: 'Robot',
     nameEn: 'Robot',
-    roomCandidates: [
-      './textures/sprites/room_robot.jpg',
-      './textures/sprites/room_robot.jpeg',
-      './textures/sprites/room_robot.png',
-      './textures/sprites/room_robot.jpg.jpeg',
-      './textures/sprites/room_robot.JPG',
-      './textures/room_robot.jpg',
-      './textures/room_robot.jpeg'
-    ],
-    idleImg: './textures/sprites/robot_idle.png',
-    happyImg: './textures/sprites/robot_happy.png',
-    angryImg: './textures/sprites/robot_angry.png',
+    roomCandidates: ['./textures/sprites/Chaper 1 ROBOT/robotroom.jpeg'],
+    idleImg: './textures/sprites/Chaper 1 ROBOT/char/robotg.png',
+    happyImg: './textures/sprites/Chaper 1 ROBOT/char/robot.png',
+    angryImg: './textures/sprites/Chaper 1 ROBOT/char/robotb.png',
     accent: '#22d3ee',
     destroyTitleTr: 'ROBOT RESTORANI LAZERLEDİ!',
     destroyTitleEn: 'ROBOT VAPORIZED THE DINER!'
+  },
+  alien: {
+    key: 'alien',
+    chapterId: 2,
+    icon: '👽',
+    nameTr: 'Uzaylı',
+    nameEn: 'Alien',
+    roomCandidates: ['./textures/sprites/Chapter 2 ALIEN/alienroom.jpeg'],
+    idleImg: './textures/sprites/Chapter 2 ALIEN/char/alien.png',
+    happyImg: './textures/sprites/Chapter 2 ALIEN/char/alieng.png',
+    angryImg: './textures/sprites/Chapter 2 ALIEN/char/alienb.png',
+    accent: '#a3e635',
+    destroyTitleTr: 'UZAYLI RESTORANI IŞINLADI!',
+    destroyTitleEn: 'ALIEN ZAPPED THE DINER!'
+  },
+  ocean: {
+    key: 'ocean',
+    chapterId: 3,
+    icon: '🐠',
+    nameTr: 'Deniz Canlısı',
+    nameEn: 'Sea Creature',
+    roomCandidates: ['./textures/sprites/Chapter 3 OCEAN/oceanroom.jpeg'],
+    idleImg: './textures/sprites/Chapter 3 OCEAN/char/ocean.png',
+    happyImg: './textures/sprites/Chapter 3 OCEAN/char/oceang.png',
+    angryImg: './textures/sprites/Chapter 3 OCEAN/char/oceanb.png',
+    accent: '#38bdf8',
+    destroyTitleTr: 'OKYANUS RESTORANI BASTI!',
+    destroyTitleEn: 'THE OCEAN FLOODED THE DINER!'
+  },
+  dragon: {
+    key: 'dragon',
+    chapterId: 4,
+    icon: '🐉',
+    nameTr: 'Ejderha',
+    nameEn: 'Dragon',
+    roomCandidates: ['./textures/sprites/Chapter 4 DRAGON/dragonroom.jpeg'],
+    idleImg: './textures/sprites/Chapter 4 DRAGON/char/dragon.png',
+    happyImg: './textures/sprites/Chapter 4 DRAGON/char/dragong.png',
+    angryImg: './textures/sprites/Chapter 4 DRAGON/char/dragonb.png',
+    accent: '#f97316',
+    destroyTitleTr: 'EJDERHA RESTORANI YAKTI!',
+    destroyTitleEn: 'DRAGON BURNED THE DINER!'
   }
 };
 
+const THEME_KEYS = Object.keys(CUSTOMER_THEMES);
+
+// Campaign: one theme per 10 levels. Endless: changes every 3 burgers, like the 3D kitchen.
 export function getCustomerThemeForLevel(levelNumber, gameMode = 'campaign') {
   const lvl = Math.max(1, Number(levelNumber) || 1);
-  const blockIdx = Math.floor((lvl - 1) / 10);
-  if (gameMode === 'endless') {
-    return blockIdx % 2 === 0 ? 'dino' : 'robot';
-  }
-  return blockIdx % 2 === 0 ? 'dino' : 'robot';
+  const block = Math.floor((lvl - 1) / (gameMode === 'endless' ? 3 : 10));
+  return THEME_KEYS[block % THEME_KEYS.length];
 }
 
 export function getLevelCustomerPlan(levelNumber, gameMode = 'campaign') {
@@ -743,11 +759,11 @@ function makeIconSlot(imgSrc, { done = false, current = 0, target = 1, isReadyBu
 
 function setRoomBackground(theme) {
   if (!roomBgImgEl || !stageRootEl) return;
-  stageRootEl.classList.toggle('robot-bg', theme.key === 'robot');
+  stageRootEl.classList.toggle('robot-bg', theme.key !== 'dragon');
 
   if (roomBgImgEl.dataset.themeKey === theme.key && roomBgImgEl.dataset.loaded === '1') return;
 
-  const candidates = theme.roomCandidates || [`./textures/sprites/room_${theme.key}.jpg`];
+  const candidates = theme.roomCandidates || [''];
   let idx = 0;
 
   roomBgImgEl.dataset.themeKey = theme.key;
@@ -764,7 +780,7 @@ function setRoomBackground(theme) {
     if (idx < candidates.length) {
       roomBgImgEl.src = candidates[idx];
     } else if (roomDiagEl) {
-      roomDiagEl.textContent = `ROOM IMG FAIL: room_${theme.key}.jpg`;
+      roomDiagEl.textContent = `ROOM IMG FAIL: ${theme.key}`;
       roomDiagEl.classList.remove('hidden');
     }
   };
@@ -775,7 +791,7 @@ function setRoomBackground(theme) {
 export function renderCustomerCounter({
   seats = [],
   activeSeatId = null,
-  themeKey = 'dino',
+  themeKey = 'robot',
   isBoss = false,
   completedCount = 0,
   totalOrders = 1,
@@ -784,11 +800,11 @@ export function renderCustomerCounter({
   currentBurgerLayers = []
 }) {
   if (!seatsRowEl || !counterBarsRowEl || !statusTagEl) return;
-  const theme = CUSTOMER_THEMES[themeKey] || CUSTOMER_THEMES.dino;
+  const theme = CUSTOMER_THEMES[themeKey] || CUSTOMER_THEMES.robot;
   const isTr = getLang() === 'tr';
 
   setRoomBackground(theme);
-  counterLedgeEl.classList.toggle('robot-theme', themeKey === 'robot');
+  counterLedgeEl.classList.toggle('robot-theme', themeKey !== 'dragon');
 
   if (isBoss) {
     statusTagEl.textContent = '👑 BOSS';
@@ -893,8 +909,8 @@ export function renderCustomerCounter({
   });
 }
 
-export function updateCustomerPatienceUI(seats = [], themeKey = 'dino') {
-  const theme = CUSTOMER_THEMES[themeKey] || CUSTOMER_THEMES.dino;
+export function updateCustomerPatienceUI(seats = [], themeKey = 'robot') {
+  const theme = CUSTOMER_THEMES[themeKey] || CUSTOMER_THEMES.robot;
   for (let i = 0; i < seats.length; i++) {
     const seat = seats[i];
     const ref = seatDomRefs.get(seat.id);
@@ -951,10 +967,10 @@ export function playDestructionSequence(themeKey, reasonText, onComplete) {
     return;
   }
 
-  const theme = CUSTOMER_THEMES[themeKey] || CUSTOMER_THEMES.dino;
+  const theme = CUSTOMER_THEMES[themeKey] || CUSTOMER_THEMES.robot;
   const isTr = getLang() === 'tr';
 
-  const vfxHtml = themeKey === 'robot'
+  const vfxHtml = themeKey === 'robot' || themeKey === 'alien'
     ? `<div class="dest-laser l1"></div><div class="dest-laser l2"></div>`
     : `<div class="dest-claw c1"></div><div class="dest-claw c2"></div><div class="dest-claw c3"></div>`;
 
