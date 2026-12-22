@@ -43,6 +43,7 @@ import {
   preloadRealTextures,
   setTextureAnisotropy
 } from './textures.js';
+import { setArtChapter, artUrl, preloadArt } from './art.js';
 import {
   createFoodMesh,
   getArrivalEffectMeta,
@@ -117,21 +118,7 @@ const CHAPTER_HDRI_MOOD = {
   10: 'luxury'
 };
 
-// Raw belt sprite lookup synced automatically from assets-manifest.json
-let manifestBeltSprites = {};
-const FALLBACK_BELT_FILES = {
-  topBun: 'sprites/topBun.png',
-  bottomBun: 'sprites/bottomBun.png',
-  patty: 'sprites/patty_raw.png',
-  chicken: 'sprites/chicken_raw.png',
-  fish: 'sprites/fish_raw.png',
-  friedEgg: 'sprites/friedEgg_raw.png'
-};
-
-function getBeltSpriteUrl(key) {
-  const rel = manifestBeltSprites[key] || FALLBACK_BELT_FILES[key] || `sprites/${key}.png`;
-  return rel.startsWith('./') || rel.startsWith('/') ? rel : `./textures/${rel}`;
-}
+const getBeltSpriteUrl = (key) => artUrl(key, 'belt');
 
 // --- Persistent Progress & Settings (Turkish Default) ---
 let progress = loadProgress();
@@ -698,8 +685,9 @@ document.addEventListener('visibilitychange', () => {
 
 // --- Chapter 3D Architecture, Theme & HDRI Switcher ---
 function applyThemeForGameplay(levelNumber, themeKey) {
-  if (!kitchen) return;
   const theme = CUSTOMER_THEMES[themeKey] || CUSTOMER_THEMES.robot;
+  setArtChapter(theme.chapterId);
+  if (!kitchen) return;
   const ch = CHAPTERS.find((c) => c.id === theme.chapterId) || CHAPTERS[0];
   const title = getLang() === 'tr'
     ? `${theme.nameTr.toLocaleUpperCase('tr')} DİNER`
@@ -752,24 +740,7 @@ function getLowestPatienceSeconds() {
 }
 
 function buildOrderForSeat(levelConfig, plan, avoidTitleKey = '') {
-  const order = generateLevelOrder(levelConfig, { avoidTitleKey });
-  if (plan.isBoss) {
-    const reqs = order.requirements.map((r) => ({ ...r }));
-    if (reqs.length > 0 && reqs[0].target < 2) {
-      reqs[0].target = 2;
-    }
-    const used = new Set(reqs.map((r) => r.key));
-    const extraCandidates = (order.pool || []).filter((k) => !used.has(k));
-    let toAdd = 2;
-    while (toAdd > 0 && extraCandidates.length > 0 && reqs.length < 6) {
-      const idx = Math.floor(Math.random() * extraCandidates.length);
-      const pick = extraCandidates.splice(idx, 1)[0];
-      reqs.push({ key: pick, target: 1 });
-      toAdd -= 1;
-    }
-    order.requirements = reqs;
-  }
-  return order;
+  return generateLevelOrder(levelConfig, { avoidTitleKey });
 }
 
 function syncCounterUI() {
@@ -911,6 +882,8 @@ function completeCustomerOrder(seat, quote) {
     if (levelPlan.themeKey !== nextTheme) {
       levelPlan = { ...levelPlan, themeKey: nextTheme };
       applyThemeForGameplay(currentLevelConfig.level, nextTheme);
+      rebuildActiveBeltLabelsForLanguage();
+      syncHandToActiveSeat();
     }
 
     if (activeSeatId === seat.id) {
@@ -2765,18 +2738,19 @@ async function bootGame() {
     splashStatus.textContent = t('splashBuilding');
 
     const manifest = await loadAssetManifest();
-    manifestBeltSprites = { ...(manifest?.textures?.beltSprites || {}) };
     const initialChapter = getChapterForLevel(progress.unlockedLevel);
 
     let modelProg = 0;
     let texProg = 0;
     let hdriProg = 0;
+    let artProg = 0;
     const syncBar = () => {
-      const combined = modelProg * 0.50 + texProg * 0.30 + hdriProg * 0.20;
+      const combined = modelProg * 0.10 + texProg * 0.10 + hdriProg * 0.20 + artProg * 0.60;
       splashBarFill.style.width = `${Math.round(16 + combined * 74)}%`;
     };
 
     await Promise.all([
+      preloadArt((r) => { artProg = r; syncBar(); }),
       preloadCustomModels(manifest, (r) => { modelProg = r; syncBar(); }),
       preloadRealTextures(manifest, (r) => { texProg = r; syncBar(); }),
       preloadInitialHdri(manifest, initialChapter.id, (r) => { hdriProg = r; syncBar(); })

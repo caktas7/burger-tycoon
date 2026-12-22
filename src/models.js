@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getLang, tIngredient } from './i18n.js';
+import { isArtKey, getArtSprite, getArtChapter, HAZARD_KEYS } from './art.js';
 import {
   createKitchenTextures,
   createThemeTextures,
@@ -130,6 +131,7 @@ const SEAR_KEYS = new Set([
 ]);
 
 const SPOILED_HAZARD_KEYS = new Set([
+  ...HAZARD_KEYS,
   'spoiledTomato', 'rottenLettuce', 'moldyCheese', 'rottenOnion', 'spoiledSauce', 'spoiledFish'
 ]);
 
@@ -612,6 +614,16 @@ function buildJokerTokenTemplate(type) {
 }
 
 function buildFoodTemplate(type, slot = 'stack') {
+  if (isArtKey(type)) {
+    const art = getArtSprite(type, slot);
+    if (art) {
+      if (slot === 'belt') return buildBeltSpriteStandee(type, art);
+      // Narrow tall pictures instead of squashing them.
+      const spec = STACK_SPRITE_SPECS[type] || { width: 1.12, maxH: 0.66 };
+      return buildStackSpriteLayer(type, { ...art, width: Math.min(spec.width, spec.maxH * art.aspect) });
+    }
+  }
+
   const customGlb = getCustomModelClone(type, slot);
   if (customGlb) {
     if (type.startsWith('burnt')) addSpoiledAura(customGlb, 0x262626, false);
@@ -693,7 +705,7 @@ export function createFoodMesh(type, options = {}) {
   const stacked = Boolean(options.stacked);
   const slot = stacked ? 'stack' : 'belt';
   const lang = getLang();
-  const cacheKey = `${type}:${slot}:${lang}`;
+  const cacheKey = `${type}:${slot}:${lang}:${getArtChapter()}`;
 
   let template = foodTemplateCache.get(cacheKey);
   if (!template) {

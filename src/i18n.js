@@ -5,6 +5,7 @@
  * - Covers 200 levels, 10 distinct 3D kitchen architectures, Endless Rush,
  *   platform Joker pickups, 45 ingredients, and 14 signature burger titles.
  */
+import { isArtKey, artName } from './art.js';
 
 let currentLang = 'tr';
 
@@ -439,6 +440,7 @@ export function t(key, vars = {}) {
 }
 
 export function tIngredient(key, short = true) {
+  if (isArtKey(key)) return artName(key, currentLang);
   const dict = INGREDIENT_NAMES[currentLang] || INGREDIENT_NAMES.tr;
   const entry = dict[key] || INGREDIENT_NAMES.tr[key];
   if (!entry) return key;

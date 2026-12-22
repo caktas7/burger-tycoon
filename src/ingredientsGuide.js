@@ -1,90 +1,17 @@
 import { getLang, tIngredient } from './i18n.js';
 
-const GUIDE_CATEGORIES = [
-  {
-    id: 'proteins',
-    tr: 'Ekmek & Etler',
-    en: 'Buns & Proteins',
-    items: [
-      { key: 'topBun', belt: 'topBun.png', stack: 'topBun.png' },
-      { key: 'bottomBun', belt: 'bottomBun.png', stack: 'bottomBun.png' },
-      { key: 'patty', belt: 'patty_raw.png', stack: 'patty.png' },
-      { key: 'chicken', belt: 'chicken_raw.png', stack: 'chicken.png' },
-      { key: 'sausage', belt: 'sausage.png', stack: 'sausage_slice.png' },
-      { key: 'fish', belt: 'fish_raw.png', stack: 'fish.png' },
-      { key: 'salmon', belt: 'salmon.png', stack: 'salmon.png' }
-    ]
-  },
-  {
-    id: 'extras',
-    tr: 'Peynir & Ekstralar',
-    en: 'Cheeses & Extras',
-    items: [
-      { key: 'cheese', belt: 'cheese.png', stack: 'cheese.png' },
-      { key: 'swissCheese', belt: 'swissCheese.png', stack: 'swissCheese.png' },
-      { key: 'halloumi', belt: 'halloumi.png', stack: 'halloumi.png' },
-      { key: 'bacon', belt: 'bacon.png', stack: 'bacon.png' },
-      { key: 'friedEgg', belt: 'friedEgg_raw.png', stack: 'friedEgg.png' },
-      { key: 'onionRings', belt: 'onionRings.png', stack: 'onionRings.png' },
-      { key: 'hashBrown', belt: 'hashBrown.png', stack: 'hashBrown_slice.png' },
-      { key: 'caramelizedOnion', belt: 'caramelizedOnion.png', stack: 'caramelizedOnion.png' }
-    ]
-  },
-  {
-    id: 'veggies',
-    tr: 'Sebzeler',
-    en: 'Veggies',
-    items: [
-      { key: 'tomato', belt: 'tomato.png', stack: 'tomato_slice.png' },
-      { key: 'lettuce', belt: 'lettuce.png', stack: 'lettuce_slice.png' },
-      { key: 'arugula', belt: 'arugula.png', stack: 'arugula_slice.png' },
-      { key: 'spinach', belt: 'spinach.png', stack: 'spinach_slice.png' },
-      { key: 'onion', belt: 'onion.png', stack: 'onion_slice.png' },
-      { key: 'pickles', belt: 'pickles.png', stack: 'pickle_slice.png' },
-      { key: 'jalapeno', belt: 'jalapeno.png', stack: 'jalapeno_slice.png' },
-      { key: 'roastedPepper', belt: 'roastedPepper.png', stack: 'roastedPepper_slice.png' },
-      { key: 'avocado', belt: 'avocado.png', stack: 'avocado_slice.png' },
-      { key: 'mushroom', belt: 'mushroom.png', stack: 'mushroom_slice.png' },
-      { key: 'lemon', belt: 'lemon.png', stack: 'lemon_slice.png' }
-    ]
-  },
-  {
-    id: 'sauces',
-    tr: 'Soslar',
-    en: 'Sauces',
-    items: [
-      { key: 'ketchup', belt: 'ketchup.png', stack: 'ketchup_swirl.png' },
-      { key: 'mayo', belt: 'mayo.png', stack: 'mayo_swirl.png' },
-      { key: 'mustard', belt: 'mustard.png', stack: 'mustard_swirl.png' },
-      { key: 'ranch', belt: 'ranch.png', stack: 'ranch_swirl.png' },
-      { key: 'bbq', belt: 'bbq.png', stack: 'bbq_swirl.png' },
-      { key: 'sriracha', belt: 'sriracha.png', stack: 'sriracha_swirl.png' },
-      { key: 'garlicMayo', belt: 'garlicMayo.png', stack: 'garlicMayo_swirl.png' },
-      { key: 'honeyMustard', belt: 'honeyMustard.png', stack: 'honeyMustard_swirl.png' },
-      { key: 'tartar', belt: 'tartar.png', stack: 'tartar_swirl.png' },
-      { key: 'truffleMayo', belt: 'truffleMayo.png', stack: 'truffleMayo_swirl.png' }
-    ]
-  },
-  {
-    id: 'hazards',
-    tr: 'Bozuk / Yanık',
-    en: 'Spoiled / Burnt',
-    isHazard: true,
-    items: [
-      { key: 'burntPatty', belt: 'burntPatty.png', stack: 'burntPatty.png' },
-      { key: 'burntBread', belt: 'burntBread.png', stack: 'burntBread.png' },
-      { key: 'burntSausage', belt: 'burntSausage.png', stack: 'burntSausage_slice.png' },
-      { key: 'spoiledTomato', belt: 'spoiledTomato.png', stack: 'spoiledTomato_slice.png' },
-      { key: 'rottenLettuce', belt: 'rottenLettuce.png', stack: 'rottenLettuce.png' },
-      { key: 'moldyCheese', belt: 'moldyCheese.png', stack: 'moldyCheese.png' },
-      { key: 'rottenOnion', belt: 'rottenOnion.png', stack: 'rottenOnion_slice.png' },
-      { key: 'spoiledSauce', belt: 'spoiledSauce.png', stack: 'spoiledSauce_swirl.png' },
-      { key: 'spoiledFish', belt: 'spoiledFish.png', stack: 'spoiledFish.png' }
-    ]
-  }
+import { INGREDIENT_KEYS, HAZARD_KEYS, artUrl } from './art.js';
+
+const toItems = (keys) => keys.map((key) => ({ key, belt: artUrl(key, 'belt'), stack: artUrl(key, 'stack') }));
+
+// Built on demand so the guide always shows the current chapter.
+const getGuideCategories = () => [
+  { id: 'buns', tr: 'Ekmekler', en: 'Buns', items: toItems(['topBun', 'bottomBun']) },
+  { id: 'fillings', tr: 'Malzemeler', en: 'Ingredients', items: toItems(INGREDIENT_KEYS) },
+  { id: 'hazards', tr: 'Tehlikeler', en: 'Hazards', isHazard: true, items: toItems(HAZARD_KEYS) }
 ];
 
-let activeCatId = 'proteins';
+let activeCatId = 'buns';
 let overlayEl = null;
 let badgeEl = null;
 let titleEl = null;
@@ -291,8 +218,9 @@ function renderGrid() {
   if (!tabsEl || !gridEl) return;
   const isTr = getLang() === 'tr';
 
+  const categories = getGuideCategories();
   tabsEl.innerHTML = '';
-  GUIDE_CATEGORIES.forEach((cat) => {
+  categories.forEach((cat) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `ing-guide-tab${cat.id === activeCatId ? ' active' : ''}${cat.isHazard ? ' hazard-tab' : ''}`;
@@ -305,7 +233,7 @@ function renderGrid() {
     tabsEl.appendChild(btn);
   });
 
-  const activeCat = GUIDE_CATEGORIES.find((c) => c.id === activeCatId) || GUIDE_CATEGORIES[0];
+  const activeCat = categories.find((c) => c.id === activeCatId) || categories[0];
   gridEl.innerHTML = '';
   gridEl.scrollTop = 0;
 
@@ -318,7 +246,7 @@ function renderGrid() {
     imgsWrap.className = `ing-item-imgs${transforms ? '' : ' single'}`;
 
     const imgBelt = document.createElement('img');
-    imgBelt.src = `./textures/sprites/${item.belt}`;
+    imgBelt.src = item.belt;
     imgBelt.alt = item.key;
     imgBelt.loading = 'lazy';
     imgsWrap.appendChild(imgBelt);
@@ -330,7 +258,7 @@ function renderGrid() {
       imgsWrap.appendChild(arrow);
 
       const imgStack = document.createElement('img');
-      imgStack.src = `./textures/sprites/${item.stack}`;
+      imgStack.src = item.stack;
       imgStack.alt = `${item.key} layer`;
       imgStack.loading = 'lazy';
       imgsWrap.appendChild(imgStack);

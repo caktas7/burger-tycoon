@@ -6,127 +6,39 @@
       "map": "belt_color.jpg",
       "normal": "belt_normal.jpg",
       "roughness": "belt_rough.jpg",
-      "repeat": [1, 11.5]
+      "repeat": [
+        1,
+        11.5
+      ]
     },
     "steel": {
       "normal": "steel_normal.jpg",
-      "repeat": [2, 2]
+      "repeat": [
+        2,
+        2
+      ]
     },
     "walls": {
       "brick": {
         "map": "brick_color.jpg",
         "normal": "brick_normal.jpg",
-        "repeat": [4.5, 2.2]
+        "repeat": [
+          4.5,
+          2.2
+        ]
       },
       "whiteMarble": {
         "map": "marble_color.jpg",
         "normal": "marble_normal.jpg",
-        "repeat": [3.0, 2.0]
+        "repeat": [
+          3.0,
+          2.0
+        ]
       }
     },
     "backdrops": {},
-    "beltSprites": {
-
-
-
-
-      "patty": "sprites/patty_raw.png",
-      "chicken": "sprites/chicken_raw.png",
-      "fish": "sprites/fish_raw.png",
-      "friedEgg": "sprites/friedEgg_raw.png",
-      
-      "topBun": "sprites/topBun.png",
-      "bottomBun": "sprites/bottomBun.png",
-     
-      "sausage": "sprites/sausage.png",
-      
-      "salmon": "sprites/salmon.png",
-      "cheese": "sprites/cheese.png",
-      "swissCheese": "sprites/swissCheese.png",
-      "halloumi": "sprites/halloumi.png",
-      "bacon": "sprites/bacon.png",
-      
-      "onionRings": "sprites/onionRings.png",
-      "caramelizedOnion": "sprites/caramelizedOnion.png",
-      "tomato": "sprites/tomato.png",
-      "onion": "sprites/onion.png",
-      "lettuce": "sprites/lettuce.png",
-      "arugula": "sprites/arugula.png",
-      "spinach": "sprites/spinach.png",
-      "pickles": "sprites/pickles.png",
-      "jalapeno": "sprites/jalapeno.png",
-      "roastedPepper": "sprites/roastedPepper.png",
-      "lemon": "sprites/lemon.png",
-      "avocado": "sprites/avocado.png",
-      "mushroom": "sprites/mushroom.png",
-      "hashBrown": "sprites/hashBrown.png",
-      "ketchup": "sprites/ketchup.png",
-      "mayo": "sprites/mayo.png",
-      "mustard": "sprites/mustard.png",
-      "ranch": "sprites/ranch.png",
-      "bbq": "sprites/bbq.png",
-      "sriracha": "sprites/sriracha.png",
-      "garlicMayo": "sprites/garlicMayo.png",
-      "honeyMustard": "sprites/honeyMustard.png",
-      "tartar": "sprites/tartar.png",
-      "truffleMayo": "sprites/truffleMayo.png",
-      "burntPatty": "sprites/burntPatty.png",
-      "burntBread": "sprites/burntBread.png",
-      "burntSausage": "sprites/burntSausage.png",
-      "spoiledTomato": "sprites/spoiledTomato.png",
-      "rottenLettuce": "sprites/rottenLettuce.png",
-      "moldyCheese": "sprites/moldyCheese.png",
-      "rottenOnion": "sprites/rottenOnion.png",
-      "spoiledSauce": "sprites/spoiledSauce.png",
-      "spoiledFish": "sprites/spoiledFish.png"
-    },
-    "stackSprites": {
-      "topBun": "sprites/topBun.png",
-      "bottomBun": "sprites/bottomBun.png",
-      "patty": "sprites/patty.png",
-      "chicken": "sprites/chicken.png",
-      "sausage": "sprites/sausage_slice.png",
-      "fish": "sprites/fish.png",
-      "salmon": "sprites/salmon.png",
-      "cheese": "sprites/cheese.png",
-      "swissCheese": "sprites/swissCheese.png",
-      "halloumi": "sprites/halloumi.png",
-      "bacon": "sprites/bacon.png",
-      "friedEgg": "sprites/friedEgg.png",
-      "onionRings": "sprites/onionRings.png",
-      "caramelizedOnion": "sprites/caramelizedOnion.png",
-      "tomato": "sprites/tomato_slice.png",
-      "onion": "sprites/onion_slice.png",
-      "lettuce": "sprites/lettuce_slice.png",
-      "arugula": "sprites/arugula_slice.png",
-      "spinach": "sprites/spinach_slice.png",
-      "pickles": "sprites/pickle_slice.png",
-      "jalapeno": "sprites/jalapeno_slice.png",
-      "roastedPepper": "sprites/roastedPepper_slice.png",
-      "lemon": "sprites/lemon_slice.png",
-      "avocado": "sprites/avocado_slice.png",
-      "mushroom": "sprites/mushroom_slice.png",
-      "hashBrown": "sprites/hashBrown_slice.png",
-      "ketchup": "sprites/ketchup_swirl.png",
-      "mayo": "sprites/mayo_swirl.png",
-      "mustard": "sprites/mustard_swirl.png",
-      "ranch": "sprites/ranch_swirl.png",
-      "bbq": "sprites/bbq_swirl.png",
-      "sriracha": "sprites/sriracha_swirl.png",
-      "garlicMayo": "sprites/garlicMayo_swirl.png",
-      "honeyMustard": "sprites/honeyMustard_swirl.png",
-      "tartar": "sprites/tartar_swirl.png",
-      "truffleMayo": "sprites/truffleMayo_swirl.png",
-      "burntPatty": "sprites/burntPatty.png",
-      "burntBread": "sprites/burntBread.png",
-      "burntSausage": "sprites/burntSausage_slice.png",
-      "spoiledTomato": "sprites/spoiledTomato_slice.png",
-      "rottenLettuce": "sprites/rottenLettuce.png",
-      "moldyCheese": "sprites/moldyCheese.png",
-      "rottenOnion": "sprites/rottenOnion_slice.png",
-      "spoiledSauce": "sprites/spoiledSauce_swirl.png",
-      "spoiledFish": "sprites/spoiledFish.png"
-    },
+    "beltSprites": {},
+    "stackSprites": {},
     "food": {},
     "labels": {}
   },

@@ -1,256 +1,13 @@
 import { getLang, tIngredient } from './i18n.js';
+import { INGREDIENT_KEYS, HAZARD_KEYS } from './art.js';
 
 export const JOKER_KEYS = ['jokerTime', 'jokerTurbo', 'jokerClean'];
 
-export const SPOILED_KEYS = [
-  'burntPatty',
-  'burntBread',
-  'burntSausage',
-  'spoiledTomato',
-  'rottenLettuce',
-  'moldyCheese',
-  'rottenOnion',
-  'spoiledSauce',
-  'spoiledFish'
-];
-
+export const SPOILED_KEYS = HAZARD_KEYS;
 const SPOILED_SET = new Set(SPOILED_KEYS);
 
-const PROTEIN_KEYS = ['patty', 'chicken', 'sausage', 'fish', 'salmon'];
-const CHEESE_KEYS = ['cheese', 'swissCheese', 'halloumi'];
-const EXTRA_KEYS = ['bacon', 'friedEgg', 'onionRings', 'hashBrown', 'caramelizedOnion'];
-const VEGGIE_KEYS = [
-  'lettuce', 'tomato', 'pickles', 'onion', 'arugula', 'spinach',
-  'jalapeno', 'roastedPepper', 'avocado', 'mushroom', 'lemon'
-];
-const SAUCE_KEYS = [
-  'ketchup', 'mayo', 'mustard', 'bbq', 'ranch', 'tartar',
-  'sriracha', 'garlicMayo', 'honeyMustard', 'truffleMayo'
-];
-
-const TIER_UNLOCKS = [
-  {
-    minLevel: 1,
-    goods: ['patty', 'chicken', 'cheese', 'lettuce', 'tomato', 'pickles', 'ketchup', 'mayo'],
-    hazards: ['burntPatty', 'spoiledTomato', 'rottenLettuce']
-  },
-  {
-    minLevel: 6,
-    goods: ['onion', 'bacon', 'sausage', 'mustard', 'bbq'],
-    hazards: ['burntBread', 'moldyCheese']
-  },
-  {
-    minLevel: 16,
-    goods: ['fish', 'swissCheese', 'friedEgg', 'onionRings', 'ranch', 'tartar', 'lemon'],
-    hazards: ['burntSausage', 'rottenOnion']
-  },
-  {
-    minLevel: 31,
-    goods: ['salmon', 'halloumi', 'hashBrown', 'mushroom', 'jalapeno', 'arugula', 'sriracha', 'garlicMayo', 'honeyMustard'],
-    hazards: ['spoiledSauce', 'spoiledFish']
-  },
-  {
-    minLevel: 51,
-    goods: ['spinach', 'avocado', 'roastedPepper', 'caramelizedOnion', 'truffleMayo'],
-    hazards: []
-  }
-];
-
-const RECIPES = [
-  // Tier 1: Levels 1+ (2-3 exact items)
-  {
-    id: 'classic_cheese',
-    minLevel: 1,
-    maxLevel: 40,
-    tr: 'Klasik Cheeseburger',
-    en: 'Classic Cheeseburger',
-    reqs: [{ key: 'patty', target: 1 }, { key: 'cheese', target: 1 }, { key: 'ketchup', target: 1 }]
-  },
-  {
-    id: 'simple_chicken',
-    minLevel: 1,
-    maxLevel: 45,
-    tr: 'Tavuk Burger',
-    en: 'Crispy Chicken Burger',
-    reqs: [{ key: 'chicken', target: 1 }, { key: 'lettuce', target: 1 }, { key: 'mayo', target: 1 }]
-  },
-  {
-    id: 'garden_beef',
-    minLevel: 1,
-    maxLevel: 45,
-    tr: 'Bahçe Burger',
-    en: 'Garden Beef Burger',
-    reqs: [{ key: 'patty', target: 1 }, { key: 'lettuce', target: 1 }, { key: 'tomato', target: 1 }]
-  },
-  {
-    id: 'pickle_beef',
-    minLevel: 1,
-    maxLevel: 50,
-    tr: 'Turşulu Burger',
-    en: 'Dill Pickle Burger',
-    reqs: [{ key: 'patty', target: 1 }, { key: 'pickles', target: 1 }, { key: 'ketchup', target: 1 }]
-  },
-  {
-    id: 'cheesy_chicken',
-    minLevel: 2,
-    maxLevel: 55,
-    tr: 'Peynirli Tavuk Burger',
-    en: 'Cheesy Chicken',
-    reqs: [{ key: 'chicken', target: 1 }, { key: 'cheese', target: 1 }, { key: 'tomato', target: 1 }]
-  },
-
-  // Tier 2: Levels 6+ (3-4 exact items)
-  {
-    id: 'bbq_bacon',
-    minLevel: 6,
-    maxLevel: 120,
-    tr: 'Barbekü Bacon Burger',
-    en: 'Smoky BBQ Bacon',
-    reqs: [{ key: 'patty', target: 1 }, { key: 'bacon', target: 1 }, { key: 'cheese', target: 1 }, { key: 'bbq', target: 1 }]
-  },
-  {
-    id: 'sausage_mustard',
-    minLevel: 6,
-    maxLevel: 120,
-    tr: 'Hardallı Sosis Burger',
-    en: 'Grilled Sausage Burger',
-    reqs: [{ key: 'sausage', target: 1 }, { key: 'onion', target: 1 }, { key: 'pickles', target: 1 }, { key: 'mustard', target: 1 }]
-  },
-  {
-    id: 'double_cheese',
-    minLevel: 8,
-    maxLevel: 150,
-    tr: 'Double Cheeseburger',
-    en: 'Double Cheeseburger',
-    reqs: [{ key: 'patty', target: 2 }, { key: 'cheese', target: 2 }, { key: 'ketchup', target: 1 }]
-  },
-  {
-    id: 'chicken_bbq',
-    minLevel: 8,
-    maxLevel: 130,
-    tr: 'Barbekü Tavuk Burger',
-    en: 'BBQ Chicken Crunch',
-    reqs: [{ key: 'chicken', target: 1 }, { key: 'onion', target: 1 }, { key: 'lettuce', target: 1 }, { key: 'bbq', target: 1 }]
-  },
-
-  // Tier 3: Levels 16+ (4 items)
-  {
-    id: 'crispy_fish',
-    minLevel: 16,
-    maxLevel: 200,
-    tr: 'Çıtır Balık Burger',
-    en: 'Crispy Fish Fillet',
-    reqs: [{ key: 'fish', target: 1 }, { key: 'lettuce', target: 1 }, { key: 'lemon', target: 1 }, { key: 'tartar', target: 1 }]
-  },
-  {
-    id: 'breakfast_burger',
-    minLevel: 16,
-    maxLevel: 200,
-    tr: 'Kahvaltı Burger',
-    en: 'Sunrise Egg Burger',
-    reqs: [{ key: 'patty', target: 1 }, { key: 'friedEgg', target: 1 }, { key: 'bacon', target: 1 }, { key: 'cheese', target: 1 }]
-  },
-  {
-    id: 'swiss_chicken_ranch',
-    minLevel: 18,
-    maxLevel: 200,
-    tr: 'Ranch Tavuk Burger',
-    en: 'Swiss Chicken Ranch',
-    reqs: [{ key: 'chicken', target: 1 }, { key: 'swissCheese', target: 1 }, { key: 'tomato', target: 1 }, { key: 'ranch', target: 1 }]
-  },
-  {
-    id: 'rodeo_ring',
-    minLevel: 20,
-    maxLevel: 200,
-    tr: 'Rodeo Soğan Halkalı',
-    en: 'Rodeo Onion Ring',
-    reqs: [{ key: 'patty', target: 1 }, { key: 'onionRings', target: 1 }, { key: 'cheese', target: 1 }, { key: 'bbq', target: 1 }]
-  },
-
-  // Tier 4: Levels 31+ (4-5 items)
-  {
-    id: 'grilled_salmon',
-    minLevel: 31,
-    maxLevel: 200,
-    tr: 'Izgara Somon Burger',
-    en: 'Grilled Salmon Burger',
-    reqs: [{ key: 'salmon', target: 1 }, { key: 'arugula', target: 1 }, { key: 'lemon', target: 1 }, { key: 'tartar', target: 1 }]
-  },
-  {
-    id: 'spicy_jalapeno',
-    minLevel: 31,
-    maxLevel: 200,
-    tr: 'Acılı Jalapeno Burger',
-    en: 'Fiery Jalapeno Melt',
-    reqs: [{ key: 'patty', target: 1 }, { key: 'cheese', target: 1 }, { key: 'jalapeno', target: 1 }, { key: 'onion', target: 1 }, { key: 'sriracha', target: 1 }]
-  },
-  {
-    id: 'halloumi_honey',
-    minLevel: 33,
-    maxLevel: 200,
-    tr: 'Hellimli Tavuk Burger',
-    en: 'Halloumi Honey Chicken',
-    reqs: [{ key: 'chicken', target: 1 }, { key: 'halloumi', target: 1 }, { key: 'arugula', target: 1 }, { key: 'honeyMustard', target: 1 }]
-  },
-  {
-    id: 'mushroom_swiss',
-    minLevel: 35,
-    maxLevel: 200,
-    tr: 'Mantarlı İsviçre Burger',
-    en: 'Mushroom Swiss',
-    reqs: [{ key: 'patty', target: 1 }, { key: 'swissCheese', target: 1 }, { key: 'mushroom', target: 1 }, { key: 'garlicMayo', target: 1 }]
-  },
-  {
-    id: 'hashbrown_tower',
-    minLevel: 38,
-    maxLevel: 200,
-    tr: 'Mücverli Dev Burger',
-    en: 'Hash Brown Stack',
-    reqs: [{ key: 'patty', target: 1 }, { key: 'hashBrown', target: 1 }, { key: 'friedEgg', target: 1 }, { key: 'cheese', target: 1 }, { key: 'ketchup', target: 1 }]
-  },
-
-  // Tier 5: Levels 51+ (5-6 items)
-  {
-    id: 'truffle_gourmet',
-    minLevel: 51,
-    maxLevel: 200,
-    tr: 'Trüflü Gurme Burger',
-    en: 'Black Truffle Gourmet',
-    reqs: [{ key: 'patty', target: 1 }, { key: 'swissCheese', target: 1 }, { key: 'caramelizedOnion', target: 1 }, { key: 'mushroom', target: 1 }, { key: 'truffleMayo', target: 1 }]
-  },
-  {
-    id: 'california_salmon',
-    minLevel: 51,
-    maxLevel: 200,
-    tr: 'Avokadolu Somon',
-    en: 'Avocado Salmon Club',
-    reqs: [{ key: 'salmon', target: 1 }, { key: 'avocado', target: 1 }, { key: 'spinach', target: 1 }, { key: 'lemon', target: 1 }, { key: 'garlicMayo', target: 1 }]
-  },
-  {
-    id: 'mediterranean_halloumi',
-    minLevel: 55,
-    maxLevel: 200,
-    tr: 'Akdeniz Köz Biberli',
-    en: 'Mediterranean Roast',
-    reqs: [{ key: 'chicken', target: 1 }, { key: 'halloumi', target: 1 }, { key: 'roastedPepper', target: 1 }, { key: 'spinach', target: 1 }, { key: 'garlicMayo', target: 1 }]
-  },
-  {
-    id: 'fire_sausage_deluxe',
-    minLevel: 60,
-    maxLevel: 200,
-    tr: 'Acılı Sosis Deluxe',
-    en: 'Fire Sausage Deluxe',
-    reqs: [{ key: 'sausage', target: 1 }, { key: 'cheese', target: 1 }, { key: 'roastedPepper', target: 1 }, { key: 'jalapeno', target: 1 }, { key: 'sriracha', target: 1 }]
-  },
-  {
-    id: 'emperor_double',
-    minLevel: 70,
-    maxLevel: 200,
-    tr: 'İmparator Double Burger',
-    en: 'Emperor Double Stack',
-    reqs: [{ key: 'patty', target: 2 }, { key: 'cheese', target: 2 }, { key: 'bacon', target: 1 }, { key: 'caramelizedOnion', target: 1 }, { key: 'truffleMayo', target: 1 }]
-  }
-];
+// Ingredients needed, by position (1-10) inside a chapter. 10 is the boss.
+const ORDER_SIZE = [3, 3, 3, 4, 4, 4, 5, 5, 5, 6];
 
 const WIN_QUOTES_TR = [
   'Tam istediğim gibi!',
@@ -276,20 +33,6 @@ export function isSpoiledKey(key) {
   return SPOILED_SET.has(key);
 }
 
-function getUnlockedPools(levelNumber) {
-  const lvl = Math.max(1, Number(levelNumber) || 1);
-  const goods = [];
-  const hazards = [];
-
-  for (const tier of TIER_UNLOCKS) {
-    if (lvl >= tier.minLevel) {
-      goods.push(...tier.goods);
-      hazards.push(...tier.hazards);
-    }
-  }
-  return { goods, hazards };
-}
-
 function pickRandom(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
@@ -303,106 +46,25 @@ function countByKey(addedKeys) {
   return counts;
 }
 
-function buildProceduralOrder(levelNumber, goods) {
-  const proteins = PROTEIN_KEYS.filter((k) => goods.includes(k));
-  const cheeses = CHEESE_KEYS.filter((k) => goods.includes(k));
-  const extras = EXTRA_KEYS.filter((k) => goods.includes(k));
-  const veggies = VEGGIE_KEYS.filter((k) => goods.includes(k));
-  const sauces = SAUCE_KEYS.filter((k) => goods.includes(k));
-
-  const mainProtein = pickRandom(proteins);
-  const reqs = [];
-  const used = new Set([mainProtein]);
-
-  const doubleProtein = levelNumber >= 45 && (mainProtein === 'patty' || mainProtein === 'chicken') && Math.random() < 0.28;
-  reqs.push({ key: mainProtein, target: doubleProtein ? 2 : 1 });
-
-  const targetDistinct = levelNumber < 12 ? 3 : levelNumber < 35 ? 4 : levelNumber < 85 ? 5 : 6;
-
-  if (cheeses.length > 0 && reqs.length < targetDistinct && Math.random() < 0.80) {
-    const ch = pickRandom(cheeses);
-    used.add(ch);
-    reqs.push({ key: ch, target: doubleProtein && Math.random() < 0.5 ? 2 : 1 });
-  }
-
-  if (extras.length > 0 && reqs.length < targetDistinct && Math.random() < 0.72) {
-    const ex = pickRandom(extras);
-    if (!used.has(ex)) {
-      used.add(ex);
-      reqs.push({ key: ex, target: 1 });
-    }
-  }
-
-  if (sauces.length > 0 && reqs.length < targetDistinct) {
-    const sc = pickRandom(sauces);
-    used.add(sc);
-    reqs.push({ key: sc, target: 1 });
-  }
-
-  const shuffledVeggies = [...veggies].sort(() => Math.random() - 0.5);
-  for (const v of shuffledVeggies) {
-    if (reqs.length >= targetDistinct) break;
-    if (!used.has(v)) {
-      used.add(v);
-      reqs.push({ key: v, target: 1 });
-    }
-  }
-
-  const proteinNamesTr = {
-    patty: 'Özel Dana Burger',
-    chicken: 'Özel Tavuk Burger',
-    sausage: 'Özel Sosis Burger',
-    fish: 'Özel Balık Burger',
-    salmon: 'Özel Somon Burger'
-  };
-  const proteinNamesEn = {
-    patty: 'Chef Beef Special',
-    chicken: 'Chef Chicken Special',
-    sausage: 'Chef Sausage Special',
-    fish: 'Chef Fish Special',
-    salmon: 'Chef Salmon Special'
-  };
-
-  return {
-    id: `proc_${mainProtein}_${reqs.map((r) => r.key).join('_')}`,
-    tr: proteinNamesTr[mainProtein] || 'Şefin Burgeri',
-    en: proteinNamesEn[mainProtein] || 'Chef’s Special',
-    reqs
-  };
-}
-
-export function generateLevelOrder(levelConfig, opts = {}) {
+export function generateLevelOrder(levelConfig) {
   const lvl = Math.max(1, Number(levelConfig?.level) || 1);
-  const { goods, hazards } = getUnlockedPools(lvl);
-  const avoidKey = opts.avoidTitleKey || '';
+  const endless = Boolean(levelConfig?.isEndless);
+  const pos = ((lvl - 1) % 10) + 1;
 
-  const eligible = RECIPES.filter(
-    (r) => lvl >= r.minLevel && lvl <= r.maxLevel && r.id !== avoidKey
-  );
-
-  let chosen;
-  const useProcedural = eligible.length === 0 || (lvl >= 25 && Math.random() < 0.38);
-  if (!useProcedural) {
-    if (lvl <= 3) {
-      const starter = eligible.filter((r) => r.reqs.length <= 3);
-      chosen = pickRandom(starter.length > 0 ? starter : eligible);
-    } else {
-      chosen = pickRandom(eligible);
-    }
-  } else {
-    chosen = buildProceduralOrder(lvl, goods);
-  }
-
-  const hazardChance = Math.min(0.20, 0.08 + lvl * 0.0008);
+  // Each chapter starts with 6 ingredients and reaches all 15 at its boss.
+  const pool = INGREDIENT_KEYS.slice(0, endless ? 15 : Math.min(15, 5 + pos));
+  const size = endless ? Math.min(6, 3 + Math.floor(lvl / 3)) : ORDER_SIZE[pos - 1];
+  const picks = [...pool].sort(() => Math.random() - 0.5).slice(0, size);
+  const isBoss = !endless && pos === 10;
 
   return {
-    titleKey: chosen.id,
-    titleTr: chosen.tr,
-    titleEn: chosen.en,
-    requirements: chosen.reqs.map((r) => ({ key: r.key, target: r.target })),
-    pool: goods,
-    allowedHazards: hazards,
-    hazardChance
+    titleKey: picks.join('_'),
+    titleTr: isBoss ? 'Patron Burgeri' : 'Şefin Burgeri',
+    titleEn: isBoss ? 'Boss Burger' : 'Chef’s Special',
+    requirements: picks.map((key) => ({ key, target: 1 })),
+    pool,
+    allowedHazards: endless ? HAZARD_KEYS : HAZARD_KEYS.slice(0, Math.min(5, 2 + Math.floor(pos / 3))),
+    hazardChance: Math.min(0.20, 0.08 + lvl * 0.002)
   };
 }
 
@@ -604,7 +266,7 @@ export function pickNextSpawnIngredient({
   }
 
   const reqKeySet = new Set((order?.requirements || []).map((r) => r.key));
-  const pool = order?.pool || TIER_UNLOCKS[0].goods;
+  const pool = order?.pool || INGREDIENT_KEYS;
   const decoys = pool.filter((k) => !reqKeySet.has(k));
 
   if (decoys.length > 0) {
