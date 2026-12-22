@@ -18,30 +18,8 @@ export function setLang(lang) {
 }
 
 export const CHAPTER_NAMES = {
-  tr: {
-    1: 'Sokak Yemek Kamyonu',
-    2: "50'ler Retro Diner",
-    3: 'Sahil İskele Izgara',
-    4: 'Odun Ateşi Fırını',
-    5: 'Tokyo Gece Mutfağı',
-    6: 'Endüstriyel Loft',
-    7: 'Paris Bistrosu',
-    8: 'Gün Batımı Teras',
-    9: 'Obsidyen & Altın',
-    10: 'Grand Michelin Salonu'
-  },
-  en: {
-    1: 'Street Food Truck',
-    2: '50s Chrome Diner',
-    3: 'Coastal Pier Grill',
-    4: 'Wood-Fired Smokehouse',
-    5: 'Tokyo Night Izakaya',
-    6: 'Industrial Loft',
-    7: 'Parisian Bistro',
-    8: 'Sunset Rooftop',
-    9: 'Obsidian Steakhouse',
-    10: 'Grand Michelin Hall'
-  }
+  tr: { 1: 'Robot', 2: 'Uzaylı', 3: 'Okyanus', 4: 'Ejderha' },
+  en: { 1: 'Robot', 2: 'Alien', 3: 'Ocean', 4: 'Dragon' }
 };
 
 export const ORDER_TITLES = {
@@ -263,10 +241,10 @@ const UI_STRINGS = {
     endlessReason: 'Arka arkaya {count} burger servis ettin!',
 
     // Levels Modal (200 Levels × 10 Unique Kitchens)
-    levelsBadge: '200 SEVİYE • 10 FARKLI MUTFAK',
+    levelsBadge: '40 SEVİYE • 4 BÖLÜM',
     levelsTitle: 'Seviye Seç',
     levelsSummary: 'Açık: {unlocked}/{total} • ⭐ {stars}/{maxStars}',
-    levelsSummaryDev: 'TEST MODU (200 Seviye Açık) • ⭐ {stars}/{maxStars}',
+    levelsSummaryDev: 'TEST MODU (40 Seviye Açık) • ⭐ {stars}/{maxStars}',
     chapterLabel: 'Bölüm {id}: {name}',
 
     // Pause Modal
@@ -316,7 +294,7 @@ const UI_STRINGS = {
     statBurgers: 'Burger',
     statSpeed: 'Bant Hızı',
     btnNextLevel: 'SONRAKİ: SEVİYE {level} ▶',
-    btnReplayFinal: 'SEVİYE 200 TEKRAR OYNA',
+    btnReplayFinal: 'SEVİYE 40 TEKRAR OYNA',
     btnRetryLevel: '↻ SEVİYE {level} TEKRARLA',
     btnRetryEndless: '↻ SONSUZ MOD TEKRAR',
     btnReviveAd: '📺 +15sn DEVAM ET (REKLAM)',
@@ -389,10 +367,10 @@ const UI_STRINGS = {
     endlessReason: 'Served {count} burgers back-to-back!',
 
     // Levels Modal (200 Levels × 10 Unique Kitchens)
-    levelsBadge: '200 LEVELS • 10 UNIQUE KITCHENS',
+    levelsBadge: '40 LEVELS • 4 CHAPTERS',
     levelsTitle: 'Select Level',
     levelsSummary: 'Unlocked: {unlocked}/{total} • ⭐ {stars}/{maxStars}',
-    levelsSummaryDev: 'TEST MODE (All 200 Open) • ⭐ {stars}/{maxStars}',
+    levelsSummaryDev: 'TEST MODE (All 40 Open) • ⭐ {stars}/{maxStars}',
     chapterLabel: 'Chapter {id}: {name}',
 
     // Pause Modal
@@ -442,7 +420,7 @@ const UI_STRINGS = {
     statBurgers: 'Burgers',
     statSpeed: 'Belt Speed',
     btnNextLevel: 'NEXT: LEVEL {level} ▶',
-    btnReplayFinal: 'REPLAY LEVEL 200',
+    btnReplayFinal: 'REPLAY LEVEL 40',
     btnRetryLevel: '↻ RETRY LEVEL {level}',
     btnRetryEndless: '↻ PLAY ENDLESS AGAIN',
     btnReviveAd: '📺 +15s REVIVE (AD)',

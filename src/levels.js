@@ -1,25 +1,22 @@
 import { tChapter } from './i18n.js';
 
-const PROGRESS_SAVE_KEY = 'burger_kitchen_progress_v5';
+const PROGRESS_SAVE_KEY = 'burger_kitchen_progress_v6';
 const SETTINGS_SAVE_KEY = 'burger_kitchen_settings_v4';
 
 // Set to false before Play Store release to enforce sequential unlocking
 export const DEV_UNLOCK_ALL_LEVELS = true;
 
-export const TOTAL_LEVELS = 200;
-export const MAX_STARS = TOTAL_LEVELS * 3; // 600 stars total
+export const TOTAL_LEVELS = 40;
+export const MAX_STARS = TOTAL_LEVELS * 3; // 120 stars total
 export const BURGERS_PER_LEVEL = 1;
 export const LEVEL_TIME_LIMIT = 60;
 export const BASE_BELT_SPEED = 2.35; // 1.00x (2.35) at L1 -> 3.10x (7.29) at L200
 export const BASE_SPAWN_INTERVAL = 0.72;
 
-/**
- * 10 Completely Different 3D Kitchen Architectures (20 levels per chapter = 200 levels).
- * `arch` drives unique 3D room geometry & props in models.js (not just color swaps).
- */
+// 4 chapters x 10 levels. Level 10 of each chapter is the boss.
 export const CHAPTERS = [
   {
-    id: 1, start: 1, end: 20, arch: 'foodTruck',
+    id: 1, start: 1, end: 10, arch: 'foodTruck',
     theme: {
       wallStyle: 'corrugated',
       wallPrimary: '#d97706',
@@ -46,7 +43,7 @@ export const CHAPTERS = [
     }
   },
   {
-    id: 2, start: 21, end: 40, arch: 'retroDiner',
+    id: 2, start: 11, end: 20, arch: 'retroDiner',
     theme: {
       wallStyle: 'checker',
       wallPrimary: '#fef9e7',
@@ -73,7 +70,7 @@ export const CHAPTERS = [
     }
   },
   {
-    id: 3, start: 41, end: 60, arch: 'coastalPier',
+    id: 3, start: 21, end: 30, arch: 'coastalPier',
     theme: {
       wallStyle: 'coastal',
       wallPrimary: '#f8fafc',
@@ -100,7 +97,7 @@ export const CHAPTERS = [
     }
   },
   {
-    id: 4, start: 61, end: 80, arch: 'smokehouse',
+    id: 4, start: 31, end: 40, arch: 'smokehouse',
     theme: {
       wallStyle: 'brick',
       wallPrimary: '#9a3412',
@@ -124,168 +121,6 @@ export const CHAPTERS = [
       signTop: '#451a03',
       signBot: '#9a3412',
       signBorder: '#f59e0b'
-    }
-  },
-  {
-    id: 5, start: 81, end: 100, arch: 'tokyoIzakaya',
-    theme: {
-      wallStyle: 'neon',
-      wallPrimary: '#1e1b4b',
-      wallSecondary: '#312e81',
-      wallAccent: '#ec4899',
-      groutColor: '#090d1f',
-      metalColor: 0x94a3b8,
-      metalMetalness: 0.88,
-      metalRoughness: 0.18,
-      beltBg: '#0f1628',
-      beltSlatColor: 0x1c2540,
-      beltLaneLine: 'rgba(34, 211, 238, 0.82)',
-      railGlowColor: 0x22d3ee,
-      railGlowIntensity: 1.95,
-      bgHex: 0x100d29,
-      hemiSky: 0xc7d2fe,
-      hemiGround: 0x3b1240,
-      sunColor: 0xffeef8,
-      sunIntensity: 1.10,
-      pointColor: 0xf472b6,
-      signTop: '#581c87',
-      signBot: '#be185d',
-      signBorder: '#22d3ee'
-    }
-  },
-  {
-    id: 6, start: 101, end: 120, arch: 'industrialLoft',
-    theme: {
-      wallStyle: 'slate',
-      wallPrimary: '#334155',
-      wallSecondary: '#1e293b',
-      wallAccent: '#d97736',
-      groutColor: '#0f172a',
-      metalColor: 0xb87333,
-      metalMetalness: 0.88,
-      metalRoughness: 0.22,
-      beltBg: '#161b24',
-      beltSlatColor: 0x252d3b,
-      beltLaneLine: 'rgba(251, 191, 36, 0.58)',
-      railGlowColor: 0xf59e0b,
-      railGlowIntensity: 0.55,
-      bgHex: 0x252e3d,
-      hemiSky: 0xe2e8f0,
-      hemiGround: 0x332720,
-      sunColor: 0xffecd1,
-      sunIntensity: 1.18,
-      pointColor: 0xffb85c,
-      signTop: '#0f172a',
-      signBot: '#334155',
-      signBorder: '#fbbf24'
-    }
-  },
-  {
-    id: 7, start: 121, end: 140, arch: 'parisianBistro',
-    theme: {
-      wallStyle: 'emerald',
-      wallPrimary: '#065f46',
-      wallSecondary: '#047857',
-      wallAccent: '#fbbf24',
-      groutColor: '#064e3b',
-      metalColor: 0xeab308,
-      metalMetalness: 0.90,
-      metalRoughness: 0.18,
-      beltBg: '#1a2320',
-      beltSlatColor: 0x263430,
-      beltLaneLine: 'rgba(251, 191, 36, 0.62)',
-      railGlowColor: 0xfbbf24,
-      railGlowIntensity: 0.65,
-      bgHex: 0x0d3d2f,
-      hemiSky: 0xfef9c3,
-      hemiGround: 0x243b2c,
-      sunColor: 0xfff3d1,
-      sunIntensity: 1.24,
-      pointColor: 0xfcd34d,
-      signTop: '#064e3b',
-      signBot: '#065f46',
-      signBorder: '#fbbf24'
-    }
-  },
-  {
-    id: 8, start: 141, end: 160, arch: 'sunsetRooftop',
-    theme: {
-      wallStyle: 'terracotta',
-      wallPrimary: '#d97757',
-      wallSecondary: '#c25938',
-      wallAccent: '#fbbf24',
-      groutColor: '#9a3f26',
-      metalColor: 0xd98a4a,
-      metalMetalness: 0.85,
-      metalRoughness: 0.22,
-      beltBg: '#241b18',
-      beltSlatColor: 0x362823,
-      beltLaneLine: 'rgba(251, 146, 60, 0.70)',
-      railGlowColor: 0xfb923c,
-      railGlowIntensity: 0.85,
-      bgHex: 0xfb923c,
-      hemiSky: 0xffedd5,
-      hemiGround: 0x5c2618,
-      sunColor: 0xffb36b,
-      sunIntensity: 1.30,
-      pointColor: 0xfdba74,
-      signTop: '#7c2d12',
-      signBot: '#ea580c',
-      signBorder: '#fef08a'
-    }
-  },
-  {
-    id: 9, start: 161, end: 180, arch: 'obsidianSteakhouse',
-    theme: {
-      wallStyle: 'obsidianMarble',
-      wallPrimary: '#141418',
-      wallSecondary: '#23232b',
-      wallAccent: '#f59e0b',
-      groutColor: '#09090b',
-      metalColor: 0xf59e0b,
-      metalMetalness: 0.94,
-      metalRoughness: 0.14,
-      beltBg: '#0c0d10',
-      beltSlatColor: 0x1b1d24,
-      beltLaneLine: 'rgba(250, 204, 21, 0.80)',
-      railGlowColor: 0xf59e0b,
-      railGlowIntensity: 1.65,
-      bgHex: 0x0e0e14,
-      hemiSky: 0xfef3c7,
-      hemiGround: 0x261d14,
-      sunColor: 0xffe4a8,
-      sunIntensity: 1.24,
-      pointColor: 0xfbbf24,
-      signTop: '#09090b',
-      signBot: '#27272a',
-      signBorder: '#fbbf24'
-    }
-  },
-  {
-    id: 10, start: 181, end: 200, arch: 'michelinHall',
-    theme: {
-      wallStyle: 'whiteMarble',
-      wallPrimary: '#f8fafc',
-      wallSecondary: '#e2e8f0',
-      wallAccent: '#eab308',
-      groutColor: '#cbd5e1',
-      metalColor: 0xfbbf24,
-      metalMetalness: 0.96,
-      metalRoughness: 0.10,
-      beltBg: '#1c2029',
-      beltSlatColor: 0x2b313e,
-      beltLaneLine: 'rgba(253, 224, 71, 0.84)',
-      railGlowColor: 0xfde047,
-      railGlowIntensity: 1.45,
-      bgHex: 0xf3f0e6,
-      hemiSky: 0xffffff,
-      hemiGround: 0x8c7b60,
-      sunColor: 0xfffdf5,
-      sunIntensity: 1.32,
-      pointColor: 0xfef08a,
-      signTop: '#1c1917',
-      signBot: '#44403c',
-      signBorder: '#fde047'
     }
   }
 ];
@@ -330,7 +165,7 @@ export function getLevelConfig(levelNumber) {
   const chapterObj = getChapterForLevel(level);
 
   const speedRatio = (level - 1) / (TOTAL_LEVELS - 1);
-  const speedMultiplier = Number((1 + speedRatio * 2.10).toFixed(2));
+  const speedMultiplier = Number((1 + speedRatio * 1.00).toFixed(2));
   const beltSpeed = Number((BASE_BELT_SPEED * speedMultiplier).toFixed(2));
 
   const spawnInterval = Math.max(

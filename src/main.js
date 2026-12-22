@@ -1882,9 +1882,7 @@ function renderLevelsModal() {
 
   const activeChapter = CHAPTERS.find((c) => c.id === selectedChapterId) || CHAPTERS[0];
   const isTr = getLang() === 'tr';
-  chapterNameLabel.textContent = activeChapter.id === 1
-    ? (isTr ? '1–10: Dino Diner  •  11–20: Robot Diner' : '1–10: Dino Diner  •  11–20: Robot Diner')
-    : t('chapterLabel', { id: activeChapter.id, name: tChapter(activeChapter.id) });
+  chapterNameLabel.textContent = t('chapterLabel', { id: activeChapter.id, name: tChapter(activeChapter.id) });
 
   levelGridEl.innerHTML = '';
   for (let lvl = activeChapter.start; lvl <= activeChapter.end; lvl++) {
