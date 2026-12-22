@@ -131,9 +131,9 @@
     "labels": {}
   },
   "hdris": {
-    "warm": "warm.hdr",
-    "daylight": "daylight.hdr",
-    "night": "night.hdr",
-    "luxury": "luxury.hdr"
+    "warm": "warm_restaurant_1k.hdr",
+    "daylight": "sunny_country_road_1k.hdr",
+    "night": "modern_evening_street_1k.hdr",
+    "luxury": "story_studio_01_1k.hdr"
   }
 }

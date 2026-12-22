@@ -63,8 +63,6 @@ import {
   renderCustomerCounter,
   updateCustomerPatienceUI,
   flashSeatPenalty,
-  renderDrinkStation,
-  spawnDrinkFlyAnimation,
   hideDestructionOverlay,
   playDestructionSequence
 } from './customerCounter.js';
@@ -97,9 +95,7 @@ const SLIDE_CLAMP_X = 2.32;
 const SLIDE_CATCH_RADIUS = 0.82;
 
 const BURGER_PATIENCE_BONUS = 15;
-const DRINK_PATIENCE_BONUS = 8;
 const WRONG_PENALTY_SEC = 3;
-const DRINK_POUR_SECONDS = 2.2;
 const MAX_PIXEL_RATIO = 1.35;
 const MENU_FRAME_MS = 1000 / 30;
 
@@ -163,10 +159,6 @@ let ordersSpawnedInRun = 0;
 let ordersCompletedInRun = 0;
 let seatSpawnDelay = 0;
 let lastOrderTitleKey = '';
-
-// Drink Dispenser State ('idle' | 'pouring' | 'ready')
-let drinkState = 'idle';
-let drinkFillProgress = 0;
 
 let catchStreak = 0;
 let runScore = 0;
@@ -814,18 +806,6 @@ function syncCounterUI() {
     getOrderProgressFn: getOrderProgress,
     currentBurgerLayers: layersForActive
   });
-
-  const anyDrinkNeeded =
-    levelPlan.drinkChance > 0 ||
-    levelPlan.bossDrinks > 0 ||
-    customerSeats.some((s) => s.drinksNeeded > 0);
-
-  renderDrinkStation({
-    themeKey: levelPlan.themeKey,
-    state: drinkState,
-    fillProgress: drinkFillProgress,
-    visible: anyDrinkNeeded && phase === 'playing'
-  });
 }
 
 function rebuildHandStackFromLayers(layers) {
@@ -864,23 +844,12 @@ function spawnNextCustomerSeat() {
   const seatOrder = buildOrderForSeat(currentLevelConfig, levelPlan, lastOrderTitleKey);
   lastOrderTitleKey = seatOrder.titleKey;
 
-  let drinksNeeded = 0;
-  if (levelPlan.isBoss) {
-    drinksNeeded = levelPlan.bossDrinks || 2;
-  } else if (levelPlan.drinkChance >= 1) {
-    drinksNeeded = 1;
-  } else if (levelPlan.drinkChance > 0 && Math.random() < levelPlan.drinkChance) {
-    drinksNeeded = 1;
-  }
-
-  const maxPatience = levelPlan.basePatience + (drinksNeeded > 0 ? 6 : 0);
+  const maxPatience = levelPlan.basePatience;
   const newSeat = {
     id: ++seatIdCounter,
     order: seatOrder,
     layers: ['bottomBun'],
     burgerDone: false,
-    drinksNeeded,
-    drinksServed: 0,
     patience: maxPatience,
     maxPatience,
     mood: 'idle',
@@ -905,80 +874,10 @@ function handleSeatSelect(seatId) {
   const target = customerSeats.find((s) => s.id === seatId && s.mood !== 'happy');
   if (!target) return;
 
-  if (drinkState === 'ready' && target.drinksServed < target.drinksNeeded) {
-    serveDrinkToSeat(target);
-    if (!target.burgerDone) {
-      activeSeatId = target.id;
-      syncHandToActiveSeat();
-    }
-    syncCounterUI();
-    return;
-  }
-
   if (activeSeatId !== target.id) {
     activeSeatId = target.id;
     syncHandToActiveSeat();
     syncCounterUI();
-  }
-}
-
-function serveDrinkToSeat(targetSeat) {
-  if (!targetSeat || targetSeat.mood === 'happy') return false;
-
-  drinkState = 'idle';
-  drinkFillProgress = 0;
-  targetSeat.drinksServed += 1;
-  targetSeat.patience = Math.min(targetSeat.maxPatience + 8, targetSeat.patience + DRINK_PATIENCE_BONUS);
-
-  spawnDrinkFlyAnimation(levelPlan.themeKey, targetSeat.id);
-  soundEngine.playRequirementHit(Math.min(6, catchStreak));
-  const drinkPts = Math.round(140 * (activeBuffs.turboRemaining > 0 ? 2 : 1));
-  addScore(drinkPts);
-
-  const isTr = getLang() === 'tr';
-  spawnFloatText(`🥤 +${DRINK_PATIENCE_BONUS}s  +${drinkPts}`, 'gold');
-
-  if (targetSeat.burgerDone && targetSeat.drinksServed >= targetSeat.drinksNeeded) {
-    completeCustomerOrder(targetSeat, isTr ? 'Harika menü!' : 'Awesome combo!');
-  } else {
-    syncCounterUI();
-  }
-  return true;
-}
-
-function handleDrinkStationTap() {
-  if (phase !== 'playing') return;
-
-  if (drinkState === 'idle') {
-    drinkState = 'pouring';
-    drinkFillProgress = 0;
-    syncCounterUI();
-    return;
-  }
-
-  if (drinkState === 'pouring') {
-    return;
-  }
-
-  if (drinkState === 'ready') {
-    const active = getActiveSeat();
-    let recipient = null;
-    if (active && active.drinksServed < active.drinksNeeded) {
-      recipient = active;
-    } else {
-      const thirsty = customerSeats
-        .filter((s) => s.mood !== 'happy' && s.drinksServed < s.drinksNeeded)
-        .sort((a, b) => a.patience - b.patience);
-      recipient = thirsty[0] || null;
-    }
-
-    if (!recipient) {
-      const isTr = getLang() === 'tr';
-      spawnFloatText(isTr ? 'İçecek bekleyen yok' : 'No drink needed', 'muted');
-      return;
-    }
-
-    serveDrinkToSeat(recipient);
   }
 }
 
@@ -1739,24 +1638,7 @@ function handleIngredientLanded(item) {
     activeStackHeight = 0.02;
     chefHandGroup.add(activeStackGroup);
 
-    if (targetSeat.drinksServed >= targetSeat.drinksNeeded) {
-      completeCustomerOrder(targetSeat, evalRes.quote);
-    } else {
-      targetSeat.patience = Math.min(targetSeat.maxPatience + 10, targetSeat.patience + BURGER_PATIENCE_BONUS);
-      const isTr = getLang() === 'tr';
-      soundEngine.playEndlessWaveUp();
-      spawnFloatText(`🍔 ✓  +${BURGER_PATIENCE_BONUS}s`, 'gold');
-      showCustomerBubble(isTr ? 'Şimdi içeceğimi ver!' : 'Now pour my drink!', 'good');
-
-      const nextBurger = getNextBurgerSeat();
-      if (nextBurger) {
-        activeSeatId = nextBurger.id;
-        syncHandToActiveSeat();
-      } else {
-        clearBurgerStackGroup();
-      }
-      syncCounterUI();
-    }
+    completeCustomerOrder(targetSeat, evalRes.quote);
     return;
   }
 
@@ -1944,9 +1826,6 @@ function beginRunCommon(mode, levelNumber) {
   ordersCompletedInRun = 0;
   seatSpawnDelay = 1.6;
   lastOrderTitleKey = '';
-
-  drinkState = 'idle';
-  drinkFillProgress = 0;
 
   catchStreak = 0;
   runScore = 0;
@@ -2230,8 +2109,7 @@ window.addEventListener('pointerdown', (e) => {
     e.target.closest('button') ||
     e.target.closest('.modal-card') ||
     e.target.closest('#modal-ingredients') ||
-    e.target.closest('#customer-counter-stage') ||
-    e.target.closest('#drink-station-btn')
+    e.target.closest('#customer-counter-stage')
   ) {
     return;
   }
@@ -2677,21 +2555,6 @@ function animate(now) {
       jokerCooldown = Math.max(0, jokerCooldown - dt);
     }
 
-    // 2. Drink Dispenser pouring timer
-    if (drinkState === 'pouring') {
-      drinkFillProgress = Math.min(1, drinkFillProgress + dt / DRINK_POUR_SECONDS);
-      if (drinkFillProgress >= 1) {
-        drinkState = 'ready';
-        soundEngine.playTopBunReady();
-      }
-      renderDrinkStation({
-        themeKey: levelPlan.themeKey,
-        state: drinkState,
-        fillProgress: drinkFillProgress,
-        visible: true
-      });
-    }
-
     // 3. Staggered Customer Seat Arrivals & Departures
     let seatsChanged = false;
     for (let i = customerSeats.length - 1; i >= 0; i--) {
@@ -2899,8 +2762,7 @@ async function bootGame() {
     initCustomerCounter({
       getBeltSpriteUrl,
       onSelectSeat: handleSeatSelect,
-      onDrinkTap: handleDrinkStationTap,
-      onClickSound: () => {
+        onClickSound: () => {
         soundEngine.init();
         soundEngine.playUiClick();
       }

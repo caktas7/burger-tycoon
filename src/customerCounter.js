@@ -17,11 +17,7 @@ export const CUSTOMER_THEMES = {
     idleImg: './textures/sprites/dino_idle.png',
     happyImg: './textures/sprites/dino_happy.png',
     angryImg: './textures/sprites/dino_angry.png',
-    drinkImg: './textures/sprites/drink_dino.png',
-    drinkNameTr: 'Lav İçecek',
-    drinkNameEn: 'Lava Slush',
     accent: '#f97316',
-    drinkFill: 'linear-gradient(180deg, #fb923c 0%, #dc2626 100%)',
     destroyTitleTr: 'DİNO RESTORANI YIKTI!',
     destroyTitleEn: 'DINO SMASHED THE DINER!'
   },
@@ -41,11 +37,7 @@ export const CUSTOMER_THEMES = {
     idleImg: './textures/sprites/robot_idle.png',
     happyImg: './textures/sprites/robot_happy.png',
     angryImg: './textures/sprites/robot_angry.png',
-    drinkImg: './textures/sprites/drink_robot.png',
-    drinkNameTr: 'Siber Shake',
-    drinkNameEn: 'Cyber Shake',
     accent: '#22d3ee',
-    drinkFill: 'linear-gradient(180deg, #67e8f9 0%, #0284c7 100%)',
     destroyTitleTr: 'ROBOT RESTORANI LAZERLEDİ!',
     destroyTitleEn: 'ROBOT VAPORIZED THE DINER!'
   }
@@ -68,30 +60,28 @@ export function getLevelCustomerPlan(levelNumber, gameMode = 'campaign') {
       maxSeats: 2,
       totalOrders: 999,
       basePatience: 46,
-      drinkChance: 0.65,
-      isBoss: false,
-      bossDrinks: 0
+      isBoss: false
     };
   }
 
   const posInChapter = ((Math.max(1, Number(levelNumber) || 1) - 1) % 10) + 1;
 
   if (posInChapter === 1) {
-    return { themeKey, maxSeats: 1, totalOrders: 1, basePatience: 58, drinkChance: 0, isBoss: false, bossDrinks: 0 };
+    return { themeKey, maxSeats: 1, totalOrders: 1, basePatience: 58, isBoss: false };
   }
   if (posInChapter === 2) {
-    return { themeKey, maxSeats: 1, totalOrders: 2, basePatience: 54, drinkChance: 1.0, isBoss: false, bossDrinks: 0 };
+    return { themeKey, maxSeats: 1, totalOrders: 2, basePatience: 54, isBoss: false };
   }
   if (posInChapter <= 4) {
-    return { themeKey, maxSeats: 2, totalOrders: 3, basePatience: 52, drinkChance: 0.65, isBoss: false, bossDrinks: 0 };
+    return { themeKey, maxSeats: 2, totalOrders: 3, basePatience: 52, isBoss: false };
   }
   if (posInChapter <= 6) {
-    return { themeKey, maxSeats: 2, totalOrders: 4, basePatience: 48, drinkChance: 0.75, isBoss: false, bossDrinks: 0 };
+    return { themeKey, maxSeats: 2, totalOrders: 4, basePatience: 48, isBoss: false };
   }
   if (posInChapter <= 9) {
-    return { themeKey, maxSeats: 3, totalOrders: 5, basePatience: 46, drinkChance: 0.80, isBoss: false, bossDrinks: 0 };
+    return { themeKey, maxSeats: 3, totalOrders: 5, basePatience: 46, isBoss: false };
   }
-  return { themeKey, maxSeats: 1, totalOrders: 1, basePatience: 62, drinkChance: 1.0, isBoss: true, bossDrinks: 2 };
+  return { themeKey, maxSeats: 1, totalOrders: 2, basePatience: 62, isBoss: true };
 }
 
 let stageRootEl = null;
@@ -101,16 +91,11 @@ let seatsRowEl = null;
 let counterLedgeEl = null;
 let counterBarsRowEl = null;
 let statusTagEl = null;
-let drinkBtnEl = null;
-let drinkFillEl = null;
-let drinkImgEl = null;
-let drinkLabelEl = null;
 let destroyOverlayEl = null;
 let destroyTimer = null;
 
 let beltSpriteUrlFn = (k) => `./textures/sprites/${k}.png`;
 let onSelectSeatFn = () => {};
-let onDrinkTapFn = () => {};
 let clickSoundFn = () => {};
 
 const seatDomRefs = new Map();
@@ -450,10 +435,6 @@ function injectStyles() {
     .cc-icon-slot.done img {
       filter: grayscale(0.45);
     }
-    .cc-icon-slot.drink-slot {
-      border-color: #0284c7;
-      background: #e0f2fe;
-    }
     .cc-icon-slot.ready-bun {
       border-color: #16a34a;
       background: #fef08a;
@@ -478,7 +459,6 @@ function injectStyles() {
       border: 1.5px solid #fffbeb;
     }
     .cc-icon-badge.done { background: #16a34a; }
-    .cc-icon-badge.drink { background: #0284c7; }
 
     /* Physical Service Counter Ledge Separating Dining Room from Conveyor */
     .cc-counter-ledge {
@@ -550,88 +530,6 @@ function injectStyles() {
       font-weight: 900;
       letter-spacing: 0.04em;
       white-space: nowrap;
-    }
-
-    /* Bottom-Left Drink Dispenser Station */
-    #drink-station-btn {
-      position: fixed;
-      left: 12px;
-      bottom: calc(env(safe-area-inset-bottom, 0px) + 26px);
-      z-index: 330;
-      width: 78px;
-      height: 98px;
-      border-radius: 18px;
-      border: 2.5px solid rgba(251, 191, 36, 0.65);
-      background: rgba(20, 14, 10, 0.88);
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.50);
-      padding: 6px 5px 5px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      overflow: hidden;
-      cursor: pointer;
-      color: #fffbeb;
-      font-family: system-ui, -apple-system, Roboto, sans-serif;
-      -webkit-tap-highlight-color: transparent;
-      transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
-    }
-    #drink-station-btn.hidden {
-      display: none !important;
-    }
-    #drink-station-btn:active {
-      transform: scale(0.94);
-    }
-    #drink-station-btn.pouring {
-      border-color: #38bdf8;
-    }
-    #drink-station-btn.ready {
-      border-color: #22c55e;
-      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.45), 0 8px 24px rgba(34, 197, 94, 0.35);
-      animation: ccPulse 0.65s ease-in-out infinite alternate;
-    }
-    .drink-fill-bg {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 0%;
-      opacity: 0.45;
-      pointer-events: none;
-      transition: height 0.08s linear;
-    }
-    .drink-station-img {
-      position: relative;
-      z-index: 2;
-      width: 56px;
-      height: 56px;
-      object-fit: contain;
-      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5));
-      pointer-events: none;
-    }
-    .drink-station-label {
-      position: relative;
-      z-index: 2;
-      font-size: 10px;
-      font-weight: 900;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      background: rgba(0, 0, 0, 0.55);
-      padding: 2px 6px;
-      border-radius: 999px;
-      white-space: nowrap;
-      pointer-events: none;
-    }
-
-    .cc-flying-drink {
-      position: fixed;
-      z-index: 360;
-      width: 58px;
-      height: 58px;
-      object-fit: contain;
-      pointer-events: none;
-      transition: transform 0.34s cubic-bezier(0.22, 0.9, 0.35, 1), opacity 0.34s ease;
-      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45));
     }
 
     /* Full-Screen Destruction Fail Overlay */
@@ -764,10 +662,9 @@ function injectStyles() {
   document.head.appendChild(style);
 }
 
-export function initCustomerCounter({ getBeltSpriteUrl, onSelectSeat, onDrinkTap, onClickSound } = {}) {
+export function initCustomerCounter({ getBeltSpriteUrl, onSelectSeat, onClickSound } = {}) {
   if (typeof getBeltSpriteUrl === 'function') beltSpriteUrlFn = getBeltSpriteUrl;
   if (typeof onSelectSeat === 'function') onSelectSeatFn = onSelectSeat;
-  if (typeof onDrinkTap === 'function') onDrinkTapFn = onDrinkTap;
   if (typeof onClickSound === 'function') clickSoundFn = onClickSound;
 
   injectStyles();
@@ -805,30 +702,6 @@ export function initCustomerCounter({ getBeltSpriteUrl, onSelectSeat, onDrinkTap
     document.body.appendChild(stageRootEl);
   }
 
-  if (!drinkBtnEl) {
-    drinkBtnEl = document.createElement('button');
-    drinkBtnEl.type = 'button';
-    drinkBtnEl.id = 'drink-station-btn';
-    drinkBtnEl.className = 'hidden';
-
-    drinkFillEl = document.createElement('div');
-    drinkFillEl.className = 'drink-fill-bg';
-
-    drinkImgEl = document.createElement('img');
-    drinkImgEl.className = 'drink-station-img';
-    drinkImgEl.draggable = false;
-
-    drinkLabelEl = document.createElement('span');
-    drinkLabelEl.className = 'drink-station-label';
-
-    drinkBtnEl.append(drinkFillEl, drinkImgEl, drinkLabelEl);
-    drinkBtnEl.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      clickSoundFn();
-      onDrinkTapFn();
-    });
-    document.body.appendChild(drinkBtnEl);
-  }
 
   if (!destroyOverlayEl) {
     destroyOverlayEl = document.createElement('div');
@@ -841,15 +714,13 @@ export function initCustomerCounter({ getBeltSpriteUrl, onSelectSeat, onDrinkTap
 export function showCustomerCounter(visible) {
   document.body.classList.toggle('live-counter-active', Boolean(visible));
   if (stageRootEl) stageRootEl.classList.toggle('hidden', !visible);
-  if (!visible && drinkBtnEl) drinkBtnEl.classList.add('hidden');
 }
 
-function makeIconSlot(imgSrc, { done = false, current = 0, target = 1, isReadyBun = false, isDrink = false } = {}) {
+function makeIconSlot(imgSrc, { done = false, current = 0, target = 1, isReadyBun = false } = {}) {
   const slot = document.createElement('div');
   slot.className = 'cc-icon-slot';
   if (done) slot.classList.add('done');
   if (isReadyBun) slot.classList.add('ready-bun');
-  if (isDrink) slot.classList.add('drink-slot');
 
   const img = document.createElement('img');
   img.src = imgSrc;
@@ -863,7 +734,7 @@ function makeIconSlot(imgSrc, { done = false, current = 0, target = 1, isReadyBu
     slot.appendChild(b);
   } else if (target > 1) {
     const b = document.createElement('span');
-    b.className = `cc-icon-badge${isDrink ? ' drink' : ''}`;
+    b.className = 'cc-icon-badge';
     b.textContent = current > 0 ? `${current}/${target}` : `×${target}`;
     slot.appendChild(b);
   }
@@ -995,17 +866,6 @@ export function renderCustomerCounter({
         }
       }
 
-      if (seat.drinksNeeded > 0) {
-        const drinksDone = seat.drinksServed >= seat.drinksNeeded;
-        bubble.appendChild(
-          makeIconSlot(theme.drinkImg, {
-            done: drinksDone,
-            current: seat.drinksServed,
-            target: seat.drinksNeeded,
-            isDrink: true
-          })
-        );
-      }
     }
 
     slot.append(charCol, bubble);
@@ -1071,60 +931,6 @@ export function flashSeatPenalty(seatId) {
   void ref.slot.offsetWidth;
   ref.slot.classList.add('penalty-slam');
   setTimeout(() => ref.slot.classList.remove('penalty-slam'), 360);
-}
-
-export function renderDrinkStation({ themeKey = 'dino', state = 'idle', fillProgress = 0, visible = false }) {
-  if (!drinkBtnEl) return;
-  drinkBtnEl.classList.toggle('hidden', !visible);
-  if (!visible) return;
-
-  const theme = CUSTOMER_THEMES[themeKey] || CUSTOMER_THEMES.dino;
-  const isTr = getLang() === 'tr';
-
-  if (drinkImgEl.dataset.src !== theme.drinkImg) {
-    drinkImgEl.src = theme.drinkImg;
-    drinkImgEl.dataset.src = theme.drinkImg;
-  }
-  drinkFillEl.style.background = theme.drinkFill;
-  drinkFillEl.style.height = `${Math.round(Math.max(0, Math.min(1, fillProgress)) * 100)}%`;
-
-  drinkBtnEl.classList.toggle('pouring', state === 'pouring');
-  drinkBtnEl.classList.toggle('ready', state === 'ready');
-
-  if (state === 'ready') {
-    drinkLabelEl.textContent = isTr ? 'SERVİS ET!' : 'SERVE!';
-  } else if (state === 'pouring') {
-    drinkLabelEl.textContent = `${Math.round(fillProgress * 100)}%`;
-  } else {
-    drinkLabelEl.textContent = isTr ? 'DOLDUR' : 'POUR';
-  }
-}
-
-export function spawnDrinkFlyAnimation(themeKey, targetSeatId) {
-  if (!drinkBtnEl) return;
-  const theme = CUSTOMER_THEMES[themeKey] || CUSTOMER_THEMES.dino;
-  const startRect = drinkBtnEl.getBoundingClientRect();
-  const seatRef = seatDomRefs.get(targetSeatId);
-  const endRect = seatRef
-    ? seatRef.slot.getBoundingClientRect()
-    : { left: window.innerWidth * 0.5 - 24, top: 90, width: 48, height: 48 };
-
-  const flyer = document.createElement('img');
-  flyer.src = theme.drinkImg;
-  flyer.className = 'cc-flying-drink';
-  flyer.style.left = `${startRect.left + startRect.width * 0.5 - 29}px`;
-  flyer.style.top = `${startRect.top + 10}px`;
-  document.body.appendChild(flyer);
-
-  const dx = (endRect.left + endRect.width * 0.5) - (startRect.left + startRect.width * 0.5);
-  const dy = (endRect.top + endRect.height * 0.55) - (startRect.top + 10);
-
-  requestAnimationFrame(() => {
-    flyer.style.transform = `translate(${dx}px, ${dy}px) scale(0.72) rotate(14deg)`;
-    flyer.style.opacity = '0.25';
-  });
-
-  setTimeout(() => flyer.remove(), 360);
 }
 
 export function hideDestructionOverlay() {
