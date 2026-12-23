@@ -97,6 +97,7 @@ const SLIDE_CATCH_RADIUS = 0.82;
 
 const BURGER_PATIENCE_BONUS = 15;
 const WRONG_PENALTY_SEC = 3;
+const MAX_HEARTS = 3;
 const MAX_PIXEL_RATIO = 1.35;
 const MENU_FRAME_MS = 1000 / 30;
 
@@ -148,6 +149,7 @@ let seatSpawnDelay = 0;
 let lastOrderTitleKey = '';
 
 let catchStreak = 0;
+let hearts = MAX_HEARTS;
 let runScore = 0;
 let spawnTimer = 0.30;
 let jokerCooldown = 5.5;
@@ -315,7 +317,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.06;
+renderer.toneMappingExposure = 1.18;
 
 const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
 setTextureAnisotropy(maxAniso);
@@ -1565,6 +1567,25 @@ function handleIngredientLanded(item) {
     return;
   }
 
+  // A hazard costs one heart; the level fails when the last heart is gone
+  if (evalRes.status === 'spoiled_fail') {
+    hearts -= 1;
+    if (hearts > 0) {
+      hudHeartEl.textContent = '❤️'.repeat(hearts) + '🖤'.repeat(MAX_HEARTS - hearts);
+      catchStreak = 0;
+      targetSeat.angryTimer = 1.55;
+      flashSeatPenalty(targetSeat.id);
+      soundEngine.playTrashFail();
+      triggerCameraShake(0.2);
+      spawn3DBurst(new THREE.Vector3(handX, activeStackHeight + 0.16, currentHandZ), 0xef4444, 12, 1.8);
+      spawnFloatText('-1 ❤️', 'bad');
+      showCustomerBubble(evalRes.reason, 'bad');
+    } else {
+      triggerDestructionFail(evalRes.reason, false);
+    }
+    return;
+  }
+
   // Stack piece visually
   const placed = createFoodMesh(item.type, { withShadow: true, stacked: true });
   placed.position.y = activeStackHeight;
@@ -1579,12 +1600,6 @@ function handleIngredientLanded(item) {
   });
   activeStackHeight += placed.userData.layerHeight;
   triggerDominoRipple();
-
-  // Spoiled / burnt hazard -> the customer destroys the diner & cancels the whole level
-  if (evalRes.status === 'spoiled_fail') {
-    triggerDestructionFail(evalRes.reason, false);
-    return;
-  }
 
   targetSeat.layers.push(item.type);
   catchStreak += 1;
@@ -1614,6 +1629,10 @@ function handleIngredientLanded(item) {
   const landingPos = new THREE.Vector3(handX, activeStackHeight + 0.12, currentHandZ);
   soundEngine.playRequirementHit(Math.min(6, Math.max(0, catchStreak - 1)));
   spawnFloatText(catchStreak >= 2 ? `${evalRes.label}  ×${catchStreak}` : evalRes.label, 'gold');
+  if (catchStreak % 3 === 0) {
+    spawnFloatText(`COMBO x${catchStreak}! 🔥`, 'good');
+    spawn3DBurst(new THREE.Vector3(handX, activeStackHeight + 0.3, currentHandZ), 0xffd23f, 30, 3);
+  }
   spawn3DBurst(landingPos, 0xfde047, 8, 1.4);
 
   if (evalRes.becameReady) {
@@ -1808,7 +1827,8 @@ function beginRunCommon(mode, levelNumber) {
   chefHandGroup.position.set(0, 0.14, currentHandZ);
   chefHandGroup.visible = true;
 
-  hudHeartEl.textContent = '❤️';
+  hearts = MAX_HEARTS;
+  hudHeartEl.textContent = '❤️'.repeat(hearts);
   hudHeartEl.classList.remove('broken');
   hudEl.classList.remove('hidden');
   customerBubble.classList.add('hidden');
@@ -2648,6 +2668,9 @@ function animate(now) {
           halo.scale.set(pulse, pulse, 1);
         }
       }
+
+      const hazardRing = item.mesh.getObjectByName('hazardRing');
+      if (hazardRing) hazardRing.scale.setScalar(1 + Math.sin(elapsed * 8) * 0.12);
 
       if (item.mesh.userData.spoiledPuffs) {
         item.mesh.userData.spoiledPuffs.forEach((puff, idx) => {

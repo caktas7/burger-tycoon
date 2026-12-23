@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getLang, tIngredient } from './i18n.js';
-import { isArtKey, getArtSprite, getArtChapter, HAZARD_KEYS } from './art.js';
+import { isArtKey, getArtSprite, getArtChapter, HAZARD_KEYS, chapterLook } from './art.js';
 import {
   createKitchenTextures,
   createThemeTextures,
@@ -291,13 +291,13 @@ function buildBeltSpriteStandee(type, spriteCfg) {
 
   const baseH = typeof spriteCfg.height === 'number'
     ? spriteCfg.height
-    : (isBottleOrJar ? 1.06 : 0.96);
+    : (isBottleOrJar ? 1.34 : 1.22);
 
   const scaleMult = spriteCfg.scale || 1.0;
   let cardH = baseH * scaleMult;
   let cardW = cardH * spriteCfg.aspect;
 
-  const maxW = 1.28 * scaleMult;
+  const maxW = 1.45 * scaleMult; // lanes are 1.5 apart
   if (cardW > maxW) {
     const shrink = maxW / cardW;
     cardW *= shrink;
@@ -325,6 +325,18 @@ function buildBeltSpriteStandee(type, spriteCfg) {
     addSpoiledAura(group, 0x262626, false, 0.22);
   } else if (SPOILED_HAZARD_KEYS.has(type)) {
     addSpoiledAura(group, 0x84cc16, true, 0.24);
+  }
+
+  // Pulsing red ring so hazards can't be mistaken for ingredients
+  if (HAZARD_KEYS.includes(type)) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.58, 0.73, 28),
+      new THREE.MeshBasicMaterial({ color: 0xff1f1f, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false })
+    );
+    ring.name = 'hazardRing';
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.03;
+    group.add(ring);
   }
 
   group.userData.layerHeight = 0.09;
@@ -1459,8 +1471,6 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
     applyTheme(chapterId, archKey, theme, signTitle, targetScene, lights) {
       if (!theme) return;
 
-      ensureArchVisible(archKey);
-
       if (this.activeThemeId !== chapterId) {
         this.activeThemeId = chapterId;
         const tPack = createThemeTextures(chapterId, theme);
@@ -1511,9 +1521,19 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
         railGlowMat.color.setHex(theme.railGlowColor ?? 0xf59e0b);
         railGlowStrips.forEach((s) => { s.visible = glowInt > 0.01; });
 
-        if (targetScene && theme.bgHex !== undefined) {
-          targetScene.background.setHex(theme.bgHex);
-        }
+        // Chapter backdrop and belt replace the old diner scenery
+        const look = chapterLook(chapterId);
+        if (activeArchGroup) activeArchGroup.visible = false;
+        if (targetScene) targetScene.background = look.sky;
+        beltMat.map = look.belt;
+        beltMat.normalMap = null;
+        beltMat.roughnessMap = null;
+        beltMat.color.set(0xffffff);
+        beltMat.needsUpdate = true;
+        this.beltTexture = look.belt;
+        laneDividerMat.color.set(look.glow);
+        railGlowMat.color.set(look.glow);
+        railGlowStrips.forEach((s) => { s.visible = true; });
 
         if (lights) {
           const warmSky = new THREE.Color(theme.hemiSky ?? 0xffe4b5).lerp(new THREE.Color(0xffe0ad), 0.35);

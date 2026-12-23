@@ -104,3 +104,58 @@ export async function preloadArt(onProgress) {
     img.src = url;
   })));
 }
+
+// Bright belt and backdrop for each chapter: [sky top, sky bottom, belt, glow, floating icons]
+const LOOKS = [
+  ['#1b1464', '#00c2ff', '#2b3a67', '#22f5ff', ['⚙️', '🔩', '⚡']],
+  ['#2a0a5e', '#b026ff', '#3b1d6e', '#b6ff3b', ['🪐', '⭐', '🛸']],
+  ['#012a4a', '#00d4c8', '#065a82', '#7ffcff', ['🐠', '🫧', '🐚']],
+  ['#5c0a0a', '#ff9a1f', '#7a2e12', '#ffd23f', ['🔥', '💎', '🐉']]
+];
+const looks = new Map();
+
+function canvasTexture(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d'));
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export function chapterLook(n) {
+  if (looks.has(n)) return looks.get(n);
+  const [top, bottom, base, glow, icons] = LOOKS[n - 1] || LOOKS[0];
+  const sky = canvasTexture(512, 1024, (g) => {
+    const grad = g.createLinearGradient(0, 0, 0, 1024);
+    grad.addColorStop(0, top);
+    grad.addColorStop(1, bottom);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 512, 1024);
+    g.font = '44px sans-serif';
+    // Decorations stay near the sides, where the belt does not cover them.
+    for (let i = 0; i < 18; i++) {
+      g.fillText(icons[i % 3], (i % 2 ? 450 : 12) + Math.sin(i * 7) * 10, 330 + i * 38);
+    }
+  });
+  const belt = canvasTexture(256, 256, (g) => {
+    g.fillStyle = base;
+    g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = glow;
+    g.globalAlpha = 0.35;
+    g.lineWidth = 10;
+    for (let y = 0; y < 256; y += 64) {
+      g.beginPath();
+      g.moveTo(40, y + 40);
+      g.lineTo(128, y + 12);
+      g.lineTo(216, y + 40);
+      g.stroke();
+    }
+  });
+  belt.wrapS = belt.wrapT = THREE.RepeatWrapping;
+  belt.repeat.set(1, 6);
+  const look = { sky, belt, glow };
+  looks.set(n, look);
+  return look;
+}

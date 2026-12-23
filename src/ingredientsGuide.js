@@ -271,7 +271,7 @@ function renderGrid() {
     const tagEl = document.createElement('div');
     tagEl.className = 'ing-item-tag';
     if (activeCat.isHazard) {
-      tagEl.textContent = isTr ? '⚠️ BÖLÜM İPTAL' : '⚠️ LEVEL FAIL';
+      tagEl.textContent = isTr ? '⚠️ -1 CAN' : '⚠️ -1 HEART';
     } else if (transforms) {
       tagEl.textContent = isTr ? 'Bant → Burger' : 'Belt → Burger';
     } else {

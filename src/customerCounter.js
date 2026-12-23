@@ -413,8 +413,8 @@ function injectStyles() {
 
     .cc-icon-slot {
       position: relative;
-      width: 36px;
-      height: 36px;
+      width: 44px;
+      height: 44px;
       border-radius: 9px;
       background: #fffbeb;
       border: 1.5px solid rgba(180, 120, 45, 0.40);
@@ -425,17 +425,17 @@ function injectStyles() {
       box-sizing: border-box;
     }
     .cc-seats-row.two-seats .cc-icon-slot {
-      width: 31px;
-      height: 31px;
+      width: 38px;
+      height: 38px;
     }
     .cc-seats-row.three-seats .cc-icon-slot {
-      width: 26px;
-      height: 26px;
+      width: 31px;
+      height: 31px;
       border-radius: 7px;
     }
     .cc-diner-slot.boss .cc-icon-slot {
-      width: 38px;
-      height: 38px;
+      width: 46px;
+      height: 46px;
     }
     .cc-icon-slot img {
       width: 100%;
@@ -859,7 +859,10 @@ export function renderCustomerCounter({
     const bubble = document.createElement('div');
     bubble.className = 'cc-speech-bubble';
 
-    if (seat.mood === 'happy') {
+    if (!isActive && seat.mood !== 'happy') {
+      // Queued customers keep their order secret until their turn
+      bubble.textContent = '⏳';
+    } else if (seat.mood === 'happy') {
       bubble.appendChild(makeIconSlot(beltSpriteUrlFn('topBun'), { done: true }));
     } else {
       const layersForSeat = isActive ? currentBurgerLayers : ['bottomBun'];
