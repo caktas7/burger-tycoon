@@ -124,21 +124,58 @@ function canvasTexture(w, h, draw) {
   return t;
 }
 
+// Tiled wall with a steel work counter down each side of the belt
+function drawKitchen(g, tint, glow, icons) {
+  const box = (x, y, w, h, color) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
+  box(0, 0, 512, 1024, '#d9d4c7');
+  for (let y = 0; y < 1024; y += 34) {
+    for (let x = (y / 34) % 2 ? -32 : 0; x < 512; x += 64) box(x + 2, y + 2, 60, 30, '#f1ede2');
+  }
+  g.globalAlpha = 0.22;
+  box(0, 0, 512, 1024, tint);
+  g.globalAlpha = 1;
+
+  [0, 372].forEach((x, side) => {
+    const steel = g.createLinearGradient(x, 0, x + 140, 0);
+    steel.addColorStop(0, '#7b8794');
+    steel.addColorStop(0.5, '#e5e9ee');
+    steel.addColorStop(1, '#8a95a1');
+    box(x, 300, 140, 724, steel);
+    const cx = side ? 468 : 44;
+    // Gas burner with a pot
+    g.fillStyle = '#20242a';
+    g.beginPath(); g.arc(cx, 420, 46, 0, 7); g.fill();
+    g.fillStyle = glow;
+    g.beginPath(); g.arc(cx, 420, 37, 0, 7); g.fill();
+    g.fillStyle = '#59636e';
+    g.beginPath(); g.arc(cx, 420, 30, 0, 7); g.fill();
+    // Cutting board, plates and chapter supplies
+    box(cx - 40, 505, 80, 110, '#a9713d');
+    box(cx - 32, 513, 64, 94, '#c68e53');
+    for (let k = 0; k < 3; k++) {
+      g.fillStyle = k % 2 ? '#cbd5e1' : '#ffffff';
+      g.beginPath(); g.arc(cx, 690 - k * 8, 40, 0, 7); g.fill();
+    }
+    g.font = '40px sans-serif';
+    g.textAlign = 'center';
+    g.fillText(icons[side], cx, 575);
+    g.fillText(icons[2], cx, 790);
+    box(cx - 34, 830, 68, 120, '#4b5563');
+    box(cx - 26, 840, 52, 100, '#9ca3af');
+  });
+}
+
 export function chapterLook(n) {
   if (looks.has(n)) return looks.get(n);
-  const [top, bottom, base, glow, icons] = LOOKS[n - 1] || LOOKS[0];
-  const sky = canvasTexture(512, 1024, (g) => {
-    const grad = g.createLinearGradient(0, 0, 0, 1024);
-    grad.addColorStop(0, top);
-    grad.addColorStop(1, bottom);
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 512, 1024);
-    g.font = '44px sans-serif';
-    // Decorations stay near the sides, where the belt does not cover them.
-    for (let i = 0; i < 18; i++) {
-      g.fillText(icons[i % 3], (i % 2 ? 450 : 12) + Math.sin(i * 7) * 10, 330 + i * 38);
-    }
-  });
+  const [top, , base, glow, icons] = LOOKS[n - 1] || LOOKS[0];
+  const sky = canvasTexture(512, 1024, (g) => drawKitchen(g, top, glow, icons));
+  // An optional painted kitchen.jpeg in the chapter folder replaces the drawing
+  const img = new Image();
+  img.onload = () => {
+    sky.image.getContext('2d').drawImage(img, 0, 0, 512, 1024);
+    sky.needsUpdate = true;
+  };
+  img.src = `./textures/sprites/${CHAPTER_ART[(n - 1) % 4].dir}/kitchen.jpeg`;
   const belt = canvasTexture(256, 256, (g) => {
     g.fillStyle = base;
     g.fillRect(0, 0, 256, 256);

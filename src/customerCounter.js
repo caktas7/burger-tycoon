@@ -144,7 +144,7 @@ function injectStyles() {
       left: 0;
       right: 0;
       width: 100vw;
-      height: clamp(236px, 37vh, 336px);
+      height: clamp(180px, 28vh, 260px);
       z-index: 240;
       overflow: hidden;
       display: flex;
@@ -481,7 +481,7 @@ function injectStyles() {
       position: relative;
       z-index: 8;
       width: 100%;
-      height: 30px;
+      height: 42px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -497,6 +497,24 @@ function injectStyles() {
       border-top: 3px solid #38bdf8;
       border-bottom: 3px solid #020617;
       box-shadow: 0 -4px 14px rgba(56, 189, 248, 0.35);
+    }
+
+    /* Serving counter: a steel top the plates slide over, casting a shadow into the kitchen */
+    .cc-counter-ledge::before {
+      content: '';
+      position: absolute;
+      left: 0; right: 0; top: -11px;
+      height: 11px;
+      background: linear-gradient(180deg, #f8fafc, #94a3b8 60%, #475569);
+      border-radius: 4px 4px 0 0;
+    }
+    .cc-counter-ledge::after {
+      content: '';
+      position: absolute;
+      left: 0; right: 0; top: 100%;
+      height: 22px;
+      background: linear-gradient(180deg, rgba(0,0,0,0.6), transparent);
+      pointer-events: none;
     }
 
     .cc-counter-bars {
