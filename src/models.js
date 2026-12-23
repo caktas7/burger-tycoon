@@ -1314,7 +1314,6 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
   const beltSlats = [];
   for (let i = 0; i < slatCount; i++) {
     const slat = new THREE.Mesh(slatGeo, slatMat);
-    slat.visible = false;
     slat.position.set(0, 0.144, beltStartZ + i * slatSpacing);
     scene.add(slat);
     beltSlats.push(slat);
@@ -1415,13 +1414,13 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
     activeSignTitle: '',
 
     updateBelt(dt, speed, elapsed) {
-      const uvStep = dt * speed * 0.163;
+      const uvStep = dt * speed * (this.beltTexture.repeat.y / 36.7); // same speed as the food
       this.beltTexture.offset.y += uvStep;
       if (this.beltNormal) this.beltNormal.offset.y -= uvStep;
       if (this.beltRoughness) this.beltRoughness.offset.y -= uvStep;
       frontRoller.rotation.x += dt * speed * 3.8;
 
-      const zStep = dt * speed;
+      const zStep = dt * speed; // rollers travel with the food
       for (let i = 0; i < beltSlats.length; i++) {
         const s = beltSlats[i];
         s.position.z += zStep;
@@ -1503,12 +1502,6 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
         const look = chapterLook(chapterId);
         if (activeArchGroup) activeArchGroup.visible = false;
         if (targetScene) targetScene.background = look.sky;
-        beltMat.map = look.belt;
-        beltMat.normalMap = null;
-        beltMat.roughnessMap = null;
-        beltMat.color.set(0xffffff);
-        beltMat.needsUpdate = true;
-        this.beltTexture = look.belt;
         laneDividerMat.color.set(look.glow);
         railGlowMat.color.set(look.glow);
         railGlowStrips.forEach((s) => { s.visible = true; });

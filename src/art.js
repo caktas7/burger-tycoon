@@ -198,7 +198,9 @@ export function chapterLook(n) {
     // Cover the area under the restaurant (y 300-1024), keeping the picture's proportions
     const scale = Math.max(512 / img.width, 724 / img.height);
     const w = img.width * scale;
-    sky.image.getContext('2d').drawImage(img, (512 - w) / 2, 300, w, img.height * scale);
+    const ctx = sky.image.getContext('2d');
+    ctx.filter = 'blur(4px) brightness(0.62)';
+    ctx.drawImage(img, (512 - w) / 2, 300, w, img.height * scale);
     sky.needsUpdate = true;
   };
   img.src = `./textures/sprites/${CHAPTER_ART[(n - 1) % 4].dir}/kitchen.jpeg`;
