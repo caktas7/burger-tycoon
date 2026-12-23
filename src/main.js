@@ -87,7 +87,7 @@ window.addEventListener('unhandledrejection', (e) => showFatalError('PROMISE', e
 
 // --- Extra-Wide (6.00) & Long (16.4) Playability-First 4-Lane Conveyor Constants ---
 const LANES = [-2.25, -0.75, 0.75, 2.25];
-const SPAWN_Z = -9.60;
+const SPAWN_Z = -19.0; // far end of the belt
 const BELT_END_Z = 2.70;
 const BELT_Y = 0.16;
 const SELECT_HAND_Z = 4.42;
@@ -854,6 +854,10 @@ function getSeatServeWorldPos(seatId) {
 }
 
 function completeCustomerOrder(seat, quote) {
+  // Confetti celebration over the finished burger
+  [0xff4d6d, 0xffd23f, 0x4ade80, 0x38bdf8, 0xc084fc].forEach((color, i) => {
+    spawn3DBurst(new THREE.Vector3((i - 2) * 0.7, 1.2, 0.5), color, 18, 3.2);
+  });
   if (!seat || seat.mood === 'happy') return;
 
   seat.mood = 'happy';
@@ -2717,6 +2721,11 @@ function animate(now) {
       }
 
       applyChapterMechanic(item, dt, elapsed);
+      // Glide quickly through the far stretch so waiting time stays short, and grow while approaching
+      const { position: pos3 } = item.mesh;
+      if (pos3.z < -9.6) pos3.z += dt * 4.5;
+      const near = THREE.MathUtils.clamp((pos3.z - SPAWN_Z) / (BELT_END_Z - SPAWN_Z), 0, 1);
+      item.mesh.scale.setScalar(0.7 + 0.45 * near);
 
       const hazardRing = item.mesh.getObjectByName('hazardRing');
       if (hazardRing) hazardRing.scale.setScalar(1 + Math.sin(elapsed * 8) * 0.12);
