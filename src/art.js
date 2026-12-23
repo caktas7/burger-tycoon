@@ -61,7 +61,29 @@ const sprites = new Map();
 export const getArtSprite = (key, slot) => sprites.get(artUrl(key, slot)) || null;
 
 // Cuts off the transparent margin so every picture sits the same way on the belt and burger.
-function trimmedSprite(img) {
+function redOutline(src) {
+  const r = Math.max(4, Math.round(Math.max(src.width, src.height) * 0.045));
+  const silhouette = document.createElement('canvas');
+  silhouette.width = src.width;
+  silhouette.height = src.height;
+  const s = silhouette.getContext('2d');
+  s.drawImage(src, 0, 0);
+  s.globalCompositeOperation = 'source-in';
+  s.fillStyle = '#ff1a1a';
+  s.fillRect(0, 0, src.width, src.height);
+  const out = document.createElement('canvas');
+  out.width = src.width + r * 2;
+  out.height = src.height + r * 2;
+  const g = out.getContext('2d');
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    g.drawImage(silhouette, r + Math.cos(a) * r, r + Math.sin(a) * r);
+  }
+  g.drawImage(src, r, r);
+  return out;
+}
+
+function trimmedSprite(img, hazard) {
   const full = document.createElement('canvas');
   full.width = img.width;
   full.height = img.height;
@@ -81,10 +103,11 @@ function trimmedSprite(img) {
   cut.width = Math.max(1, x1 - x0 + 1);
   cut.height = Math.max(1, y1 - y0 + 1);
   cut.getContext('2d').drawImage(full, x0, y0, cut.width, cut.height, 0, 0, cut.width, cut.height);
-  const texture = new THREE.CanvasTexture(cut);
+  const art = hazard ? redOutline(cut) : cut;
+  const texture = new THREE.CanvasTexture(art);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
-  return { texture, aspect: cut.width / cut.height, scale: 1, height: null, yOffset: 0 };
+  return { texture, aspect: art.width / art.height, scale: 1, height: null, yOffset: 0 };
 }
 
 export async function preloadArt(onProgress) {
@@ -99,7 +122,7 @@ export async function preloadArt(onProgress) {
   await Promise.all([...urls].map((url) => new Promise((resolve) => {
     const img = new Image();
     const finish = () => { done += 1; onProgress?.(done / urls.size); resolve(); };
-    img.onload = () => { sprites.set(url, trimmedSprite(img)); finish(); };
+    img.onload = () => { sprites.set(url, trimmedSprite(img, /ch\dh(a)?z\d\.png$/.test(url))); finish(); };
     img.onerror = () => { console.warn('Missing art:', url); finish(); };
     img.src = url;
   })));
@@ -172,22 +195,28 @@ export function chapterLook(n) {
   // An optional painted kitchen.jpeg in the chapter folder replaces the drawing
   const img = new Image();
   img.onload = () => {
-    sky.image.getContext('2d').drawImage(img, 0, 0, 512, 1024);
+    // Cover the area under the restaurant (y 300-1024), keeping the picture's proportions
+    const scale = Math.max(512 / img.width, 724 / img.height);
+    const w = img.width * scale;
+    sky.image.getContext('2d').drawImage(img, (512 - w) / 2, 300, w, img.height * scale);
     sky.needsUpdate = true;
   };
   img.src = `./textures/sprites/${CHAPTER_ART[(n - 1) % 4].dir}/kitchen.jpeg`;
   const belt = canvasTexture(256, 256, (g) => {
     g.fillStyle = base;
     g.fillRect(0, 0, 256, 256);
-    g.strokeStyle = glow;
-    g.globalAlpha = 0.35;
-    g.lineWidth = 10;
     for (let y = 0; y < 256; y += 64) {
+      g.fillStyle = 'rgba(255,255,255,0.16)';
+      g.fillRect(0, y, 256, 32);
+      g.strokeStyle = glow;
+      g.globalAlpha = 0.6;
+      g.lineWidth = 9;
       g.beginPath();
-      g.moveTo(40, y + 40);
-      g.lineTo(128, y + 12);
-      g.lineTo(216, y + 40);
+      g.moveTo(88, y + 36);
+      g.lineTo(128, y + 56);
+      g.lineTo(168, y + 36);
       g.stroke();
+      g.globalAlpha = 1;
     }
   });
   belt.wrapS = belt.wrapT = THREE.RepeatWrapping;

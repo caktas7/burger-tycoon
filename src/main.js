@@ -86,7 +86,7 @@ window.addEventListener('error', (e) => showFatalError('ERROR', e.error || e.mes
 window.addEventListener('unhandledrejection', (e) => showFatalError('PROMISE', e.reason));
 
 // --- Extra-Wide (6.00) & Long (16.4) Playability-First 4-Lane Conveyor Constants ---
-const LANES = [-2.25, -0.75, 0.75, 2.25];
+const LANES = [-1.6, 0, 1.6];
 const SPAWN_Z = -23.0; // far end of the belt
 const BELT_END_Z = 2.70;
 const BELT_Y = 0.16;
@@ -1329,14 +1329,14 @@ function spawnNextConveyorItem() {
   const targetSeat = getNextBurgerSeat();
   if (!targetSeat) return;
 
-  const candidateLanes = [0, 1, 2, 3].filter((idx) => {
+  const candidateLanes = [0, 1, 2].filter((idx) => {
     const hasRecentInLane = activeFallingItems.some(
       (it) => it.laneIdx === idx && it.mesh.position.z < SPAWN_Z + 1.85
     );
     return !hasRecentInLane;
   });
 
-  const pool = candidateLanes.length > 0 ? candidateLanes : [0, 1, 2, 3];
+  const pool = candidateLanes.length > 0 ? candidateLanes : [0, 1, 2];
   const filteredPool = pool.filter((idx) => idx !== lastSpawnLane);
   const finalLanePool = filteredPool.length > 0 ? filteredPool : pool;
   const laneIdx = finalLanePool[Math.floor(Math.random() * finalLanePool.length)];

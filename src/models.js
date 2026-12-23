@@ -327,18 +327,6 @@ function buildBeltSpriteStandee(type, spriteCfg) {
     addSpoiledAura(group, 0x84cc16, true, 0.24);
   }
 
-  // Pulsing red ring so hazards can't be mistaken for ingredients
-  if (HAZARD_KEYS.includes(type)) {
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.58, 0.73, 28),
-      new THREE.MeshBasicMaterial({ color: 0xff1f1f, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false })
-    );
-    ring.name = 'hazardRing';
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.03;
-    group.add(ring);
-  }
-
   group.userData.layerHeight = 0.09;
   group.userData.shadowRadius = Math.max(0.40, Math.min(0.62, cardW * 0.48));
   group.userData.isBeltSprite = true;
@@ -1326,6 +1314,7 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
   const beltSlats = [];
   for (let i = 0; i < slatCount; i++) {
     const slat = new THREE.Mesh(slatGeo, slatMat);
+    slat.visible = false;
     slat.position.set(0, 0.144, beltStartZ + i * slatSpacing);
     scene.add(slat);
     beltSlats.push(slat);
@@ -1426,8 +1415,8 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
     activeSignTitle: '',
 
     updateBelt(dt, speed, elapsed) {
-      const uvStep = dt * speed * 0.44;
-      this.beltTexture.offset.y -= uvStep;
+      const uvStep = dt * speed * 0.163;
+      this.beltTexture.offset.y += uvStep;
       if (this.beltNormal) this.beltNormal.offset.y -= uvStep;
       if (this.beltRoughness) this.beltRoughness.offset.y -= uvStep;
       frontRoller.rotation.x += dt * speed * 3.8;
