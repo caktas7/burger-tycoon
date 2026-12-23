@@ -144,7 +144,7 @@ function injectStyles() {
       left: 0;
       right: 0;
       width: 100vw;
-      height: clamp(180px, 28vh, 260px);
+      height: clamp(200px, 30vh, 275px);
       z-index: 240;
       overflow: hidden;
       display: flex;
@@ -519,6 +519,11 @@ function injectStyles() {
 
     .cc-seats-row.cc-boss img { scale: 1.3; transform-origin: bottom center; }
     .cc-seats-row.cc-boss .cc-icon-slot img { scale: 1; }
+
+    /* Keep the order bubble below the top buttons and the burger hint out of the way */
+    .cc-speech-bubble { margin-bottom: 4px !important; }
+    .cc-icon-slot { width: 34px !important; height: 34px !important; }
+    #control-hint { display: none; }
 
     .cc-counter-bars {
       flex: 1;

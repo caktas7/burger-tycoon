@@ -87,7 +87,7 @@ window.addEventListener('unhandledrejection', (e) => showFatalError('PROMISE', e
 
 // --- Extra-Wide (6.00) & Long (16.4) Playability-First 4-Lane Conveyor Constants ---
 const LANES = [-2.25, -0.75, 0.75, 2.25];
-const SPAWN_Z = -19.0; // far end of the belt
+const SPAWN_Z = -23.0; // far end of the belt
 const BELT_END_Z = 2.70;
 const BELT_Y = 0.16;
 const SELECT_HAND_Z = 4.42;
@@ -435,7 +435,7 @@ function updateCameraForAspect() {
   camera.fov = 56;
 
   const tanHalfV = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
-  const frontNdcY = 0.78;
+  const frontNdcY = 0.93;
   const alphaBelow = Math.atan(frontNdcY * tanHalfV);
   const pitchFront = THREE.MathUtils.degToRad(47.5);
   const camPitch = pitchFront - alphaBelow;

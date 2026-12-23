@@ -1273,8 +1273,8 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
 
   const laneSpacing = lanes.length >= 2 ? Math.abs(lanes[1] - lanes[0]) : 1.50;
   const beltWidth = laneSpacing * lanes.length;
-  const beltLength = 26.7;
-  const beltStartZ = -24.00;
+  const beltLength = 36.7;
+  const beltStartZ = -34.00;
   const beltEndZ = 2.70;
   const beltCenterZ = (beltStartZ + beltEndZ) * 0.5;
 
@@ -1387,6 +1387,7 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
   });
   const brandSign = new THREE.Mesh(new THREE.PlaneGeometry(3.85, 0.92), brandSignMat);
   brandSign.position.set(0, 4.15, -12.60);
+  brandSign.visible = false;
   scene.add(brandSign);
 
   const archCache = new Map();
