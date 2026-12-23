@@ -517,6 +517,9 @@ function injectStyles() {
       pointer-events: none;
     }
 
+    .cc-seats-row.cc-boss img { scale: 1.3; transform-origin: bottom center; }
+    .cc-seats-row.cc-boss .cc-icon-slot img { scale: 1; }
+
     .cc-counter-bars {
       flex: 1;
       display: flex;
@@ -824,6 +827,7 @@ export function renderCustomerCounter({
   setRoomBackground(theme);
   counterLedgeEl.classList.toggle('robot-theme', themeKey !== 'dragon');
 
+  seatsRowEl?.classList.toggle('cc-boss', Boolean(isBoss));
   if (isBoss) {
     statusTagEl.textContent = '👑 BOSS';
   } else if (gameMode === 'endless') {

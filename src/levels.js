@@ -4,7 +4,7 @@ const PROGRESS_SAVE_KEY = 'burger_kitchen_progress_v6';
 const SETTINGS_SAVE_KEY = 'burger_kitchen_settings_v4';
 
 // Set to false before Play Store release to enforce sequential unlocking
-export const DEV_UNLOCK_ALL_LEVELS = true;
+export const DEV_UNLOCK_ALL_LEVELS = false;
 
 export const TOTAL_LEVELS = 40;
 export const MAX_STARS = TOTAL_LEVELS * 3; // 120 stars total

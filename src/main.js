@@ -1674,6 +1674,47 @@ function openOnboardingModal() {
   startRenderLoop();
 }
 
+// One twist per chapter: 2 lane hoppers, 3 bubbles, 4 fire rush
+function applyChapterMechanic(item, dt, elapsed) {
+  const chapter = currentLevelConfig.chapterId;
+  const { position } = item.mesh;
+  if (chapter === 2) {
+    if (item.hops === undefined) item.hops = Math.random() < 0.25;
+    if (item.hops && position.z > -4) {
+      item.hops = false;
+      item.laneIdx += item.laneIdx === 0 ? 1 : item.laneIdx === LANES.length - 1 ? -1 : (Math.random() < 0.5 ? -1 : 1);
+      item.hopped = true;
+    }
+    if (item.hopped) position.x += (LANES[item.laneIdx] - position.x) * Math.min(1, dt * 8);
+  } else if (chapter === 3) {
+    if (item.bubble === undefined) {
+      item.bubble = null;
+      if (Math.random() < 0.3) {
+        item.bubble = new THREE.Mesh(
+          new THREE.SphereGeometry(0.68, 18, 14),
+          new THREE.MeshBasicMaterial({ color: 0x9be8ff, transparent: true, opacity: 0.88, depthWrite: false })
+        );
+        item.bubble.position.y = 0.45;
+        item.mesh.add(item.bubble);
+      }
+    }
+    if (item.bubble && position.z > -3) {
+      item.mesh.remove(item.bubble);
+      item.bubble = null;
+      spawn3DBurst(position.clone(), 0x9be8ff, 10, 1.5);
+    }
+  } else if (chapter === 4 && elapsed % 14 > 10) {
+    position.z += dt * 1.4; // fire rush: 4 seconds out of every 14
+  }
+}
+
+// Endless runs also count when the player leaves or restarts
+function saveEndlessRun() {
+  if (currentLevelConfig?.isEndless && phase === 'paused' && ordersCompletedInRun > 0) {
+    recordEndlessRun(ordersCompletedInRun, score);
+  }
+}
+
 function openHomeScreen(playSwoop = false) {
   phase = 'home';
   clearLevelEntities();
@@ -1966,6 +2007,10 @@ function openCampaignResultModal(won, reasonText, resultInfo = null, isTimeout =
     resultIcon.textContent = levelPlan.isBoss ? '👑' : CUSTOMER_THEMES[levelPlan.themeKey].icon;
     resultTitle.textContent = isFinalLevel ? t('resMasterTitle') : t('resWinTitle');
     resultReason.textContent = reasonText;
+    if (levelPlan.isBoss && currentLevelConfig.chapterId < 4) {
+      resultIcon.textContent = '🔓';
+      resultReason.textContent = `${getLang() === 'tr' ? 'YENİ BÖLÜM AÇILDI' : 'NEW CHAPTER UNLOCKED'}: ${tChapter(currentLevelConfig.chapterId + 1)}!`;
+    }
 
     const threeStarTarget = currentLevelConfig.starThresholds?.[2] || 1550;
     if (starsEarned < 3) {
@@ -2212,6 +2257,7 @@ btnMute.onclick = () => {
 
 btnResume.onclick = resumeFromPause;
 btnPauseRestart.onclick = () => {
+  saveEndlessRun();
   soundEngine.playUiClick();
   if (gameMode === 'endless') startEndlessMode();
   else startLevel(currentLevelConfig.level);
@@ -2221,6 +2267,7 @@ btnPauseSettings.onclick = () => {
   openSettingsModal('pause');
 };
 btnPauseHome.onclick = () => {
+  saveEndlessRun();
   soundEngine.playUiClick();
   openHomeScreen(false);
 };
@@ -2668,6 +2715,8 @@ function animate(now) {
           halo.scale.set(pulse, pulse, 1);
         }
       }
+
+      applyChapterMechanic(item, dt, elapsed);
 
       const hazardRing = item.mesh.getObjectByName('hazardRing');
       if (hazardRing) hazardRing.scale.setScalar(1 + Math.sin(elapsed * 8) * 0.12);

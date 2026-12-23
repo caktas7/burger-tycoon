@@ -1273,8 +1273,8 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
 
   const laneSpacing = lanes.length >= 2 ? Math.abs(lanes[1] - lanes[0]) : 1.50;
   const beltWidth = laneSpacing * lanes.length;
-  const beltLength = 16.4;
-  const beltStartZ = -13.70;
+  const beltLength = 26.7;
+  const beltStartZ = -24.00;
   const beltEndZ = 2.70;
   const beltCenterZ = (beltStartZ + beltEndZ) * 0.5;
 
@@ -1381,18 +1381,6 @@ export function buildKitchenEnvironment(scene, lanes, initialTheme = null, initi
   laneHighlightMesh.position.set(0, 0.162, 1.75);
   laneHighlightMesh.visible = false;
   scene.add(laneHighlightMesh);
-
-  lanes.forEach((laneX) => {
-    const chute = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.48, 1.45, 16), steelMat);
-    chute.position.set(laneX, 2.38, -13.50);
-    chute.rotation.x = 0.28;
-    scene.add(chute);
-
-    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.042, 8, 16), darkSteelMat);
-    lip.position.set(laneX, 1.70, -13.28);
-    lip.rotation.x = Math.PI / 2 + 0.28;
-    scene.add(lip);
-  });
 
   const brandSignMat = new THREE.MeshBasicMaterial({
     map: createBrandSignTexture('SOKAK YEMEK KAMYONU', initialTheme)
